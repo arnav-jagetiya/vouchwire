@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: nexora-api
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 5
+        socketTimeout: 10
+  flyway:
+    locations: classpath:db/migration
+    schemas: nexora
+    default-schema: nexora
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1MB
+
+nexora:
+  auth:
+    # Browser sessions are HttpOnly cookies carrying opaque database-bound tokens.
+    # cookie-secure must stay true outside local development (see application-local.yml).
+    cookie-name: nexora_session
+    cookie-secure: ${AUTH_COOKIE_SECURE:true}
+    session-idle-minutes: ${AUTH_SESSION_IDLE_MINUTES:30}
+    session-absolute-hours: ${AUTH_SESSION_ABSOLUTE_HOURS:12}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: none
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 1MB
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+
+logging:
+  level:
+    root: info
+  structured:
+    format:
+      console: logstash

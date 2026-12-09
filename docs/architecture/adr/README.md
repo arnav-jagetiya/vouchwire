@@ -1,0 +1,13 @@
+# Architecture Decision Records
+
+ADRs follow Engineering Playbook v1.1.0 module 07 and its canonical Architecture & ADR Template. They contain project decisions rather than copies of general standards. Accepted history changes only through supersession with bidirectional links.
+
+| ID | Status | Decision |
+| --- | --- | --- |
+| [ADR-0001](ADR-0001-modular-monolith-with-independent-worker.md) | Accepted | Modular monolith with an independently executable delivery worker. |
+| [ADR-0002](ADR-0002-postgresql-and-forward-only-flyway.md) | Accepted | PostgreSQL as system of record/coordinator and forward-only Flyway migrations. |
+| [ADR-0003](ADR-0003-versioned-api-and-error-envelope.md) | Accepted | `/api/v1`, strict DTOs, and correlated canonical error envelopes. |
+| [ADR-0004](ADR-0004-spectral-fusion-token-theming.md) | Accepted | Spectral Fusion semantic tokens with System-default Light/Dark themes. |
+| [ADR-0005](ADR-0005-httpOnly-cookie-server-side-sessions.md) | Accepted | HttpOnly cookie-backed server-side sessions in PostgreSQL with CSRF double-submit; machine credentials deferred as a separate credential type. |
+
+Each ADR records its tier, owner/reviewer status, context, decision, at least two realistic alternatives, positive and negative consequences, evidence/provenance, and concrete revisit triggers. Independent implementation/design review remains explicitly pending where it has not occurred.

@@ -1,0 +1,178 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ApiClientError } from '../../lib/api';
+import { useSession } from '../session/session-context';
+
+export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+  const { state, signInWith, signUpWith } = useSession();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [banner, setBanner] = useState<string | null>(null);
+
+  if (state.kind === 'authenticated') {
+    return <Navigate to="/" replace />;
+  }
+
+  const expired = state.kind === 'anonymous' && state.expired;
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setBanner(null);
+    setFieldErrors({});
+    try {
+      if (mode === 'login') {
+        await signInWith(username, password);
+      } else {
+        await signUpWith(
+          username,
+          displayName.trim() === '' ? username : displayName.trim(),
+          password,
+        );
+      }
+      navigate(from, { replace: true });
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        const mapped: Record<string, string> = {};
+        for (const detail of error.details) {
+          if (detail.field) mapped[detail.field] = detail.message;
+        }
+        if (Object.keys(mapped).length > 0) setFieldErrors(mapped);
+        if (error.status === 401) {
+          setBanner('That username and password did not match an account.');
+        } else if (error.code === 'USERNAME_TAKEN') {
+          setFieldErrors((current) => ({ ...current, username: error.message }));
+        } else if (Object.keys(mapped).length === 0) {
+          setBanner(error.message || 'The request could not be completed.');
+        }
+      } else {
+        setBanner('NEXORA could not be reached. Please try again.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const isRegister = mode === 'register';
+
+  return (
+    <main className="nex-auth-card" aria-labelledby="page-title">
+      <h1 id="page-title">{isRegister ? 'Create your account' : 'Sign in to NEXORA'}</h1>
+      <p className="nex-auth-lede">
+        {isRegister
+          ? 'Accounts are personal; workspaces are created after you sign in.'
+          : 'Use your NEXORA account to manage workspaces and applications.'}
+      </p>
+
+      {expired ? (
+        <div className="nex-banner nex-banner--error" role="alert">
+          <p>Your session expired. Please sign in again.</p>
+        </div>
+      ) : null}
+      {banner ? (
+        <div className="nex-banner nex-banner--error" role="alert">
+          <p>{banner}</p>
+        </div>
+      ) : null}
+
+      <form onSubmit={onSubmit} className="nex-form" aria-busy={busy} noValidate>
+        <div className="nex-field">
+          <label htmlFor="auth-username">Username</label>
+          <input
+            id="auth-username"
+            name="username"
+            type="text"
+            autoComplete={isRegister ? 'username' : 'username'}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            aria-invalid={fieldErrors.username ? true : undefined}
+            aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
+            required
+          />
+          {fieldErrors.username ? (
+            <p className="nex-field-error" id="auth-username-error">
+              {fieldErrors.username}
+            </p>
+          ) : null}
+        </div>
+
+        {isRegister ? (
+          <div className="nex-field">
+            <label htmlFor="auth-display-name">Display name</label>
+            <input
+              id="auth-display-name"
+              name="displayName"
+              type="text"
+              autoComplete="nickname"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              aria-invalid={fieldErrors.displayName ? true : undefined}
+              aria-describedby={fieldErrors.displayName ? 'auth-display-name-error' : undefined}
+            />
+            {fieldErrors.displayName ? (
+              <p className="nex-field-error" id="auth-display-name-error">
+                {fieldErrors.displayName}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="nex-field">
+          <label htmlFor="auth-password">Password</label>
+          <input
+            id="auth-password"
+            name="password"
+            type="password"
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={fieldErrors.password ? true : undefined}
+            aria-describedby={fieldErrors.password ? 'auth-password-error' : undefined}
+            required
+          />
+          {fieldErrors.password ? (
+            <p className="nex-field-error" id="auth-password-error">
+              {fieldErrors.password}
+            </p>
+          ) : null}
+        </div>
+
+        <button type="submit" className="nex-button" disabled={busy}>
+          {busy
+            ? isRegister
+              ? 'Creating account…'
+              : 'Signing in…'
+            : isRegister
+              ? 'Create account'
+              : 'Sign in'}
+        </button>
+      </form>
+
+      <p className="nex-auth-switch">
+        {isRegister ? (
+          <>
+            Already have an account? <Link to="/login">Sign in</Link>
+          </>
+        ) : (
+          <>
+            New to NEXORA? <Link to="/register">Create an account</Link>
+          </>
+        )}
+      </p>
+    </main>
+  );
+}
+
+export function LoginPage() {
+  return <AuthPage mode="login" />;
+}
+
+export function RegisterPage() {
+  return <AuthPage mode="register" />;
+}

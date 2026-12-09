@@ -1,0 +1,15 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+nexora:
+  auth:
+    # Local development runs over plain http://localhost; browsers only accept Secure
+    # cookies on https origins. Never carry this override into shared environments.
+    cookie-secure: false

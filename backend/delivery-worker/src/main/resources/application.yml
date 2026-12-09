@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: nexora-delivery-worker
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 5
+        socketTimeout: 10
+  flyway:
+    locations: classpath:db/migration
+    schemas: nexora
+    default-schema: nexora
+
+logging:
+  level:
+    root: info
+  structured:
+    format:
+      console: logstash
