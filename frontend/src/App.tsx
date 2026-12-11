@@ -30,7 +30,9 @@ function RouteFallback() {
   return (
     <div className="route-fallback" role="status">
       <span className="loading-bar" />
-      Loading workspace<span className="sr-only">Please wait</span>
+      <h1 className="route-fallback-title">
+        Loading workspace<span className="sr-only">Please wait</span>
+      </h1>
     </div>
   );
 }

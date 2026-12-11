@@ -20,7 +20,13 @@ test.describe('foundation accessibility', () => {
   test('protected routes have landmarks and an accessible theme control', async ({ page }) => {
     await registerAccount(page);
 
-    for (const route of ['/', '/workspaces', '/inspector', '/architecture']) {
+    const routeHeadings: Record<string, string> = {
+      '/': 'Clarity for every delivery',
+      '/workspaces': 'Workspaces',
+      '/inspector': 'Delivery Inspector',
+      '/architecture': 'Designed for trust',
+    };
+    for (const route of Object.keys(routeHeadings)) {
       await page.goto(route);
       await expect(
         page.getByRole('complementary').getByRole('link', { name: 'NEXORA overview' }),
@@ -28,6 +34,11 @@ test.describe('foundation accessibility', () => {
       await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeVisible();
+      // The shell renders while the lazy-route fallback is still mounted;
+      // only the route's own completed heading proves there is content to audit.
+      await expect(
+        page.getByRole('heading', { level: 1, name: routeHeadings[route] }),
+      ).toBeVisible();
       if (route === '/workspaces') {
         // Let the workspace list settle before scanning: while loading, the
         // page renders h1 -> h3 (create card) without the empty-state h2.
@@ -48,6 +59,26 @@ test.describe('foundation accessibility', () => {
     await expect(theme).toHaveValue('system');
   });
 
+  test('the lazy route fallback exposes an accessible heading while a chunk is held', async ({
+    page,
+  }) => {
+    // Deterministic guard for the hosted race: hold the overview chunk so the
+    // Suspense fallback stays on screen, audit it, then release the route.
+    let release: (() => void) | undefined;
+    await page.route('**/OverviewPage-*.js', async (route) => {
+      release = () => void route.continue().catch(() => {});
+    });
+    await registerAccount(page);
+    await expect(page.getByText('Loading workspace')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Loading workspace' })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+    release?.();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Clarity for every delivery' }),
+    ).toBeVisible();
+  });
+
   test('the workspace detail page is accessible on desktop and mobile', async ({ page }) => {
     await registerAccount(page);
     const tag = uniqueTag();
@@ -57,6 +88,9 @@ test.describe('foundation accessibility', () => {
     await page.getByRole('button', { name: 'Create workspace' }).click();
     await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+$/);
     await expect(page.getByText('Your role here')).toContainText('OWNER');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Workspace', exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Applications' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Members' })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
