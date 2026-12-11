@@ -10,12 +10,23 @@ public final class ApiException extends RuntimeException {
   private final HttpStatus status;
   private final String code;
   private final List<ErrorDetail> details;
+  private final Long retryAfterSeconds;
 
   private ApiException(HttpStatus status, String code, String message, List<ErrorDetail> details) {
+    this(status, code, message, details, null);
+  }
+
+  private ApiException(
+      HttpStatus status,
+      String code,
+      String message,
+      List<ErrorDetail> details,
+      Long retryAfterSeconds) {
     super(message);
     this.status = status;
     this.code = code;
     this.details = details == null ? List.of() : List.copyOf(details);
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   public static ApiException badRequest(String code, String message, List<ErrorDetail> details) {
@@ -38,6 +49,11 @@ public final class ApiException extends RuntimeException {
     return new ApiException(HttpStatus.CONFLICT, code, message, null);
   }
 
+  /** Rate-limited failure carrying the seconds a client should wait before retrying. */
+  public static ApiException tooManyRequests(String code, String message, long retryAfterSeconds) {
+    return new ApiException(HttpStatus.TOO_MANY_REQUESTS, code, message, null, retryAfterSeconds);
+  }
+
   public HttpStatus status() {
     return status;
   }
@@ -48,5 +64,9 @@ public final class ApiException extends RuntimeException {
 
   public List<ErrorDetail> details() {
     return details;
+  }
+
+  public Long retryAfterSeconds() {
+    return retryAfterSeconds;
   }
 }

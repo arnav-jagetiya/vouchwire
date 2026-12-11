@@ -21,7 +21,8 @@ Copy `.env.example` to `.env` and set a unique, local-only `POSTGRES_PASSWORD`. 
 | `POSTGRES_USER`     | Local database user; example default `nexora`             |
 | `POSTGRES_PASSWORD` | Required local-only database password; no committed value |
 | `API_PORT`          | Host API port; example default `8080`                     |
-| `WEB_PORT`          | Host Vite port; example default `5173`                    |
+| `WEB_PORT`          | Host port of the production frontend container; example default `5173` |
+| `WEB_DEV_PORT`      | Host port of the Compose Vite dev server (`dev` profile); example default `5174` |
 | `POSTGRES_PORT`     | Host PostgreSQL port; example default `5432`              |
 | `VITE_API_PROXY_TARGET` | API origin for Vite dev/preview proxies; default `http://localhost:8080` |
 
@@ -34,7 +35,7 @@ docker compose --env-file .env up --build -d
 docker compose --env-file .env ps
 ```
 
-- Web: http://localhost:5173
+- Web: http://localhost:5173 — the production nginx container serves the built SPA and proxies `/api/v1` to the API; with `--profile dev`, the Vite dev server runs in its own container on `${WEB_DEV_PORT:-5174}`
 - API readiness: http://localhost:8080/actuator/health/readiness
 - API liveness: http://localhost:8080/actuator/health/liveness
 
@@ -76,7 +77,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Vite listens on port 5173 and proxies `/api` and `/actuator` to `http://localhost:8080`. Set `VITE_API_PROXY_TARGET` to another origin when `API_PORT` is overridden in `.env` (for example `http://localhost:18080`). `npm run preview` (port 4173) uses the same proxy and is what the end-to-end suite exercises.
+Vite listens on port 5173 and proxies `/api` and `/actuator` to `http://localhost:8080`. Set `VITE_API_PROXY_TARGET` to another origin when `API_PORT` is overridden in `.env` (for example `http://localhost:18080`). `npm run preview` (port 4173) uses the same proxy and is what the end-to-end suite exercises. The Compose default stack instead runs the built frontend behind the production nginx container (headers + `/api/v1` proxy, per `frontend/Dockerfile`), and `docker compose --profile dev` adds a containerized Vite dev server on `${WEB_DEV_PORT:-5174}`.
 
 ## Quality checks
 
@@ -90,7 +91,7 @@ Backend `verify` includes unit tests, Testcontainers PostgreSQL integration test
 
 ## Browser end-to-end tests
 
-Playwright runs against the Vite **preview** build (port 4173), which proxies `/api` to the running stack. Start Compose (or a host API) first, then:
+Playwright runs against the Vite **preview** build (port 4173), which proxies `/api` to the running stack; set `E2E_BASE_URL` (for example `http://localhost:5173`) to exercise the production nginx frontend instead. Start Compose (or a host API) first, then:
 
 ```bash
 npm --prefix frontend ci

@@ -66,6 +66,32 @@ public class WorkspaceRepository {
     return count == null ? 0 : count;
   }
 
+  /**
+   * Owners besides {@code excludedUserId}. Used inside the {@link #lock} critical section so the
+   * LAST_OWNER decision cannot race with another membership mutation (audit D-2).
+   */
+  public int countOwnersExcluding(UUID workspaceId, UUID excludedUserId) {
+    Integer count =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT count(*) FROM nexora.workspace_member
+            WHERE workspace_id = ? AND role = 'OWNER' AND user_id <> ?
+            """,
+            Integer.class,
+            workspaceId,
+            excludedUserId);
+    return count == null ? 0 : count;
+  }
+
+  /**
+   * Takes a row-level lock on the workspace. Every membership mutation (and delete) calls this
+   * first, serializing concurrent owner changes per workspace under PostgreSQL READ COMMITTED.
+   */
+  public void lock(UUID workspaceId) {
+    jdbcTemplate.query(
+        "SELECT 1 FROM nexora.workspace WHERE id = ? FOR UPDATE", rs -> {}, workspaceId);
+  }
+
   public Optional<Workspace> findById(UUID id) {
     return jdbcTemplate
         .query(
@@ -87,7 +113,8 @@ public class WorkspaceRepository {
         FROM nexora.workspace w
         JOIN nexora.workspace_member m ON m.workspace_id = w.id
         WHERE m.user_id = ?
-        ORDER BY w.created_at
+        ORDER BY w.created_at, w.id
+        LIMIT 100
         """,
         WorkspaceRepository::mapWorkspace,
         userId);
@@ -111,7 +138,8 @@ public class WorkspaceRepository {
         FROM nexora.workspace_member m
         JOIN nexora.user_account u ON u.id = m.user_id
         WHERE m.workspace_id = ?
-        ORDER BY m.created_at
+        ORDER BY m.created_at, m.user_id
+        LIMIT 100
         """,
         (rs, rowNum) ->
             new Workspace.Member(

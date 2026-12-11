@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { registerAccount } from './helpers';
+import { registerAccount, uniqueTag } from './helpers';
 
 test.describe('foundation accessibility', () => {
   test('login and register pages are accessible to anonymous visitors', async ({ page }) => {
@@ -46,6 +46,21 @@ test.describe('foundation accessibility', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await theme.selectOption('system');
     await expect(theme).toHaveValue('system');
+  });
+
+  test('the workspace detail page is accessible on desktop and mobile', async ({ page }) => {
+    await registerAccount(page);
+    const tag = uniqueTag();
+    await page.goto('/workspaces');
+    await page.getByLabel('Name', { exact: true }).fill(`A11y Workspace ${tag}`);
+    await page.getByLabel('Slug', { exact: true }).fill(`a11y-ws-${tag}`);
+    await page.getByRole('button', { name: 'Create workspace' }).click();
+    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+$/);
+    await expect(page.getByText('Your role here')).toContainText('OWNER');
+    await expect(page.getByRole('heading', { level: 2, name: 'Applications' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Members' })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test('mobile navigation is keyboard operable and closes with Escape', async ({

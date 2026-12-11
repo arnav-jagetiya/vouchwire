@@ -9,7 +9,7 @@ NEXORA is an outbound-first Webhook Reliability & Event Operations Platform. Thi
 - **API:** Java 21, Spring Boot, Maven; modular monolith with versioned REST contracts under `/api/v1`.
 - **Delivery worker:** independently executable Java process; no delivery engine is implemented in this batch.
 - **Data:** PostgreSQL is the system of record and intended initial work coordinator; Flyway owns forward-only migrations.
-- **Web:** React, strict TypeScript, Vite, responsive Spectral Fusion tokens, Light/Dark/System themes.
+- **Web:** React, strict TypeScript, Vite, responsive Spectral Fusion tokens, Light/Dark/System themes; production container is an unprivileged nginx runtime with security headers and API proxying.
 - **Local environment:** Docker Compose orchestrates PostgreSQL, API, worker, and Vite.
 
 Read the [architecture overview](docs/architecture/overview.md) and [accepted decisions](docs/architecture/adr/README.md) before changing boundaries.
@@ -23,6 +23,8 @@ cp .env.example .env
 # Set POSTGRES_PASSWORD in .env to a local-only value.
 docker compose --env-file .env up --build -d
 ```
+
+The production frontend container serves the built SPA on <http://localhost:5173> with security headers and `/api/v1` proxying; the API also publishes directly on `${API_PORT}`. For the hot-reloading Vite dev server instead, add the `dev` profile: `docker compose --profile dev up --build -d` (dev server on port 5174).
 
 Open http://localhost:5173. The API readiness probe is at http://localhost:8080/actuator/health/readiness.
 

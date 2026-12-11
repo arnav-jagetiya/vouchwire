@@ -13,3 +13,9 @@ nexora:
     # Local development runs over plain http://localhost; browsers only accept Secure
     # cookies on https origins. Never carry this override into shared environments.
     cookie-secure: false
+  rate-limit:
+    # Local development and the Playwright suites fire many auth calls from 127.0.0.1, so the
+    # budgets here are generous while staying present. Never carry this override into shared
+    # environments.
+    ip-max-requests: ${RATE_LIMIT_IP_MAX_REQUESTS:200}
+    account-max-requests: ${RATE_LIMIT_ACCOUNT_MAX_REQUESTS:50}

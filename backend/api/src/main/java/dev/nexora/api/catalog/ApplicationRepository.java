@@ -47,7 +47,8 @@ public class ApplicationRepository {
         SELECT id, workspace_id, name, slug, enabled, created_at, updated_at
         FROM nexora.application
         WHERE workspace_id = ?
-        ORDER BY created_at
+        ORDER BY created_at, id
+        LIMIT 100
         """,
         ApplicationRepository::mapApplication,
         workspaceId);

@@ -47,6 +47,9 @@ jobs:
       - name: Verify frontend
         run: npm run check
         working-directory: frontend
+      - name: Build the production bundle
+        run: npm run build
+        working-directory: frontend
       - name: Audit dependencies
         run: npm run audit
         working-directory: frontend
@@ -79,6 +82,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+        working-directory: frontend
+      - name: Build the e2e preview bundle
+        run: |
+          npm run build
+          test -f dist/index.html
         working-directory: frontend
       - name: Build and start backend stack
         run: docker compose up -d --build api

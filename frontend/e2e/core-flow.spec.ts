@@ -79,6 +79,40 @@ test('tenants stay isolated between accounts', async ({ browser }) => {
   await contextC.close();
 });
 
+test('a VIEWER reads workspace content but sees no management controls', async ({ browser }) => {
+  const tag = uniqueTag();
+
+  const ownerContext = await browser.newContext();
+  const ownerPage = await ownerContext.newPage();
+  await registerAccount(ownerPage, `Viewer Owner ${tag}`);
+  await ownerPage.goto('/workspaces');
+  await ownerPage.getByLabel('Name', { exact: true }).fill(`Viewer Workspace ${tag}`);
+  await ownerPage.getByLabel('Slug', { exact: true }).fill(`e2e-viewer-${tag}`);
+  await ownerPage.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(ownerPage).toHaveURL(WORKSPACE_URL);
+
+  const viewerContext = await browser.newContext();
+  const viewerPage = await viewerContext.newPage();
+  const viewer = await registerAccount(viewerPage, `View Only ${tag}`);
+
+  await ownerPage.getByLabel('Username').fill(viewer);
+  await ownerPage.getByLabel('Role').selectOption('VIEWER');
+  await ownerPage.getByRole('button', { name: 'Add member' }).click();
+  await expect(ownerPage.locator('li').filter({ hasText: viewer }).first()).toContainText('VIEWER');
+
+  await viewerPage.goto(ownerPage.url());
+  await expect(viewerPage.getByText('Your role here')).toContainText('VIEWER');
+  await expect(
+    viewerPage.getByText('Only owners and maintainers can register or modify applications.'),
+  ).toBeVisible();
+  await expect(viewerPage.getByRole('heading', { name: 'Register an application' })).toHaveCount(0);
+  await expect(viewerPage.getByRole('heading', { name: 'Add a member' })).toHaveCount(0);
+  await expect(viewerPage.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+
+  await ownerContext.close();
+  await viewerContext.close();
+});
+
 test('sign-in errors surface as an accessible alert', async ({ page }) => {
   const tag = uniqueTag();
   const username = await registerAccount(page, `Error Tester ${tag}`);

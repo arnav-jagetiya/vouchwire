@@ -31,6 +31,17 @@ nexora:
     cookie-secure: ${AUTH_COOKIE_SECURE:true}
     session-idle-minutes: ${AUTH_SESSION_IDLE_MINUTES:30}
     session-absolute-hours: ${AUTH_SESSION_ABSOLUTE_HOURS:12}
+    # BCrypt work factor; explicit and bounded 10-15 (validated by AuthProperties).
+    bcrypt-strength: ${AUTH_BCRYPT_STRENGTH:12}
+  rate-limit:
+    # In-process per-instance windows (audit D-6) sized for the single-instance deployment
+    # (ADR-0001); see RateLimitProperties for the horizontal-scaling caveat.
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    ip-max-requests: ${RATE_LIMIT_IP_MAX_REQUESTS:10}
+    ip-window-seconds: ${RATE_LIMIT_IP_WINDOW_SECONDS:60}
+    account-max-requests: ${RATE_LIMIT_ACCOUNT_MAX_REQUESTS:5}
+    account-window-seconds: ${RATE_LIMIT_ACCOUNT_WINDOW_SECONDS:300}
+    json-max-bytes: ${RATE_LIMIT_JSON_MAX_BYTES:32768}
 
 server:
   port: ${SERVER_PORT:8080}

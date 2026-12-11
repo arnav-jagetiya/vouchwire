@@ -66,6 +66,8 @@ Product contracts use `/api/v1`; operational probes use `/actuator`. Errors foll
 
 `details` is present for actionable field errors. Malformed JSON, unknown fields, type mismatches, unknown resources, unsupported methods, and unexpected faults use stable codes and safe messages. Every response carries `X-Request-ID`; valid incoming IDs are accepted, otherwise a server ID is generated. Unexpected faults are logged with the same ID and no request body, query string, credentials, or cookies.
 
+Collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/{id}/members`, `GET /api/v1/workspaces/{id}/applications`) are bounded: they return at most 100 rows in deterministic order (`created_at` ascending with a primary-key tie-break). Clients must not treat an unpaginated listing as the complete contents of the collection; cursor pagination is deferred to Batch 3.
+
 ### Frontend state and theming
 
 `ThemeProvider` resolves `light | dark | system`, subscribes to OS changes, validates stored input, and persists only explicit choices. System is the default. Primitive and semantic CSS tokens own color, typography, spacing, radii, elevation, and motion. Async views implement loading, error, empty, success, and degraded states where relevant.
@@ -86,7 +88,7 @@ Product contracts use `/api/v1`; operational probes use `/actuator`. Errors foll
 - **API:** Spring Boot on port 8080; Actuator liveness and database-backed readiness.
 - **Worker:** separate non-web Java process; Batch 1 has no scheduling, claiming, or outbound HTTP behavior.
 - **PostgreSQL:** authoritative store; Flyway migrations are forward-only and tested on real PostgreSQL.
-- **Web:** Vite development server on port 5173 with `/api` and `/actuator` proxying; production assets are checked with a Vite build.
+- **Web:** production assets are served by an unprivileged nginx container with security headers and `/api/v1` reverse proxying; development uses the Vite dev server (Compose profile `dev`) with `/api` and `/actuator` proxying, and production assets are checked with a Vite build.
 - **Compose:** one local network, a persistent PostgreSQL volume, non-root application containers, and health dependencies.
 
 ### Environment differences

@@ -82,3 +82,42 @@
 - Machine credentials (API keys/OAuth), event ingestion/delivery/retry, and analytics remain deferred to later batches; Kafka/Redis were not introduced (no demonstrated need in Batch 2).
 - Session idle (30 m) and absolute (12 h) expiry and expired-session hard deletion are covered by integration tests, not long-duration live runs.
 - Accessibility remains automated-only (axe in Chromium/WebKit); manual screen-reader, 200% zoom and forced-colors review are still outstanding.
+
+---
+
+## Post-audit remediation verification (2026-12-11)
+
+**Scope:** Independent engineering audit of commit `35808481ca6f70b97b7ddd90a4f8d1be91b246e0`. PO-approved directive: fix all High / Medium-High / Medium findings (D-1 … D-8 plus the frontend H finding); defer Low-severity findings to the Batch 3 backlog. No commit exists; results are tied to the working tree on top of the audit baseline.
+
+### Finding-by-finding remediation matrix
+
+| ID | Severity | Finding (summary) | Fix | Verified by |
+| --- | --- | --- | --- | --- |
+| D-1 | High | Concurrent role changes could demote the last OWNER (read-then-write race) | `WorkspaceService` grant/revoke run `@Transactional` lock-first via `WorkspaceRepository.lockWorkspace` + `countOwnersExcluding`; controller docs corrected | 4 new ITs in `CorePlatformIntegrationIT` (race loser resolves 403-or-409 under lock serialization) — green |
+| D-2 | High | Owner invariant enforced only in application code | `V3__workspace_owner_invariant.sql`: deferred constraint trigger `enforce_workspace_has_owner` with cascade guard | Flyway V3 applies on Testcontainers and the live Compose DB; same ITs |
+| D-3 | Medium | CI `browser-e2e` job never built `dist/`, so the preview webServer could not start | `.github/workflows/ci.yml`: `npm run build` + dist existence preflight before `npx playwright test` | Same `npm run build` passes locally; job config validated. **Still never executed on a GitHub runner** |
+| D-4 | Medium | Frontend container ran the Vite dev server as root with no security headers | Multi-stage `frontend/Dockerfile` → `nginxinc/nginx-unprivileged` serving the built SPA with CSP + hardening headers (`nginx.conf`, `security-headers.conf`) and `/api/v1` reverse proxy; dev server moved to a `frontend-dev` service behind compose profile `dev` | Image build exit 0; `docker compose exec frontend id` → `uid=101(nginx)`; curl shows CSP/`nosniff`/`Referrer-Policy`/`X-Frame-Options: DENY` + immutable asset caching; `/`, SPA fallback `/overview` → 200; proxied `GET /api/v1/auth/csrf` → `X-XSRF-TOKEN` contract |
+| D-5 | Medium-High | Login timing/response shape enabled username enumeration; bcrypt strength not configurable | `AuthService` constant-time dummy-hash compare for unknown users; `AuthProperties.bcryptStrength` (`AUTH_BCRYPT_STRENGTH`, default 12) wired into the encoder bean | `loginFailuresLookIdenticalForExistingAndUnknownUsers` IT (identical 401 envelope, `$2a$12$` stored hash) — green |
+| D-6 | Medium | No request throttling or body-size cap | `RateLimitFilter` + `SlidingWindowRateLimiter` + `RateLimitProperties` (in-process fixed window; single-instance limitation documented in architecture overview): per-IP window and per-account failed-login budget → 429 `RATE_LIMITED` + `Retry-After`; JSON body cap → 413 `PAYLOAD_TOO_LARGE` (Content-Length and chunked paths) | `RateLimitIntegrationIT` 3 tests (IP threshold + recovery, per-account budget + independence, oversize CL + chunked) — green; relaxed only in `application-local.yml` |
+| D-7 | Medium | Unbounded collection listings | `WorkspaceRepository.listForMember`/`listMembers` and `ApplicationRepository.list` → `ORDER BY created_at DESC, id DESC LIMIT 100` (deterministic tie-break); contract note added to `docs/architecture/overview.md` | `collectionListingsAreBoundedAndDeterministic` IT (bulk CTE inserts with identical `created_at`) — green |
+| D-8 | Medium | Frontend conflated session expiry (401) with authorization failures (403), force-signing users out on permission errors | `api.ts`: `isSessionExpired`/`isForbidden`/`isMissingSession` taxonomy; `WorkspacePage`/`WorkspacesPage`/`SessionContext` act on session-state errors only and show 403s inline; `ensureCsrf` clear-and-retry-once retained | Vitest + ESLint + `tsc` green; e2e gates below |
+| H | High | Workspace detail page lacked section landmarks/heading hierarchy; a11y specs never scanned it | `WorkspacePage` sections use `h2` (Applications, Members) with `h3` sub-sections; a11y spec extended to `/workspaces/:id` on desktop + mobile; new VIEWER read-only e2e | axe scans green in both e2e runs below |
+
+### Gate evidence (working tree, 2026-12-11)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Backend clean verify | `mvn -B -ntp spotless:apply verify` (in `backend/`) | **BUILD SUCCESS** — 8 API unit tests; `CorePlatformIntegrationIT` 12/12, `FoundationIntegrationIT` 4/4, `RateLimitIntegrationIT` 3/3 |
+| Frontend quality | `npm run format && npm run check` (in `frontend/`) | PASS (exit 0) — Prettier, `tsc --noEmit`, Vitest 15/15, ESLint strict, production build |
+| Browser e2e (dev preview) | `VITE_API_PROXY_TARGET=http://localhost:18080 npm run test:e2e` | **15 passed, 1 skipped (intentional desktop skip), 0 failed** — desktop Chromium + iPhone 13 WebKit, incl. new workspace-detail axe scan and VIEWER test |
+| Browser e2e (production container) | `E2E_BASE_URL=http://localhost:5173 npx playwright test` against the new nginx image, suite run without its own webServer | **15 passed, 1 skipped, 0 failed (exit 0, 1.5 m)** |
+| Compose | `docker compose config -q`; `docker compose build frontend frontend-dev`; `docker compose up -d`; `docker compose down` | Config valid; both images build; prod frontend serves app + API proxy; `down` removed containers and **retained the `nexora_postgres-data` volume** |
+| Test data cleanup | psql `DELETE FROM user_account WHERE username LIKE 'e2e%' OR 'probe%' OR 'rl%' OR 'bounded%'` | Pre-check: all 51 accounts matched unique test prefixes; post-check **0 rows** in `user_account`, `workspace`, `user_session`, `application` |
+
+### Regressions introduced and resolved during remediation
+
+1. **CSRF test-order regression (Blocker A)** — after the D-5 test was added, `sessionLifecycle` failed with `X-CSRF-TOKEN` and no `XSRF-TOKEN` cookie. A reflection probe proved the live `CsrfFilter` still held `CookieCsrfTokenRepository` (production contract intact): spring-security-test 6.5's `csrf()` post-processor leaked a session-persisted token into the shared Testcontainers context when it ran before the bare `GET /csrf`. Fix was test-ordering only — `sessionLifecycle` restored to `@Order(1)`, enumeration test moved to `@Order(7)` and made self-contained. No production code changed. (Probe scaffolding deleted.)
+2. **RateLimit IT defects (Blocker B)** — usernames `rl-account`/`rl-other` violated the `[a-z0-9_]{3,32}` register pattern (→ 400) and the session-count query omitted the `nexora` schema; corrected to `rlaccount1`/`rlaccount2` and `nexora.user_account`. The filter itself was proven correct from test stdout (413 on both Content-Length and chunked paths; 429 + `Retry-After` after the failed-login budget).
+3. **e2e timing under bcrypt strength 12** — D-5's stronger hashing × 6 parallel workers exceeded the old 30 s test / 5 s expect budgets (snapshots showed the correct final UI). Raised to 90 s / 15 s (+20 s registration assertion) without weakening any assertion; full suites then passed twice.
+
+Deferred Low findings from the audit (D-9 … D-14 and the frontend Low items) are not closed by this remediation; they are registered as `NX-DEF-001 … NX-DEF-011` in [the engineering lessons register](../../assets/engineering-lessons-register.md) with per-item re-visit triggers for Batch 3.

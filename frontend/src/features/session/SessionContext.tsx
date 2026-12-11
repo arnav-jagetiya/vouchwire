@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ApiClientError, endSession, fetchCurrentUser, signIn, signUp } from '../../lib/api';
+import {
+  ApiClientError,
+  endSession,
+  fetchCurrentUser,
+  isForbidden,
+  isMissingSession,
+  isSessionExpired,
+  signIn,
+  signUp,
+} from '../../lib/api';
 import { SessionContext, useSession, type SessionState } from './session-context';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -15,7 +24,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof ApiClientError && error.status === 401) {
+        if (isSessionExpired(error)) {
           setState({ kind: 'anonymous', expired: false });
           return;
         }
@@ -47,11 +56,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await endSession();
     } catch (error) {
-      if (
-        error instanceof ApiClientError &&
-        (error.status === 401 || error.status === 403 || error.status === 404)
-      ) {
-        // The session is already gone server-side; the local transition below is all that matters.
+      if (isMissingSession(error) || isForbidden(error)) {
+        // The session is already gone server-side, or its CSRF pairing died with
+        // it; the local transition below is all that matters.
       } else {
         throw error;
       }

@@ -2,6 +2,7 @@ package dev.nexora.api.shared.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.nexora.api.shared.observability.RequestCorrelationFilter;
+import dev.nexora.api.shared.security.RequestBodyTooLargeException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Comparator;
@@ -61,12 +62,29 @@ public class ApiExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   ResponseEntity<ApiErrorResponse> handleUnreadableBody(
       HttpMessageNotReadableException exception, HttpServletRequest request) {
+    if (hasRequestBodyTooLargeCause(exception)) {
+      return response(
+          HttpStatus.PAYLOAD_TOO_LARGE,
+          "PAYLOAD_TOO_LARGE",
+          "Request body exceeds the accepted size limit.",
+          null,
+          request);
+    }
     return response(
         HttpStatus.BAD_REQUEST,
         "MALFORMED_REQUEST",
         "Request body is malformed or contains unsupported fields.",
         null,
         request);
+  }
+
+  private static boolean hasRequestBodyTooLargeCause(Throwable throwable) {
+    for (Throwable cause = throwable.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof RequestBodyTooLargeException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -83,8 +101,20 @@ public class ApiExceptionHandler {
   @ExceptionHandler(ApiException.class)
   ResponseEntity<ApiErrorResponse> handleApiException(
       ApiException exception, HttpServletRequest request) {
-    return response(
-        exception.status(), exception.code(), exception.getMessage(), exception.details(), request);
+    ResponseEntity<ApiErrorResponse> base =
+        response(
+            exception.status(),
+            exception.code(),
+            exception.getMessage(),
+            exception.details(),
+            request);
+    if (exception.retryAfterSeconds() == null) {
+      return base;
+    }
+    return ResponseEntity.status(base.getStatusCode())
+        .headers(base.getHeaders())
+        .header("Retry-After", exception.retryAfterSeconds().toString())
+        .body(base.getBody());
   }
 
   @ExceptionHandler(NoResourceFoundException.class)

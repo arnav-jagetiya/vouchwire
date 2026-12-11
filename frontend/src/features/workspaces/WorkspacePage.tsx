@@ -5,6 +5,8 @@ import {
   createApplication,
   deleteApplication,
   grantMember,
+  isForbidden,
+  isSessionExpired,
   listApplications,
   listMembers,
   removeMember,
@@ -25,7 +27,7 @@ type PageState =
   | { kind: 'ready'; applications: ApplicationDto[]; members: WorkspaceMemberDto[] };
 
 function handleUnauthorized(error: unknown, reportExpired: () => void): boolean {
-  if (error instanceof ApiClientError && error.status === 401) {
+  if (isSessionExpired(error)) {
     reportExpired();
     return true;
   }
@@ -60,7 +62,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (handleUnauthorized(error, reportExpired)) return;
-        if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
+        if (isForbidden(error) || (error instanceof ApiClientError && error.status === 404)) {
           setPageState({ kind: 'not-found' });
           return;
         }
@@ -223,7 +225,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
       <>
         <h1 id="page-title">Workspace</h1>
         <div className="nex-empty-state">
-          <h3>Workspace not found</h3>
+          <h2>Workspace not found</h2>
           <p>It either does not exist or belongs to another tenant you cannot access.</p>
           <Link to="/workspaces">Back to all workspaces</Link>
         </div>
@@ -265,7 +267,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
       ) : null}
 
       <section className="nex-section" aria-labelledby="apps-heading">
-        <h3 id="apps-heading">Applications</h3>
+        <h2 id="apps-heading">Applications</h2>
         {pageState.applications.length === 0 ? (
           <p className="nex-note">No applications registered in this workspace yet.</p>
         ) : (
@@ -354,7 +356,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
 
         {canManage ? (
           <form className="nex-form" onSubmit={onCreateApplication} aria-busy={creating} noValidate>
-            <h4>Register an application</h4>
+            <h3>Register an application</h3>
             <div className="nex-field">
               <label htmlFor="new-app-name">Name</label>
               <input
@@ -404,7 +406,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
       </section>
 
       <section className="nex-section" aria-labelledby="members-heading">
-        <h3 id="members-heading">Members</h3>
+        <h2 id="members-heading">Members</h2>
         <ul className="nex-member-list">
           {pageState.members.map((member) => (
             <li key={member.userId} className="nex-member-row">
@@ -426,7 +428,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
 
         {myRole === 'OWNER' ? (
           <form className="nex-form" onSubmit={onGrantMember} noValidate>
-            <h4>Add a member</h4>
+            <h3>Add a member</h3>
             {memberBanner ? (
               <div className="nex-banner nex-banner--error" role="alert">
                 <p>{memberBanner}</p>

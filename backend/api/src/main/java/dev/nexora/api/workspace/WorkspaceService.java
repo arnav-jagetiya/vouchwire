@@ -80,8 +80,16 @@ public class WorkspaceService {
     return workspaceRepository.members(workspaceId);
   }
 
+  /**
+   * Grant semantics are explicit (audit D-1): for a non-member the call adds them with {@code
+   * role}; for an existing member it re-grants (changes) their role. Neither path may strand the
+   * workspace ownerless: demoting the final OWNER is rejected with LAST_OWNER. The workspace row
+   * lock serializes concurrent membership writes; V3 enforces the invariant at the database
+   * boundary as a backstop.
+   */
   @Transactional
   public void grantMember(AuthenticatedUser actor, UUID workspaceId, String username, Role role) {
+    workspaceRepository.lock(workspaceId);
     requireRole(actor, workspaceId, Role.OWNER);
     UserAccount target =
         userRepository
@@ -89,22 +97,36 @@ public class WorkspaceService {
             .orElseThrow(
                 () ->
                     ApiException.notFound("USER_NOT_FOUND", "No user exists with that username."));
+    boolean demotingOwner =
+        workspaceRepository
+            .findRole(workspaceId, target.id())
+            .filter(current -> current == Role.OWNER && role != Role.OWNER)
+            .isPresent();
+    if (demotingOwner && workspaceRepository.countOwnersExcluding(workspaceId, target.id()) == 0) {
+      throw lastOwnerConflict();
+    }
     workspaceRepository.upsertMember(workspaceId, target.id(), role);
   }
 
+  /** Revokes a member; the final OWNER cannot be revoked (audit D-2: guarded under the lock). */
   @Transactional
   public void revokeMembership(AuthenticatedUser actor, UUID workspaceId, UUID targetUserId) {
+    workspaceRepository.lock(workspaceId);
     requireRole(actor, workspaceId, Role.OWNER);
     boolean isOwner =
         workspaceRepository
             .findRole(workspaceId, targetUserId)
             .filter(role -> role == Role.OWNER)
             .isPresent();
-    if (isOwner && workspaceRepository.countOwners(workspaceId) <= 1) {
-      throw ApiException.conflict(
-          "LAST_OWNER", "A workspace must retain at least one owner before members are removed.");
+    if (isOwner && workspaceRepository.countOwnersExcluding(workspaceId, targetUserId) == 0) {
+      throw lastOwnerConflict();
     }
     workspaceRepository.removeMember(workspaceId, targetUserId);
+  }
+
+  private static ApiException lastOwnerConflict() {
+    return ApiException.conflict(
+        "LAST_OWNER", "A workspace must retain at least one owner before members are removed.");
   }
 
   private Workspace requireExisting(UUID workspaceId) {

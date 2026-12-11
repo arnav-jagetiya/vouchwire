@@ -13,7 +13,7 @@ export async function registerAccount(page: Page, displayName = 'E2E Tester'): P
   await page.getByLabel('Display name').fill(displayName);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByText(/Signed in as/)).toBeVisible();
+  await expect(page.getByText(/Signed in as/)).toBeVisible({ timeout: 20_000 });
   return username;
 }
 

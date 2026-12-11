@@ -104,6 +104,11 @@ public class WorkspaceController {
         .toList();
   }
 
+  /**
+   * Adds a member or changes an existing member's role (explicit re-grant, audit D-1). Demoting the
+   * final OWNER returns 409 LAST_OWNER; the invariant is also enforced at the database boundary by
+   * migration V3.
+   */
   @PostMapping("/{workspaceId}/members")
   public ResponseEntity<Void> grantMember(
       @PathVariable UUID workspaceId, @Valid @RequestBody GrantMemberRequest request) {
@@ -112,6 +117,7 @@ public class WorkspaceController {
     return ResponseEntity.noContent().build();
   }
 
+  /** Removes a member. Revoking the final OWNER returns 409 LAST_OWNER (guarded under the lock). */
   @DeleteMapping("/{workspaceId}/members/{userId}")
   public ResponseEntity<Void> revokeMembership(
       @PathVariable UUID workspaceId, @PathVariable UUID userId) {

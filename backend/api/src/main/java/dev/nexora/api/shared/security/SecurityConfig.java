@@ -24,8 +24,8 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 public class SecurityConfig {
 
   @Bean
-  public PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
+  public PasswordEncoder passwordEncoder(AuthProperties authProperties) {
+    return new BCryptPasswordEncoder(authProperties.bcryptStrength());
   }
 
   @Bean

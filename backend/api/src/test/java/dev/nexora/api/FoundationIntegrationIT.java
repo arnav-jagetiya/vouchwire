@@ -27,7 +27,13 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest(properties = "management.endpoint.health.show-details=always")
+@SpringBootTest(
+    properties = {
+      "management.endpoint.health.show-details=always",
+      // Same rationale as CorePlatformIntegrationIT: lifecycle flows must not trip D-6 budgets.
+      "nexora.rate-limit.ip-max-requests=10000",
+      "nexora.rate-limit.account-max-requests=10000"
+    })
 @AutoConfigureMockMvc
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)

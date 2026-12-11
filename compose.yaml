@@ -69,13 +69,36 @@ services:
     restart: unless-stopped
 
   frontend:
+    # Production-style static image (multi-stage, unprivileged nginx).
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    ports:
+      - "${WEB_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    restart: unless-stopped
+
+  # Containerized Vite dev server with HMR, behind the "dev" profile so the
+  # default stack always runs the production-style image:
+  #   docker compose --profile dev up frontend-dev   (uses WEB_DEV_PORT)
+  frontend-dev:
+    profiles: ["dev"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
     environment:
       VITE_API_PROXY_TARGET: http://api:8080
     ports:
-      - "${WEB_PORT:-5173}:5173"
+      - "${WEB_DEV_PORT:-5174}:5173"
     depends_on:
       api:
         condition: service_started

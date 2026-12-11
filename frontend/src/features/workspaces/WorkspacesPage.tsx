@@ -4,6 +4,7 @@ import {
   ApiClientError,
   createWorkspace,
   deleteWorkspace,
+  isSessionExpired,
   listWorkspaces,
   renameWorkspace,
   type WorkspaceDto,
@@ -37,7 +38,7 @@ export function WorkspacesPage() {
       .then((workspaces) => setPageState({ kind: 'ready', workspaces }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof ApiClientError && error.status === 401) {
+        if (isSessionExpired(error)) {
           reportExpired();
           return;
         }
@@ -72,7 +73,7 @@ export function WorkspacesPage() {
       refresh();
       openWorkspace(created.id);
     } catch (error) {
-      if (error instanceof ApiClientError && error.status === 401) {
+      if (isSessionExpired(error)) {
         reportExpired();
       } else if (error instanceof ApiClientError) {
         const mapped: Record<string, string> = {};
@@ -96,7 +97,7 @@ export function WorkspacesPage() {
       setEditingId(null);
       refresh();
     } catch (error) {
-      if (error instanceof ApiClientError && error.status === 401) reportExpired();
+      if (isSessionExpired(error)) reportExpired();
       else
         setCreateBanner(
           error instanceof ApiClientError && error.message
@@ -119,7 +120,7 @@ export function WorkspacesPage() {
       if (selected === workspace.id) window.localStorage.removeItem('nexora-workspace');
       refresh();
     } catch (error) {
-      if (error instanceof ApiClientError && error.status === 401) reportExpired();
+      if (isSessionExpired(error)) reportExpired();
       else
         setCreateBanner(
           error instanceof ApiClientError && error.message

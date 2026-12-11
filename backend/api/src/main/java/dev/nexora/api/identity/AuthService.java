@@ -2,6 +2,10 @@ package dev.nexora.api.identity;
 
 import dev.nexora.api.session.SessionService;
 import dev.nexora.api.shared.api.ApiException;
+import dev.nexora.api.shared.security.RateLimitProperties;
+import dev.nexora.api.shared.security.SlidingWindowRateLimiter;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,14 +23,28 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final SessionService sessionService;
+  private final RateLimitProperties rateLimitProperties;
+  private final SlidingWindowRateLimiter limiter;
+
+  /**
+   * A real bcrypt hash (computed at startup with the configured strength) compared against when the
+   * username is unknown, so failed logins for missing accounts cost the same as failed logins for
+   * existing ones and usernames cannot be enumerated by timing.
+   */
+  private final String dummyPasswordHash;
 
   public AuthService(
       UserRepository userRepository,
       PasswordEncoder passwordEncoder,
-      SessionService sessionService) {
+      SessionService sessionService,
+      RateLimitProperties rateLimitProperties,
+      SlidingWindowRateLimiter limiter) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.sessionService = sessionService;
+    this.rateLimitProperties = rateLimitProperties;
+    this.limiter = limiter;
+    this.dummyPasswordHash = passwordEncoder.encode("nexora-timing-equalizer-" + UUID.randomUUID());
   }
 
   @Transactional
@@ -46,15 +64,37 @@ public class AuthService {
   }
 
   public LoginOutcome login(String username, String rawPassword) {
-    UserAccount user =
-        userRepository
-            .findByUsername(username)
-            .filter(account -> passwordEncoder.matches(rawPassword, account.passwordHash()))
-            .orElseThrow(
-                () ->
-                    ApiException.unauthorized(
-                        "INVALID_CREDENTIALS", "Invalid username or password."));
-    return new LoginOutcome(user, sessionService.issue(user));
+    // Per-account budget (audit D-6): failed login attempts decay inside a short window and a
+    // success resets the counter, so an attacker cannot turn the limit into a lasting lockout of
+    // a known account. The check runs before the bcrypt comparison, which also caps how much
+    // hashing CPU a flooded username can burn.
+    String accountKey = "auth-account:" + username.toLowerCase(Locale.ROOT);
+    if (rateLimitProperties.enabled()) {
+      SlidingWindowRateLimiter.Decision budget =
+          limiter.peek(
+              accountKey,
+              rateLimitProperties.accountMaxRequests(),
+              rateLimitProperties.accountWindowSeconds());
+      if (!budget.allowed()) {
+        throw ApiException.tooManyRequests(
+            "RATE_LIMITED",
+            "Too many failed login attempts for this account. Try again later.",
+            budget.retryAfterSeconds());
+      }
+    }
+    Optional<UserAccount> user = userRepository.findByUsername(username);
+    boolean credentialsMatch =
+        passwordEncoder.matches(
+            rawPassword, user.map(UserAccount::passwordHash).orElse(dummyPasswordHash));
+    if (user.isEmpty() || !credentialsMatch) {
+      if (rateLimitProperties.enabled()) {
+        limiter.recordFailure(accountKey, rateLimitProperties.accountWindowSeconds());
+      }
+      throw ApiException.unauthorized("INVALID_CREDENTIALS", "Invalid username or password.");
+    }
+    limiter.reset(accountKey);
+    UserAccount account = user.get();
+    return new LoginOutcome(account, sessionService.issue(account));
   }
 
   @Transactional(readOnly = true)

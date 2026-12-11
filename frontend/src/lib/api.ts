@@ -37,6 +37,34 @@ export class ApiClientError extends Error {
   }
 }
 
+/**
+ * True only for the API's dedicated session-expiry signal (401 AUTH_REQUIRED,
+ * produced by the security entry point). Other 401s — INVALID_CREDENTIALS on
+ * the login form, for example — must never sign the user out.
+ */
+export function isSessionExpired(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 401 && error.code === 'AUTH_REQUIRED';
+}
+
+/**
+ * True when the session is provably gone server-side: the entry point answered
+ * 401 AUTH_REQUIRED, or a cookie-authenticated request found no valid session
+ * (404 NOT_FOUND).
+ */
+export function isMissingSession(error: unknown): boolean {
+  if (!(error instanceof ApiClientError)) return false;
+  return (error.status === 401 && error.code === 'AUTH_REQUIRED') || error.status === 404;
+}
+
+/**
+ * True for authorization outcomes (403 ACCESS_DENIED from the access-denied
+ * handler, including CSRF failures, and 403 WORKSPACE_ROLE_INSUFFICIENT from
+ * role checks). These are shown inline and never end the session.
+ */
+export function isForbidden(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 403;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -172,8 +200,11 @@ async function csrfHeaders(): Promise<HeadersInit> {
 }
 
 /**
- * Sends a mutation with the double-submit CSRF header. A stale token (403
- * ACCESS_DENIED) refetches the bootstrap once and retries a single time.
+ * Sends a mutation with the double-submit CSRF header. A 403 ACCESS_DENIED —
+ * which the API returns only for CSRF or request-level denials, never for role
+ * checks (those carry WORKSPACE_ROLE_INSUFFICIENT) — refetches the bootstrap
+ * once and retries a single time. Any other failure propagates untouched so
+ * callers can split session expiry from authorization with the helpers above.
  */
 async function mutation<T>(path: string, method: string, body?: unknown): Promise<T> {
   const buildInit = async (): Promise<RequestInit> => {
