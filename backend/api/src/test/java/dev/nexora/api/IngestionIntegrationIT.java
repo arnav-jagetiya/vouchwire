@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -419,6 +420,183 @@ class IngestionIntegrationIT {
 
     assertThat(eventCount(applicationId, "race.created")).isEqualTo(1);
     assertThat(deliveryCount(applicationId, "race.created")).isEqualTo(1);
+  }
+
+  @Test
+  @Order(20)
+  void replayCanAddADeliveryWhileOriginalFanoutStaysUnique() throws Exception {
+    String cookie = register("ig_replay");
+    String workspaceId = createWorkspace(cookie, "Ingest Replay", "ig-replay");
+    String applicationId = createApplication(cookie, workspaceId, "ig-replay-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+    String endpointId = createEndpoint(cookie, workspaceId, applicationId, "replay");
+
+    MvcResult accepted = ingest(key, "ig-replay-1", "{\"type\":\"replay.created\",\"n\":1}");
+    assertThat(accepted.getResponse().getStatus()).isEqualTo(202);
+    String eventId = json(accepted).path("eventId").asText();
+
+    UUID event = UUID.fromString(eventId);
+    UUID workspace = UUID.fromString(workspaceId);
+    UUID application = UUID.fromString(applicationId);
+    UUID endpoint = UUID.fromString(endpointId);
+    UUID originalId =
+        jdbc.queryForObject(
+            "SELECT id FROM nexora.delivery WHERE event_id = ? AND endpoint_id = ?",
+            UUID.class,
+            event,
+            endpoint);
+    assertThat(originalId).isNotNull();
+
+    assertThat(
+            jdbc.update(
+                "INSERT INTO nexora.delivery (id, workspace_id, application_id, event_id,"
+                    + " endpoint_id, replay_of_delivery_id, next_attempt_at)"
+                    + " VALUES (?,?,?,?,?,?, now())",
+                UUID.randomUUID(),
+                workspace,
+                application,
+                event,
+                endpoint,
+                originalId))
+        .isEqualTo(1);
+    assertThat(deliveryCount(applicationId, "replay.created")).isEqualTo(2);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "INSERT INTO nexora.delivery (id, workspace_id, application_id, event_id,"
+                        + " endpoint_id, next_attempt_at) VALUES (?,?,?,?,?, now())",
+                    UUID.randomUUID(),
+                    workspace,
+                    application,
+                    event,
+                    endpoint))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "INSERT INTO nexora.delivery (id, workspace_id, application_id, event_id,"
+                        + " endpoint_id, replay_of_delivery_id, next_attempt_at)"
+                        + " VALUES (?,?,?,?,?,?, now())",
+                    UUID.randomUUID(),
+                    workspace,
+                    application,
+                    event,
+                    endpoint,
+                    originalId))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  }
+
+  @Test
+  @Order(21)
+  void concurrentOriginalFanoutWritesExactlyOneDeliveryPerEndpoint() throws Exception {
+    String cookie = register("ig_fanout");
+    String workspaceId = createWorkspace(cookie, "Ingest Fanout", "ig-fanout");
+    String applicationId = createApplication(cookie, workspaceId, "ig-fanout-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+    createEndpoint(cookie, workspaceId, applicationId, "fanout-one");
+
+    MvcResult accepted = ingest(key, "ig-fanout-1", "{\"type\":\"fanout.original\",\"n\":1}");
+    assertThat(accepted.getResponse().getStatus()).isEqualTo(202);
+    String eventId = json(accepted).path("eventId").asText();
+
+    String lateEndpoint = createEndpoint(cookie, workspaceId, applicationId, "fanout-two");
+    assertThat(deliveryCount(applicationId, "fanout.original")).isEqualTo(1);
+
+    UUID event = UUID.fromString(eventId);
+    UUID workspace = UUID.fromString(workspaceId);
+    UUID application = UUID.fromString(applicationId);
+    UUID endpoint = UUID.fromString(lateEndpoint);
+
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    CountDownLatch start = new CountDownLatch(1);
+    List<Future<Integer>> futures = new ArrayList<>();
+    try {
+      for (int i = 0; i < 2; i++) {
+        futures.add(
+            executor.submit(
+                () -> {
+                  start.await();
+                  try {
+                    jdbc.update(
+                        "INSERT INTO nexora.delivery (id, workspace_id, application_id, event_id,"
+                            + " endpoint_id, next_attempt_at) VALUES (?,?,?,?,?, now())",
+                        UUID.randomUUID(),
+                        workspace,
+                        application,
+                        event,
+                        endpoint);
+                    return 1;
+                  } catch (org.springframework.dao.DataIntegrityViolationException conflict) {
+                    return 0;
+                  }
+                }));
+      }
+      start.countDown();
+      int inserted = 0;
+      for (Future<Integer> future : futures) {
+        inserted += future.get(30, TimeUnit.SECONDS);
+      }
+      assertThat(inserted).isEqualTo(1);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    Long deliveries =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM nexora.delivery WHERE event_id = ? AND endpoint_id = ?",
+            Long.class,
+            event,
+            endpoint);
+    assertThat(deliveries).isEqualTo(1L);
+  }
+
+  @Test
+  @Order(22)
+  void idempotencyRowsCannotLinkAnEventFromAnotherApplication() throws Exception {
+    String cookieA = register("ig_fk_a");
+    String workspaceA = createWorkspace(cookieA, "Ingest Fk A", "ig-fk-a");
+    String applicationA = createApplication(cookieA, workspaceA, "ig-fk-a-app");
+    String keyA = createKey(cookieA, workspaceA, applicationA);
+    MvcResult eventA = ingest(keyA, "ig-fk-a", "{\"type\":\"fk.created\",\"n\":1}");
+    assertThat(eventA.getResponse().getStatus()).isEqualTo(202);
+    String eventAId = json(eventA).path("eventId").asText();
+
+    String cookieB = register("ig_fk_b");
+    String workspaceB = createWorkspace(cookieB, "Ingest Fk B", "ig-fk-b");
+    String applicationB = createApplication(cookieB, workspaceB, "ig-fk-b-app");
+    String keyB = createKey(cookieB, workspaceB, applicationB);
+    MvcResult eventB = ingest(keyB, "ig-fk-b", "{\"type\":\"fk.created\",\"n\":2}");
+    assertThat(eventB.getResponse().getStatus()).isEqualTo(202);
+    String eventBId = json(eventB).path("eventId").asText();
+
+    String fingerprint = "a".repeat(64);
+    UUID applicationBUuid = UUID.fromString(applicationB);
+    UUID workspaceBUuid = UUID.fromString(workspaceB);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "INSERT INTO nexora.event_idempotency (application_id, workspace_id,"
+                        + " idempotency_key, request_fingerprint, event_id) VALUES (?,?,?,?,?)",
+                    applicationBUuid,
+                    workspaceBUuid,
+                    "ig-cross-tenant",
+                    fingerprint,
+                    UUID.fromString(eventAId)))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+
+    assertThat(
+            jdbc.update(
+                "INSERT INTO nexora.event_idempotency (application_id, workspace_id,"
+                    + " idempotency_key, request_fingerprint, event_id) VALUES (?,?,?,?,?)",
+                applicationBUuid,
+                workspaceBUuid,
+                "ig-cross-tenant-ok",
+                fingerprint,
+                UUID.fromString(eventBId)))
+        .isEqualTo(1);
   }
 
   private jakarta.servlet.http.Cookie parse(String pair) {
