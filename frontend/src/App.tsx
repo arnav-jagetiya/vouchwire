@@ -25,6 +25,11 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./features/auth/AuthPage').then((module) => ({ default: module.RegisterPage })),
 );
+const SettingsPage = lazy(() =>
+  import('./features/settings/SettingsPage').then((module) => ({
+    default: module.SettingsPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -57,8 +62,7 @@ export default function App() {
             path="/*"
             element={
               <RequireSession>
-                <AppShell>
-                  <SessionBar />
+                <AppShell sessionBar={<SessionBar />}>
                   <Suspense fallback={<RouteFallback />}>
                     <Routes>
                       <Route path="/" element={<OverviewPage />} />
@@ -66,6 +70,7 @@ export default function App() {
                       <Route path="/architecture" element={<ArchitecturePage />} />
                       <Route path="/workspaces" element={<WorkspacesPage />} />
                       <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailRoute />} />
+                      <Route path="/settings" element={<SettingsPage />} />
                       <Route path="*" element={<NotFoundPage />} />
                     </Routes>
                   </Suspense>

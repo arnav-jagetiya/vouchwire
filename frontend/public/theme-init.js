@@ -1,11 +1,21 @@
 /* global document, window */
 (() => {
   const root = document.documentElement;
-  const stored = window.localStorage.getItem('nexora-theme');
+  const storedTheme = window.localStorage.getItem('nexora-theme');
+  const storedPalette = window.localStorage.getItem('nexora-palette');
   const preference =
-    stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+    storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
+      ? storedTheme
+      : 'system';
+  const palette = storedPalette === 'glacier' ? 'glacier' : 'abyssal';
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const resolved = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
+  const canvas = {
+    abyssal: { dark: '#080a16', light: '#f6f7fc' },
+    glacier: { dark: '#061019', light: '#f3f9fc' },
+  }[palette][resolved];
   root.dataset.theme = resolved;
+  root.dataset.palette = palette;
   root.style.colorScheme = resolved;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
 })();

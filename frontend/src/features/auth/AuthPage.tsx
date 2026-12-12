@@ -3,6 +3,11 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { useSession } from '../session/session-context';
 
+// Mirrors the backend rule in AuthController (^[a-z0-9_]{3,32}$).
+const USERNAME_PATTERN = /^[a-z0-9_]{3,32}$/;
+const USERNAME_RULE = '3-32 characters: lowercase letters (a-z), digits (0-9) and underscores (_).';
+const USERNAME_MESSAGE = 'Use 3-32 characters: lowercase letters, digits and underscores only.';
+
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { state, signInWith, signUpWith } = useSession();
   const navigate = useNavigate();
@@ -23,6 +28,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mode === 'register' && !USERNAME_PATTERN.test(username)) {
+      setBanner(null);
+      setFieldErrors({ username: USERNAME_MESSAGE });
+      return;
+    }
     setBusy(true);
     setBanner(null);
     setFieldErrors({});
@@ -91,10 +101,20 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             autoComplete={isRegister ? 'username' : 'username'}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
+            pattern={isRegister ? '^[a-z0-9_]{3,32}$' : undefined}
             aria-invalid={fieldErrors.username ? true : undefined}
-            aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
+            aria-describedby={
+              [isRegister && 'auth-username-help', fieldErrors.username && 'auth-username-error']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             required
           />
+          {isRegister ? (
+            <p className="nex-field-help" id="auth-username-help">
+              {USERNAME_RULE}
+            </p>
+          ) : null}
           {fieldErrors.username ? (
             <p className="nex-field-error" id="auth-username-error">
               {fieldErrors.username}

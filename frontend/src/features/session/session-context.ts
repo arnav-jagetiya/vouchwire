@@ -25,3 +25,7 @@ export function useSession(): SessionValue {
   }
   return context;
 }
+
+export function useOptionalSession(): SessionValue | null {
+  return useContext(SessionContext);
+}

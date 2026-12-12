@@ -361,6 +361,7 @@ svg {
 }
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   min-height: 78px;
@@ -368,6 +369,9 @@ svg {
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--canvas) 80%, transparent);
   backdrop-filter: blur(18px);
+}
+.session-bar-slot {
+  flex: 1 1 100%;
 }
 .breadcrumb {
   display: flex;

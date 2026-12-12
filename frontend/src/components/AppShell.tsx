@@ -1,21 +1,49 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+  type PropsWithChildren,
+  type ReactNode,
+} from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { ArrowUpRight, BookOpen, Boxes, ChevronRight, Compass, Menu, X } from 'lucide-react';
-import type { PropsWithChildren } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Boxes,
+  ChevronRight,
+  Compass,
+  Layers,
+  Menu,
+  Search,
+  X,
+} from 'lucide-react';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { ReadinessBadge } from './ReadinessBadge';
 import { RouteAnnouncer } from './RouteAnnouncer';
+import { AccountMenu } from './AccountMenu';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { routeBreadcrumb } from '../lib/routes';
+
+const CommandPalette = lazy(() =>
+  import('./CommandPalette').then((module) => ({ default: module.CommandPalette })),
+);
 
 const navigation = [
   { to: '/', label: 'Overview', icon: Compass, end: true },
   { to: '/inspector', label: 'Delivery Inspector', icon: Boxes, end: false },
+  { to: '/workspaces', label: 'Workspaces', icon: Layers, end: false },
   { to: '/architecture', label: 'Architecture', icon: BookOpen, end: false },
 ];
 
-export function AppShell({ children }: PropsWithChildren) {
+export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBar?: ReactNode }>) {
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+
+  const breadcrumb = routeBreadcrumb(location.pathname);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -49,9 +77,7 @@ export function AppShell({ children }: PropsWithChildren) {
           <span className="brand-caption">EVENT OPERATIONS</span>
         </div>
         <div className="sidebar-rule" />
-        <p className="nav-section-label">
-          Workspace <span>01</span>
-        </p>
+        <WorkspaceSwitcher />
         <nav id="primary-navigation" className="primary-nav" aria-label="Primary navigation">
           {navigation.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -72,7 +98,7 @@ export function AppShell({ children }: PropsWithChildren) {
             <span className="foundation-orbit" aria-hidden="true">
               <span />
             </span>
-            <p className="micro-label">FOUNDATION 01</p>
+            <p className="micro-label">AURORA INSTRUMENT</p>
             <p>
               Make the invisible
               <br />
@@ -115,20 +141,22 @@ export function AppShell({ children }: PropsWithChildren) {
             )}
           </button>
           <div className="breadcrumb">
-            <span>Workspace</span>
+            <span>{breadcrumb.section}</span>
             <ChevronRight size={14} aria-hidden="true" />
-            <strong>
-              {location.pathname === '/'
-                ? 'Overview'
-                : location.pathname === '/inspector'
-                  ? 'Delivery Inspector'
-                  : 'Architecture'}
-            </strong>
+            <strong>{breadcrumb.current}</strong>
           </div>
           <div className="topbar-actions">
+            <button type="button" className="shell-command" onClick={() => setPaletteOpen(true)}>
+              <Search size={15} aria-hidden="true" />
+              <span className="shell-command-label">Search</span>
+              <kbd aria-hidden="true">⌘K</kbd>
+              <span className="sr-only">Open command palette</span>
+            </button>
             <ReadinessBadge />
             <ThemeSwitcher />
+            <AccountMenu />
           </div>
+          <div className="session-bar-slot">{sessionBar}</div>
         </header>
         <main id="main-content" className="main-content" aria-labelledby="page-title">
           {children}
@@ -142,6 +170,9 @@ export function AppShell({ children }: PropsWithChildren) {
           <span className="footer-index">SPECTRAL FUSION / 001</span>
         </footer>
       </div>
+      <Suspense fallback={null}>
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      </Suspense>
     </div>
   );
 }

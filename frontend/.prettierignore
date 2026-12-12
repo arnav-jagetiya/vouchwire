@@ -3,3 +3,6 @@ node_modules
 coverage
 playwright-report
 test-results
+
+# Protected diagnostic spec: intentionally left unformatted as captured evidence.
+e2e/_debug-lifecycle.spec.ts

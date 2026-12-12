@@ -27,6 +27,30 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('keeps the session bar outside the main landmark', () => {
+    renderWithTheme(
+      <MemoryRouter>
+        <AppShell sessionBar={<span data-testid="session-bar">Session</span>}>
+          <h1 id="page-title">Test page</h1>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    const sessionBar = screen.getByTestId('session-bar');
+    expect(sessionBar).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toContainElement(sessionBar);
+  });
+
+  it('uses the workspace title on workspace detail routes', async () => {
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/workspaces/abc-123']}>
+        <AppShell>
+          <h1 id="page-title">Workspace</h1>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(document.title).toBe('Workspace · NEXORA'));
+  });
+
   it('opens and closes the mobile navigation with Escape and restores focus', async () => {
     const user = userEvent.setup();
     renderWithTheme(
