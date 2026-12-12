@@ -33,6 +33,11 @@ public final class ApiException extends RuntimeException {
     return new ApiException(HttpStatus.BAD_REQUEST, code, message, details);
   }
 
+  /** Convenience overload for validation failures that carry no field-level details. */
+  public static ApiException badRequest(String code, String message) {
+    return new ApiException(HttpStatus.BAD_REQUEST, code, message, null);
+  }
+
   public static ApiException unauthorized(String code, String message) {
     return new ApiException(HttpStatus.UNAUTHORIZED, code, message, null);
   }

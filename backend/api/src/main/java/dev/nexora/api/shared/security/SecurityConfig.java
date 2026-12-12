@@ -34,7 +34,11 @@ public class SecurityConfig {
       SessionAuthenticationFilter sessionAuthenticationFilter,
       CanonicalErrorWriter canonicalErrorWriter)
       throws Exception {
-    http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
+    http.csrf(
+            csrf ->
+                csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                    // API-key ingestion carries no browser session, so CSRF does not apply.
+                    .ignoringRequestMatchers("/api/v1/events"))
         .cors(AbstractHttpConfigurer::disable)
         .formLogin(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
@@ -48,7 +52,8 @@ public class SecurityConfig {
                         "/actuator/health/**",
                         "/api/v1/auth/register",
                         "/api/v1/auth/login",
-                        "/api/v1/auth/csrf")
+                        "/api/v1/auth/csrf",
+                        "/api/v1/events")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

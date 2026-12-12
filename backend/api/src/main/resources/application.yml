@@ -42,6 +42,19 @@ nexora:
     account-max-requests: ${RATE_LIMIT_ACCOUNT_MAX_REQUESTS:5}
     account-window-seconds: ${RATE_LIMIT_ACCOUNT_WINDOW_SECONDS:300}
     json-max-bytes: ${RATE_LIMIT_JSON_MAX_BYTES:32768}
+  b0:
+    # B0 foundation limits. Every value is validated at startup by FoundationSettings.
+    ingestion:
+      max-payload-bytes: ${B0_MAX_PAYLOAD_BYTES:262144}
+      retry-horizon-seconds: ${B0_RETRY_HORIZON_SECONDS:86400}
+      rate-limit-per-application: ${B0_RATE_LIMIT_APPLICATION:100}
+      rate-limit-per-workspace: ${B0_RATE_LIMIT_WORKSPACE:500}
+    endpoints:
+      max-per-workspace: ${B0_MAX_ENDPOINTS_PER_WORKSPACE:50}
+    secrets:
+      # Base64 32-byte AES-256 key for endpoint signing secrets. Local default only; production
+      # must provide B0_SECRET_ENCRYPTION_KEY. Startup fails when the value is blank or not 32 bytes.
+      encryption-key: ${B0_SECRET_ENCRYPTION_KEY:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
 
 server:
   port: ${SERVER_PORT:8080}
