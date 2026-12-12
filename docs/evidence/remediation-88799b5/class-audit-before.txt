@@ -1,0 +1,48 @@
+USED-IN-SRC: 175  DEFINED-IN-CSS: 153
+--- USED BUT NOT DEFINED IN src/styles ---
+icon-button <- components\AppShell.tsx
+layer- <- features\architecture\ArchitecturePage.tsx
+nex-app-actions <- features\workspaces\WorkspacePage.tsx
+nex-app-list <- features\workspaces\WorkspacePage.tsx
+nex-app-name <- features\workspaces\WorkspacePage.tsx
+nex-app-row <- features\workspaces\WorkspacePage.tsx
+nex-auth-card <- features\auth\AuthPage.tsx
+nex-auth-lede <- features\auth\AuthPage.tsx
+nex-auth-switch <- features\auth\AuthPage.tsx
+nex-badge <- features\workspaces\WorkspacePage.tsx
+nex-badge--on <- features\workspaces\WorkspacePage.tsx
+nex-banner <- features\auth\AuthPage.tsx, features\session\SessionContext.tsx, features\workspaces\WorkspacePage.tsx
+nex-banner--error <- features\auth\AuthPage.tsx, features\session\SessionContext.tsx, features\workspaces\WorkspacePage.tsx
+nex-button <- features\auth\AuthPage.tsx, features\session\SessionContext.tsx, features\workspaces\WorkspacePage.tsx
+nex-button--danger <- features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-button--secondary <- features\session\SessionContext.tsx, features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-confirm <- features\workspaces\WorkspacesPage.tsx
+nex-correlation <- features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-create-card <- features\workspaces\WorkspacesPage.tsx
+nex-empty-state <- features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-field <- features\auth\AuthPage.tsx, features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-field-error <- features\auth\AuthPage.tsx, features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-field-help <- features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-form <- features\auth\AuthPage.tsx, features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-inline-form <- features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-lede <- features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-member-list <- features\workspaces\WorkspacePage.tsx
+nex-member-row <- features\workspaces\WorkspacePage.tsx
+nex-note <- features\session\SessionContext.tsx, features\workspaces\WorkspacePage.tsx, features\workspaces\WorkspacesPage.tsx
+nex-section <- features\workspaces\WorkspacePage.tsx
+nex-session-bar <- features\session\SessionContext.tsx
+nex-session-user <- features\session\SessionContext.tsx
+nex-ws-actions <- features\workspaces\WorkspacesPage.tsx
+nex-ws-card <- features\workspaces\WorkspacesPage.tsx
+nex-ws-card-head <- features\workspaces\WorkspacesPage.tsx
+nex-ws-list <- features\workspaces\WorkspacesPage.tsx
+nex-ws-meta <- features\workspaces\WorkspacesPage.tsx
+page <- features\architecture\ArchitecturePage.tsx, features\inspector\InspectorPage.tsx, features\not-found\NotFoundPage.tsx
+page-architecture <- features\architecture\ArchitecturePage.tsx
+page-header-copy <- components\PageHeader.tsx
+page-inspector <- features\inspector\InspectorPage.tsx
+page-not-found <- features\not-found\NotFoundPage.tsx
+page-overview <- features\overview\OverviewPage.tsx
+principle- <- features\overview\OverviewPage.tsx
+theme-label <- components\ThemeSwitcher.tsx
+AUDIT_EXIT=0
