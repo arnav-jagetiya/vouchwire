@@ -121,3 +121,26 @@
 3. **e2e timing under bcrypt strength 12** — D-5's stronger hashing × 6 parallel workers exceeded the old 30 s test / 5 s expect budgets (snapshots showed the correct final UI). Raised to 90 s / 15 s (+20 s registration assertion) without weakening any assertion; full suites then passed twice.
 
 Deferred Low findings from the audit (D-9 … D-14 and the frontend Low items) are not closed by this remediation; they are registered as `NX-DEF-001 … NX-DEF-011` in [the engineering lessons register](../../assets/engineering-lessons-register.md) with per-item re-visit triggers for Batch 3.
+
+---
+
+## B0.3 — Delivery claim/lease/reaper remediation, worker execution lifecycle & default-executor safety correction (2026-12-13)
+
+**Status:** Executed locally against the uncommitted working tree on top of `main` (`a280a2e747ced4144e010557d2dfd74490e1646d`) on 2026-12-13. **Local verification only — hosted CI has NOT run on these changes, and NO production-readiness or go-live claim is made.**  
+**Project tier:** Tier 3  
+**Target environment:** Local Development  
+**Scope:** Independent review remediation of B0.3 claim/retry/reaper/finaliser/V7 primitives, managed worker execution lifecycle behind pluggable `DeliveryExecutor`, and safe-by-default worker configuration (`nexora.delivery.worker.enabled=false` default, synthetic fallback removed, deterministic fail-fast when explicitly enabled without a `DeliveryExecutor`). No outbound HTTP, signing dispatch, or network posting is included.
+
+### Evidence summary
+
+| Check / suite | Exact command | Environment | Scope / currency | Result | Failures / skipped / qualifications |
+| --- | --- | --- | --- | --- | --- |
+| Backend formatting | `mvn -B -ntp -f backend/pom.xml spotless:apply` | Windows 11; Java 21.0.11; Maven 3.9.16 | All Java sources in `api` (51 files) and `delivery-worker` (25 files) | PASS (exit 0, `4.295 s`) | Run immediately prior to `verify`; `spotless:check` re-verified inside `verify` below |
+| Stale-report cleanup + backend verify | `foreach ($p in @('backend\api\target\surefire-reports','backend\api\target\failsafe-reports','backend\delivery-worker\target\surefire-reports','backend\delivery-worker\target\failsafe-reports')) { if (Test-Path $p) { Remove-Item -Recurse -Force $p } }; mvn -B -ntp -f backend/pom.xml spotless:apply; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; mvn -B -ntp -f backend/pom.xml verify` | Windows 11; Java 21.0.11; Maven 3.9.16; Docker 29.10.1; Testcontainers 1.21.4; PostgreSQL 17-alpine | `enforcer` (`requireMavenVersion`, `requireJavaVersion`, `dependencyConvergence`), `spotless:check` (51 + 25 files), Spring Boot `repackage`, `api` (32 unit + 43 IT), `delivery-worker` (43 unit + 37 IT: `DeliveryEngineIntegrationIT` 28, `DeliveryWorkerLifecycleIT` 9), Flyway `V1`–`V7` on fresh Testcontainers databases | **PASS — BUILD SUCCESS (155 tests: 75 unit + 80 IT, 0 failures, 0 errors, 0 skipped; exit 0, `02:51 min`)** | Current after final code/test edit (`verification.md` edited afterward, docs-only). Earlier `mvn clean` hit a Windows file lock on `backend/target` (`LES-07`), leaving stale `2026-12-11` report files; explicitly deleting all four `surefire-reports`/`failsafe-reports` directories before `verify` resolved all stale artifacts (all `.txt` and `failsafe-summary.xml` timestamps reconciled to `2026-12-13 17:22–17:25`). No Maven security-scan plugin (e.g., OWASP Dependency-Check or SpotBugs) is configured in `backend/pom.xml`. |
+| Compose configuration | `$env:POSTGRES_PASSWORD="ci-local-only"; docker compose --env-file .env.example config --quiet` | Docker Compose v5.8.1 | Compose YAML and variable interpolation | PASS (exit 0) | Static interpolation check from prior B0.3 pass; Compose YAML was unchanged in the safety-correction step, and full Compose runtime was not restarted |
+
+### Local vs. hosted CI & readiness boundary
+
+- **Local verification vs. hosted CI:** All B0.3 results above were observed locally on a Windows developer workstation against ephemeral Testcontainers PostgreSQL containers. Hosted GitHub Actions CI (`ci.yml`) has **not** executed against these uncommitted changes (last hosted CI run `49032523987` corresponds to commit `a280a2e`).
+- **No production-readiness or go-live claim:** This verification establishes only that the B0.3 claim/retry/reaper/finaliser engine, worker lifecycle, and default-disabled/fail-fast executor safety boundary compile, format-check, and pass all 155 backend unit/integration tests locally. Production deployment remains unverified and blocked until outbound HTTP transport, Standard Webhooks signing dispatch, connection-time SSRF/DNS-pinning egress controls, live `SIGTERM` drain testing, and full hosted CI execution are completed.
+- **Additional unverified areas:** Frontend (`npm run check`, contrast audit, Playwright E2E) was not re-run because no frontend or API HTTP-surface files were modified in this batch; B1 remains at commit `a280a2e`. `DeliveryWorkerApplication.main` `ContextClosedEvent` `awaitClose` latch was compiled and reviewed; live `SIGTERM` container drain in Docker Compose was not executed separately from `DeliveryWorkerLifecycleIT`'s `SmartLifecycle.stop()` drain/interruption tests.
