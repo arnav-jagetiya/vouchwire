@@ -57,6 +57,7 @@ class EndpointIntegrationIT {
 
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
+  @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   private String register(String username) throws Exception {
     MvcResult result =
@@ -398,7 +399,8 @@ class EndpointIntegrationIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"DISABLED\",\"reason\":\"MANUAL\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("DISABLED"));
+        .andExpect(jsonPath("$.status").value("DISABLED"))
+        .andExpect(jsonPath("$.disabledReason").value("MANUAL"));
 
     // DISABLED -> ACTIVE is permitted and clears the disable reason.
     mockMvc
@@ -420,7 +422,8 @@ class EndpointIntegrationIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"DISABLED\",\"reason\":\"HTTP_410\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("DISABLED"));
+        .andExpect(jsonPath("$.status").value("DISABLED"))
+        .andExpect(jsonPath("$.disabledReason").value("HTTP_410"));
 
     // DISABLED -> PAUSED is not an allowed transition.
     mockMvc
@@ -462,6 +465,118 @@ class EndpointIntegrationIT {
                 .content("{\"status\":\"ACTIVE\"}"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("ENDPOINT_DELETED"));
+  }
+
+  @Test
+  void signingSecretsListAndRetireProtectLastActiveSecret() throws Exception {
+    String cookie = register("ep_sec_ret");
+    String workspaceId = createWorkspace(cookie, "Secret Retire WS", "ep-sec-ret-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ep-sec-ret-app");
+    String path = endpointsPath(workspaceId, applicationId);
+
+    String endpointId =
+        json(createEndpoint(cookie, path, "Secret receiver", "https://93.184.216.34/hooks"))
+            .path("endpoint")
+            .path("id")
+            .asText();
+
+    MvcResult initialList =
+        mockMvc
+            .perform(get(path + "/" + endpointId + "/secrets").cookie(parse(cookie)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].active").value(true))
+            .andExpect(jsonPath("$[0].ciphertext").doesNotExist())
+            .andReturn();
+    String firstSecretId = json(initialList).get(0).path("id").asText();
+
+    // Sole active secret cannot be retired.
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/secrets/" + firstSecretId + "/retire")
+                .with(csrf())
+                .cookie(parse(cookie)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("LAST_ACTIVE_SECRET"));
+
+    // Rotate adds a second active secret; retiring the first then succeeds.
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/secret/rotate").with(csrf()).cookie(parse(cookie)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.signingSecret").isString());
+
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/secrets/" + firstSecretId + "/retire")
+                .with(csrf())
+                .cookie(parse(cookie)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(firstSecretId))
+        .andExpect(jsonPath("$.active").value(false))
+        .andExpect(jsonPath("$.retiredAt").isNotEmpty());
+
+    // Duplicate retire rejects cleanly.
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/secrets/" + firstSecretId + "/retire")
+                .with(csrf())
+                .cookie(parse(cookie)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("SECRET_ALREADY_RETIRED"));
+  }
+
+  @Test
+  void securityDisabledEndpointMustPassSsrfRevalidationBeforeReactivation() throws Exception {
+    String cookie = register("ep_sec_act");
+    String workspaceId = createWorkspace(cookie, "Security Reval WS", "ep-sec-reval-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ep-sec-reval-app");
+    String path = endpointsPath(workspaceId, applicationId);
+
+    String endpointId =
+        json(createEndpoint(cookie, path, "Initially valid", "https://93.184.216.34/hooks"))
+            .path("endpoint")
+            .path("id")
+            .asText();
+
+    // Simulate endpoint pointing to blocked target and disabled by SYSTEM SECURITY policy.
+    jdbc.update(
+        "UPDATE nexora.endpoint SET url = ?, status = 'DISABLED', disabled_reason = 'SECURITY' WHERE id = ?",
+        "https://127.0.0.1/metadata",
+        java.util.UUID.fromString(endpointId));
+
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/status")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("ENDPOINT_URL_BLOCKED"));
+
+    // Verify endpoint stays DISABLED (SECURITY).
+    mockMvc
+        .perform(get(path + "/" + endpointId).cookie(parse(cookie)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("DISABLED"))
+        .andExpect(jsonPath("$.disabledReason").value("SECURITY"));
+
+    // Once URL is safe again, reactivation passes policy and clears disabledReason.
+    jdbc.update(
+        "UPDATE nexora.endpoint SET url = ? WHERE id = ?",
+        "https://93.184.216.34/hooks",
+        java.util.UUID.fromString(endpointId));
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/status")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"))
+        .andExpect(jsonPath("$.disabledReason").isEmpty());
   }
 
   private jakarta.servlet.http.Cookie parse(String pair) {

@@ -53,6 +53,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
 
   useEffect(() => {
     if (!workspaceId) return;
+    window.localStorage.setItem('nexora-workspace', workspaceId);
     const controller = new AbortController();
     Promise.all([
       listApplications(workspaceId, controller.signal),
@@ -311,42 +312,62 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                 ) : (
                   <>
                     <span className="nex-app-name">
-                      {application.name} <code>{application.slug}</code>{' '}
+                      <Link
+                        className="text-link"
+                        to={`/workspaces/${workspaceId}/applications/${application.id}`}
+                      >
+                        {application.name}
+                      </Link>{' '}
+                      <code>{application.slug}</code>{' '}
                       <span
                         className={application.enabled ? 'nex-badge nex-badge--on' : 'nex-badge'}
                       >
                         {application.enabled ? 'enabled' : 'disabled'}
                       </span>
                     </span>
-                    {canManage ? (
-                      <span className="nex-app-actions">
-                        <button
-                          type="button"
-                          className="nex-button nex-button--secondary"
-                          onClick={() => void onToggleEnabled(application)}
-                        >
-                          {application.enabled ? 'Disable' : 'Enable'}
-                        </button>
-                        <button
-                          type="button"
-                          className="nex-button nex-button--secondary"
-                          onClick={() => {
-                            setEditingAppId(application.id);
-                            setEditName(application.name);
-                            setEditSlug(application.slug);
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="nex-button nex-button--danger"
-                          onClick={() => void onDeleteApplication(application)}
-                        >
-                          Delete
-                        </button>
-                      </span>
-                    ) : null}
+                    <span className="nex-app-actions">
+                      <Link
+                        className="nex-button nex-button--secondary"
+                        to={`/workspaces/${workspaceId}/applications/${application.id}`}
+                      >
+                        Open console
+                      </Link>
+                      <Link
+                        className="nex-button nex-button--secondary"
+                        to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}`}
+                      >
+                        Inspect
+                      </Link>
+                      {canManage ? (
+                        <>
+                          <button
+                            type="button"
+                            className="nex-button nex-button--secondary"
+                            onClick={() => void onToggleEnabled(application)}
+                          >
+                            {application.enabled ? 'Disable' : 'Enable'}
+                          </button>
+                          <button
+                            type="button"
+                            className="nex-button nex-button--secondary"
+                            onClick={() => {
+                              setEditingAppId(application.id);
+                              setEditName(application.name);
+                              setEditSlug(application.slug);
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="nex-button nex-button--danger"
+                            onClick={() => void onDeleteApplication(application)}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      ) : null}
+                    </span>
                   </>
                 )}
               </li>

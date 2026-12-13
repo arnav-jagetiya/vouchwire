@@ -48,6 +48,7 @@ public class EndpointService {
       String name,
       String url,
       String status,
+      String disabledReason,
       boolean deleted,
       Instant createdAt,
       Instant updatedAt) {}
@@ -56,24 +57,26 @@ public class EndpointService {
 
   public record SubscriptionView(UUID id, String eventType, Instant createdAt) {}
 
+  public record SecretMetadataView(
+      UUID id, int keyVersion, Instant createdAt, Instant retiredAt, boolean active) {}
+
   public List<EndpointView> list(UUID workspaceId, UUID applicationId, UUID userId) {
     requireMember(workspaceId, userId);
     requireApplication(workspaceId, applicationId);
     return jdbc.query(
-        "SELECT id, name, url, status, deleted_at, created_at, updated_at"
+        "SELECT id, name, url, status, disabled_reason, deleted_at, created_at, updated_at"
             + " FROM nexora.endpoint WHERE workspace_id = ? AND application_id = ?"
-            + " ORDER BY created_at",
-        (rs, i) ->
-            new EndpointView(
-                rs.getObject("id", UUID.class),
-                rs.getString("name"),
-                rs.getString("url"),
-                rs.getString("status"),
-                rs.getTimestamp("deleted_at") != null,
-                rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant()),
+            + " ORDER BY created_at, id",
+        EndpointService::mapEndpoint,
         workspaceId,
         applicationId);
+  }
+
+  public EndpointView getEndpoint(
+      UUID workspaceId, UUID applicationId, UUID endpointId, UUID userId) {
+    requireMember(workspaceId, userId);
+    requireApplication(workspaceId, applicationId);
+    return get(workspaceId, applicationId, endpointId, userId);
   }
 
   @Transactional
@@ -145,7 +148,16 @@ public class EndpointService {
     if (!TARGET_STATUSES.contains(target)) {
       throw ApiException.badRequest("ENDPOINT_STATUS_INVALID", "Unsupported endpoint status.");
     }
-    EndpointView current = get(workspaceId, applicationId, endpointId, actorId);
+    EndpointView preCheck = get(workspaceId, applicationId, endpointId, actorId);
+    if (preCheck.deleted()) {
+      throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
+    }
+    if ("ACTIVE".equals(target) && "DISABLED".equals(preCheck.status())) {
+      // Bounded SSRF/DNS revalidation before locking and reactivating a disabled endpoint.
+      urlPolicy.validate(preCheck.url());
+    }
+
+    EndpointView current = lockEndpoint(workspaceId, applicationId, endpointId);
     if (current.deleted()) {
       throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
     }
@@ -157,20 +169,36 @@ public class EndpointService {
           "ENDPOINT_TRANSITION_INVALID",
           "An endpoint cannot move from " + current.status() + " to " + target + ".");
     }
+    if ("ACTIVE".equals(target)
+        && "DISABLED".equals(current.status())
+        && !preCheck.url().equals(current.url())) {
+      urlPolicy.validate(current.url());
+    }
     String disableReason = target.equals("DISABLED") ? requireDisableReason(reason) : null;
     jdbc.update(
         "UPDATE nexora.endpoint SET status = ?, disabled_reason = ?, updated_at = now()"
-            + " WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL",
+            + " WHERE id = ? AND workspace_id = ? AND application_id = ? AND deleted_at IS NULL",
         target,
         disableReason,
         endpointId,
-        workspaceId);
-    audit.recordUser(
         workspaceId,
-        actorId,
-        "endpoint.status." + target.toLowerCase(java.util.Locale.ROOT),
-        "endpoint",
-        endpointId);
+        applicationId);
+    if ("ACTIVE".equals(target) && current.disabledReason() != null) {
+      audit.recordUser(
+          workspaceId,
+          actorId,
+          "endpoint.status.active",
+          "endpoint",
+          endpointId,
+          java.util.Map.of("previousDisabledReason", current.disabledReason()));
+    } else {
+      audit.recordUser(
+          workspaceId,
+          actorId,
+          "endpoint.status." + target.toLowerCase(java.util.Locale.ROOT),
+          "endpoint",
+          endpointId);
+    }
     return get(workspaceId, applicationId, endpointId, actorId);
   }
 
@@ -281,20 +309,125 @@ public class EndpointService {
     audit.recordUser(workspaceId, actorId, "subscription.deleted", "endpoint", endpointId);
   }
 
+  public List<SecretMetadataView> listSecrets(
+      UUID workspaceId, UUID applicationId, UUID endpointId, UUID userId) {
+    requireMember(workspaceId, userId);
+    requireApplication(workspaceId, applicationId);
+    get(workspaceId, applicationId, endpointId, userId);
+    return jdbc.query(
+        """
+        SELECT id, key_version, created_at, retired_at
+        FROM nexora.endpoint_secret
+        WHERE endpoint_id = ? AND workspace_id = ? AND application_id = ?
+        ORDER BY created_at DESC, id DESC
+        """,
+        (rs, i) -> {
+          java.sql.Timestamp retired = rs.getTimestamp("retired_at");
+          return new SecretMetadataView(
+              rs.getObject("id", UUID.class),
+              rs.getInt("key_version"),
+              rs.getTimestamp("created_at").toInstant(),
+              retired == null ? null : retired.toInstant(),
+              retired == null);
+        },
+        endpointId,
+        workspaceId,
+        applicationId);
+  }
+
+  @Transactional
+  public SecretMetadataView retireSecret(
+      UUID workspaceId, UUID applicationId, UUID endpointId, UUID secretId, UUID actorId) {
+    requireWriter(workspaceId, actorId);
+    requireApplication(workspaceId, applicationId);
+    EndpointView endpoint = lockEndpoint(workspaceId, applicationId, endpointId);
+    if (endpoint.deleted()) {
+      throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
+    }
+    List<SecretMetadataView> found =
+        jdbc.query(
+            """
+            SELECT id, key_version, created_at, retired_at
+            FROM nexora.endpoint_secret
+            WHERE id = ? AND endpoint_id = ? AND workspace_id = ? AND application_id = ?
+            FOR UPDATE
+            """,
+            (rs, i) -> {
+              java.sql.Timestamp retired = rs.getTimestamp("retired_at");
+              return new SecretMetadataView(
+                  rs.getObject("id", UUID.class),
+                  rs.getInt("key_version"),
+                  rs.getTimestamp("created_at").toInstant(),
+                  retired == null ? null : retired.toInstant(),
+                  retired == null);
+            },
+            secretId,
+            endpointId,
+            workspaceId,
+            applicationId);
+    if (found.isEmpty()) {
+      throw ApiException.notFound("SECRET_NOT_FOUND", "No such signing secret.");
+    }
+    SecretMetadataView target = found.get(0);
+    if (!target.active()) {
+      throw ApiException.conflict(
+          "SECRET_ALREADY_RETIRED", "This signing secret is already retired.");
+    }
+    Integer remainingActive =
+        jdbc.queryForObject(
+            """
+            SELECT count(*)
+            FROM nexora.endpoint_secret
+            WHERE endpoint_id = ? AND workspace_id = ? AND application_id = ?
+              AND retired_at IS NULL AND id <> ?
+            """,
+            Integer.class,
+            endpointId,
+            workspaceId,
+            applicationId,
+            secretId);
+    if (remainingActive == null || remainingActive < 1) {
+      throw ApiException.conflict(
+          "LAST_ACTIVE_SECRET",
+          "Cannot retire the last active signing secret of an endpoint. Rotate first.");
+    }
+    SecretMetadataView updated =
+        jdbc.queryForObject(
+            """
+            UPDATE nexora.endpoint_secret
+            SET retired_at = clock_timestamp()
+            WHERE id = ? AND endpoint_id = ? AND workspace_id = ? AND application_id = ?
+            RETURNING id, key_version, created_at, retired_at
+            """,
+            (rs, i) -> {
+              java.sql.Timestamp retired = rs.getTimestamp("retired_at");
+              return new SecretMetadataView(
+                  rs.getObject("id", UUID.class),
+                  rs.getInt("key_version"),
+                  rs.getTimestamp("created_at").toInstant(),
+                  retired == null ? null : retired.toInstant(),
+                  retired == null);
+            },
+            secretId,
+            endpointId,
+            workspaceId,
+            applicationId);
+    audit.recordUser(
+        workspaceId,
+        actorId,
+        "endpoint.secret.retired",
+        "endpoint",
+        endpointId,
+        java.util.Map.of("secretId", secretId.toString()));
+    return updated;
+  }
+
   EndpointView get(UUID workspaceId, UUID applicationId, UUID endpointId, UUID userId) {
     List<EndpointView> rows =
         jdbc.query(
-            "SELECT id, name, url, status, deleted_at, created_at, updated_at"
+            "SELECT id, name, url, status, disabled_reason, deleted_at, created_at, updated_at"
                 + " FROM nexora.endpoint WHERE id = ? AND workspace_id = ? AND application_id = ?",
-            (rs, i) ->
-                new EndpointView(
-                    rs.getObject("id", UUID.class),
-                    rs.getString("name"),
-                    rs.getString("url"),
-                    rs.getString("status"),
-                    rs.getTimestamp("deleted_at") != null,
-                    rs.getTimestamp("created_at").toInstant(),
-                    rs.getTimestamp("updated_at").toInstant()),
+            EndpointService::mapEndpoint,
             endpointId,
             workspaceId,
             applicationId);
@@ -302,6 +435,34 @@ public class EndpointService {
       throw ApiException.notFound("ENDPOINT_NOT_FOUND", "No such endpoint.");
     }
     return rows.get(0);
+  }
+
+  private EndpointView lockEndpoint(UUID workspaceId, UUID applicationId, UUID endpointId) {
+    List<EndpointView> rows =
+        jdbc.query(
+            "SELECT id, name, url, status, disabled_reason, deleted_at, created_at, updated_at"
+                + " FROM nexora.endpoint WHERE id = ? AND workspace_id = ? AND application_id = ? FOR UPDATE",
+            EndpointService::mapEndpoint,
+            endpointId,
+            workspaceId,
+            applicationId);
+    if (rows.isEmpty()) {
+      throw ApiException.notFound("ENDPOINT_NOT_FOUND", "No such endpoint.");
+    }
+    return rows.get(0);
+  }
+
+  private static EndpointView mapEndpoint(java.sql.ResultSet rs, int rowNum)
+      throws java.sql.SQLException {
+    return new EndpointView(
+        rs.getObject("id", UUID.class),
+        rs.getString("name"),
+        rs.getString("url"),
+        rs.getString("status"),
+        rs.getString("disabled_reason"),
+        rs.getTimestamp("deleted_at") != null,
+        rs.getTimestamp("created_at").toInstant(),
+        rs.getTimestamp("updated_at").toInstant());
   }
 
   private String storeNewSecret(

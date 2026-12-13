@@ -6,6 +6,7 @@ import dev.nexora.api.session.AuthenticatedUser;
 import dev.nexora.api.shared.api.ApiException;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,16 +64,27 @@ public class WorkspaceService {
     }
   }
 
+  @Transactional
   public Workspace rename(AuthenticatedUser actor, UUID workspaceId, String name) {
     requireRole(actor, workspaceId, Role.OWNER);
-    workspaceRepository.rename(workspaceId, name);
-    return requireExisting(workspaceId);
+    return workspaceRepository
+        .rename(workspaceId, name)
+        .orElseThrow(
+            () ->
+                ApiException.notFound(
+                    "WORKSPACE_NOT_FOUND", "No workspace is visible to you under this id."));
   }
 
   @Transactional
   public void delete(AuthenticatedUser actor, UUID workspaceId) {
     requireRole(actor, workspaceId, Role.OWNER);
-    workspaceRepository.delete(workspaceId);
+    try {
+      workspaceRepository.delete(workspaceId);
+    } catch (DataIntegrityViolationException violation) {
+      throw ApiException.conflict(
+          "WORKSPACE_HAS_HISTORY",
+          "Workspaces with recorded events or deliveries cannot be deleted.");
+    }
   }
 
   public List<Workspace.Member> members(AuthenticatedUser actor, UUID workspaceId) {

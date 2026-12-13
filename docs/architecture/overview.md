@@ -2,34 +2,32 @@
 
 **Project tier:** Tier 3  
 **Current environment:** Local Development  
-**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0006](adr/ADR-0006-outbound-delivery-transport-and-ssrf-pinning.md)
+**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0007](adr/ADR-0007-operations-console-replay-lineage-and-shared-ssrf.md)
 
 ## 1. Conceptual architecture
 
 ### Core capabilities
 
-The approved responsibilities are identity/access, event intake, endpoint policy, delivery orchestration, immutable attempt evidence, recovery operations, and operational query. Batch 1 implements shared platform boundaries only; these product capabilities are not represented by empty packages or pretend behavior.
+NEXORA implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and subscription filters, signing-secret rotation/retirement, application-scoped ingestion API keys, idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), and the Aurora Instrument Application Console and Delivery Inspector UI (`B1` + `B2`).
 
 ### Primary workflows
 
 ```mermaid
 flowchart LR
-  B[React SPA] -->|/actuator readiness| A[NEXORA API\nmodular monolith]
-  B -. future /api/v1 product contracts .-> A
-  A -->|JDBC / Flyway| P[(PostgreSQL)]
-  W[Independent delivery worker shell] -->|JDBC / Flyway| P
-  W -. later: guarded outbound delivery .-> E[Customer endpoints]
+  B["React SPA (Console & Inspector)"] -->|/api/v1 sessions, ops, admin| A[NEXORA API modular monolith]
+  P_APP[Producer Client] -->|"POST /api/v1/events (Bearer nxk_live_)"| A
+  A -->|JDBC / Flyway V1-V9| P[(PostgreSQL)]
+  W[Independent delivery worker] -->|SKIP LOCKED claims & fenced attempts| P
+  W -->|Bounded Netty DNS + IP-pinned HTTPS| E[Customer endpoints]
 ```
-
-Current runtime behavior is startup, migration, health/readiness, correlated request handling, and frontend presentation. Outbound delivery, tenant-scoped workflows, and event operations are later approved work.
 
 ### Authoritative boundaries
 
-- Transport DTOs allowlist and validate untrusted fields before application services.
-- Future authenticated context supplies tenant identity; every tenant-owned query must include it.
-- Future PostgreSQL constraints/transactions own final integrity, idempotency, and concurrency guarantees.
-- Events and attempts will be append-only. Delivery is at-least-once; retry continues a delivery and replay creates new records.
-- No outbound request is permitted until the SSRF trust boundary in [Security architecture](../security/threat-model.md) is implemented.
+- Transport DTOs allowlist and validate untrusted fields (`@JsonIgnoreProperties(ignoreUnknown = false)` where required) before application services.
+- Authenticated context supplies tenant identity server-side (`User` cookie session or `nxk_live_` key digest); every authoritative query/mutation carries explicit workspace and application predicates.
+- PostgreSQL constraints, deferred owner triggers (`V3`), composite tenant foreign keys (`V4`–`V6`), and append-only `delivery_attempt` / `audit_event` protections own integrity, idempotency, and single-lineage replay concurrency (`uq_delivery_replay_child`).
+- Delivery is at-least-once; retry continues the existing delivery within immutable `event.retry_horizon_at`; replay creates a chained child delivery inheriting the same `event.retry_horizon_at`.
+- Endpoint registration, `DISABLED -> ACTIVE` reactivation, and worker dispatch share the single `BoundedNettyDnsResolver` + IANA two-stage `IpAddressPolicy` in `nexora-core`.
 
 ## 2. Logical architecture
 
@@ -66,7 +64,7 @@ Product contracts use `/api/v1`; operational probes use `/actuator`. Errors foll
 
 `details` is present for actionable field errors. Malformed JSON, unknown fields, type mismatches, unknown resources, unsupported methods, and unexpected faults use stable codes and safe messages. Every response carries `X-Request-ID`; valid incoming IDs are accepted, otherwise a server ID is generated. Unexpected faults are logged with the same ID and no request body, query string, credentials, or cookies.
 
-Collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/{id}/members`, `GET /api/v1/workspaces/{id}/applications`) are bounded: they return at most 100 rows in deterministic order (`created_at` ascending with a primary-key tie-break). Clients must not treat an unpaginated listing as the complete contents of the collection; cursor pagination is deferred to Batch 3.
+Bounded collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/{id}/members`, `GET /api/v1/workspaces/{id}/applications`) return at most 100 rows ordered deterministically (`created_at DESC, id DESC`). High-volume operational endpoints (`/events`, `/deliveries`, `/audit-events`) use keyset cursor pagination (`(timestamp, id) < (?, ?)` bounded to `1..100`) returning opaque Base64URL `nextCursor` tokens and `400 INVALID_CURSOR` on malformed cursors per [ADR-0007](adr/ADR-0007-operations-console-replay-lineage-and-shared-ssrf.md).
 
 ### Frontend state and theming
 
@@ -86,19 +84,19 @@ Collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/{id}/mem
 ### Runtime topology
 
 - **API:** Spring Boot on port 8080; Actuator liveness and database-backed readiness.
-- **Worker:** separate non-web Java process; Batch 1 has no scheduling, claiming, or outbound HTTP behavior.
-- **PostgreSQL:** authoritative store; Flyway migrations are forward-only and tested on real PostgreSQL.
+- **Worker:** separate non-web Java process; executes bounded delivery concurrency, lease reaper, and outbound HTTP dispatch when `nexora.delivery.worker.enabled=true` and `B0_SECRET_ENCRYPTION_KEY` is provided (defaults to disabled `false` for safety).
+- **PostgreSQL:** authoritative store; Flyway migrations `V1`–`V9` are forward-only and tested on real PostgreSQL.
 - **Web:** production assets are served by an unprivileged nginx container with security headers and `/api/v1` reverse proxying; development uses the Vite dev server (Compose profile `dev`) with `/api` and `/actuator` proxying, and production assets are checked with a Vite build.
 - **Compose:** one local network, a persistent PostgreSQL volume, non-root application containers, and health dependencies.
 
 ### Environment differences
 
-Local Development may expose detailed health only under an explicitly selected local profile. Docker/default profiles hide health details and stack traces. Demonstration, beta, and production require separate approved configuration and verification. No trusted proxy, public rate limiting, backup/restore, RTO/RPO, multi-replica coordination, or production security claim is made in Batch 1.
+Local Development may expose detailed health only under an explicitly selected local profile. Docker/default profiles hide health details and stack traces. Staging, beta, and production require separate approved configuration and verification. No trusted proxy, production network egress firewalling, multi-replica coordination, backup/restore, RTO/RPO, or go-live claim is made locally.
 
 ## 4. Data and migrations
 
-PostgreSQL uses the `nexora` schema namespace. `V1` establishes that namespace and intentionally creates no product tables before tenancy, immutability, idempotency, and transactional requirements are implemented. Applied migrations are never edited; fixes are new forward migrations. Integration tests assert actual Flyway history and database-backed readiness, not mocked persistence.
+PostgreSQL uses the `nexora` schema namespace across forward-only Flyway migrations `V1`–`V9` (schema, core platform/RBAC/sessions, deferred owner trigger, API keys/endpoints/secrets/audit, event ingestion & attempt history, replay uniqueness & composite idempotency FK, V7 abandoned/late-send coexistence, `V8` event `content_type`, and `V9` keyset/session indexes). Applied migrations are never edited.
 
-## 5. Current security limits
+## 5. Current deployment and scale boundaries
 
-Authentication, tenant resolution, browser sessions, machine credentials, payload encryption, public rate limiting, SSRF enforcement, and recovery drills are not implemented. No current product endpoint accepts tenant mutations and the worker performs no outbound request. These are explicit deferred controls, not implied existing guarantees; see [Threat model and security boundaries](../security/threat-model.md).
+Application-level authentication, RBAC, AES-GCM secret encryption, `nxk_live_` keys, SSRF/IANA validation, bounded DNS pinning, reliable claiming, and operational recovery are implemented and verified locally. Network-level egress firewalling (`NetworkPolicy`/VPC), external TLS reverse-proxy trusted headers/`NX-DEF-007`, `NX-DEF-003` throttled session touches, and multi-replica rate-limit coordination remain mandatory pre-production deployment gates; see [Threat model and security boundaries](../security/threat-model.md).

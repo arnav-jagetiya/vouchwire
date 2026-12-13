@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -5,12 +6,14 @@ import {
   Clock3,
   Database,
   Eye,
+  Layers,
   RefreshCw,
   ShieldCheck,
   Waves,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
+import { listWorkspaces, type WorkspaceDto } from '../../lib/api';
 import { useReadiness } from '../../lib/useReadiness';
 
 const principles = [
@@ -41,6 +44,17 @@ const principles = [
 
 export default function OverviewPage() {
   const { state, refresh } = useReadiness();
+  const [workspaces, setWorkspaces] = useState<WorkspaceDto[] | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listWorkspaces(controller.signal)
+      .then(setWorkspaces)
+      .catch(() => {
+        if (!controller.signal.aborted) setWorkspaces([]);
+      });
+    return () => controller.abort();
+  }, []);
   return (
     <div className="page page-overview">
       <PageHeader
@@ -137,6 +151,52 @@ export default function OverviewPage() {
             <Clock3 size={13} aria-hidden="true" /> Bounded, explicit, and safe to inspect.
           </div>
         </div>
+      </section>
+      <section
+        className="overview-workspace-pulse panel"
+        aria-label="Workspace operations jump links"
+      >
+        <div className="panel-heading">
+          <div>
+            <p className="micro-label">EVENT OPERATIONS</p>
+            <h2>Workspaces & Live Telemetry</h2>
+          </div>
+          <Layers size={18} aria-hidden="true" />
+        </div>
+        {workspaces === null ? (
+          <p className="panel-muted">Loading workspace directory…</p>
+        ) : workspaces.length === 0 ? (
+          <div className="overview-ws-empty">
+            <p className="panel-muted">
+              No workspaces created yet. Create a workspace and application to register webhook
+              endpoints and inspect real deliveries.
+            </p>
+            <Link className="button button-outline" to="/workspaces">
+              Create your first workspace <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        ) : (
+          <ul className="overview-ws-list">
+            {workspaces.slice(0, 6).map((ws) => (
+              <li key={ws.id} className="overview-ws-item">
+                <div>
+                  <strong>{ws.name}</strong> <code>{ws.slug}</code>
+                </div>
+                <div className="overview-ws-links">
+                  <Link className="button button-small button-outline" to={`/workspaces/${ws.id}`}>
+                    Applications
+                  </Link>
+                  <Link
+                    className="button button-small button-outline"
+                    to={`/inspector?workspaceId=${ws.id}`}
+                  >
+                    Inspector
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className="section-block" aria-labelledby="principles-title">
         <div className="section-heading">

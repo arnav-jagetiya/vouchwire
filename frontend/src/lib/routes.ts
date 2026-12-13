@@ -14,6 +14,9 @@ const staticRoutes: Record<string, RouteBreadcrumb> = {
 export function routeBreadcrumb(pathname: string): RouteBreadcrumb {
   const direct = staticRoutes[pathname];
   if (direct) return direct;
+  if (/^\/workspaces\/[^/]+\/applications\/[^/]+$/.test(pathname)) {
+    return { section: 'Applications', current: 'Console' };
+  }
   if (/^\/workspaces\/[^/]+$/.test(pathname)) {
     return { section: 'Workspaces', current: 'Workspace' };
   }
@@ -33,6 +36,7 @@ const routeTitles: Record<string, string> = {
 export function routeTitle(pathname: string): string {
   const direct = routeTitles[pathname];
   if (direct) return direct;
+  if (/^\/workspaces\/[^/]+\/applications\/[^/]+$/.test(pathname)) return 'Application Console';
   if (/^\/workspaces\/[^/]+$/.test(pathname)) return 'Workspace';
   return 'Page not found';
 }

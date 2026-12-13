@@ -69,20 +69,26 @@ public class ApplicationRepository {
         .findFirst();
   }
 
-  public void update(UUID workspaceId, UUID id, String name, String slug, boolean enabled)
+  public Optional<Application> update(
+      UUID workspaceId, UUID id, String name, String slug, boolean enabled)
       throws SlugAlreadyUsedException {
     try {
-      jdbcTemplate.update(
-          """
-          UPDATE nexora.application
-          SET name = ?, slug = ?, enabled = ?, updated_at = now()
-          WHERE workspace_id = ? AND id = ?
-          """,
-          name,
-          slug,
-          enabled,
-          workspaceId,
-          id);
+      return jdbcTemplate
+          .query(
+              """
+              UPDATE nexora.application
+              SET name = ?, slug = ?, enabled = ?, updated_at = now()
+              WHERE workspace_id = ? AND id = ?
+              RETURNING id, workspace_id, name, slug, enabled, created_at, updated_at
+              """,
+              ApplicationRepository::mapApplication,
+              name,
+              slug,
+              enabled,
+              workspaceId,
+              id)
+          .stream()
+          .findFirst();
     } catch (DuplicateKeyException duplicate) {
       throw new SlugAlreadyUsedException();
     }

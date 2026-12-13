@@ -2,11 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import { Dialog, Modal } from 'react-aria-components';
-import { listWorkspaces, type WorkspaceDto } from '../lib/api';
+import {
+  listApplications,
+  listWorkspaces,
+  type ApplicationDto,
+  type WorkspaceDto,
+} from '../lib/api';
 
 const pages = [
   { path: '/', label: 'Overview' },
   { path: '/inspector', label: 'Delivery Inspector' },
+  { path: '/inspector?status=FAILED', label: 'Failed Deliveries' },
   { path: '/workspaces', label: 'Workspaces' },
   { path: '/architecture', label: 'Architecture' },
   { path: '/settings', label: 'Settings' },
@@ -19,6 +25,9 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const [workspaces, setWorkspaces] = useState<WorkspaceDto[]>([]);
+  const [applications, setApplications] = useState<
+    Array<{ workspaceId: string; workspaceName: string; app: ApplicationDto }>
+  >([]);
   const navigate = useNavigate();
   const restoreFocus = useRef<HTMLElement | null>(null);
 
@@ -40,7 +49,26 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       restoreFocus.current = document.activeElement as HTMLElement | null;
       const controller = new AbortController();
       listWorkspaces(controller.signal)
-        .then(setWorkspaces)
+        .then(async (wsList) => {
+          setWorkspaces(wsList);
+          const loaded = await Promise.all(
+            wsList.slice(0, 6).map(async (ws) => {
+              try {
+                const apps = await listApplications(ws.id, controller.signal);
+                return apps.map((app) => ({
+                  workspaceId: ws.id,
+                  workspaceName: ws.name,
+                  app,
+                }));
+              } catch {
+                return [];
+              }
+            }),
+          );
+          if (!controller.signal.aborted) {
+            setApplications(loaded.flat());
+          }
+        })
         .catch(() => undefined);
       return () => controller.abort();
     }
@@ -98,6 +126,23 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   >
                     <span>{workspace.name}</span>
                     <span className="cmdk-meta">{workspace.slug}</span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            ) : null}
+            {applications.length > 0 ? (
+              <Command.Group heading="Applications" className="cmdk-group">
+                {applications.map(({ workspaceId, workspaceName, app }) => (
+                  <Command.Item
+                    key={app.id}
+                    className="cmdk-item"
+                    value={`${app.name} ${app.slug} ${workspaceName}`}
+                    onSelect={() => go(`/workspaces/${workspaceId}/applications/${app.id}`)}
+                  >
+                    <span>{app.name}</span>
+                    <span className="cmdk-meta">
+                      {workspaceName} / {app.slug}
+                    </span>
                   </Command.Item>
                 ))}
               </Command.Group>

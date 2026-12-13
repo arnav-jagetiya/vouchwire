@@ -36,6 +36,8 @@ public class SessionService {
       Instant lastSeenAt,
       Instant createdAt) {}
 
+  private static final int MAX_ACTIVE_SESSIONS_PER_USER = 10;
+  private static final int EXPIRED_PURGE_BATCH_SIZE = 250;
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final JdbcTemplate jdbcTemplate;
@@ -53,6 +55,38 @@ public class SessionService {
     RANDOM.nextBytes(buffer);
     String rawToken = HexFormat.of().formatHex(buffer);
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    Instant idleCutoff = now.minus(authProperties.sessionIdleMinutes(), ChronoUnit.MINUTES);
+    // Serialize per-user session issuance cleanly, purge expired rows in bounded batches, and
+    // evict the oldest active sessions if the concurrent session cap is reached (NX-DEF-004).
+    jdbcTemplate.query(
+        "SELECT 1 FROM nexora.user_account WHERE id = ? FOR UPDATE", rs -> {}, user.id());
+    jdbcTemplate.update(
+        """
+        DELETE FROM nexora.user_session
+        WHERE id IN (
+            SELECT id
+            FROM nexora.user_session
+            WHERE expires_at <= ? OR last_seen_at <= ?
+            LIMIT ?
+        )
+        """,
+        Timestamp.from(now),
+        Timestamp.from(idleCutoff),
+        EXPIRED_PURGE_BATCH_SIZE);
+    jdbcTemplate.update(
+        """
+        DELETE FROM nexora.user_session
+        WHERE id IN (
+            SELECT id
+            FROM nexora.user_session
+            WHERE user_id = ?
+            ORDER BY created_at DESC, id DESC
+            OFFSET ?
+        )
+        """,
+        user.id(),
+        MAX_ACTIVE_SESSIONS_PER_USER - 1);
+
     Instant expiresAt = now.plus(authProperties.sessionAbsoluteHours(), ChronoUnit.HOURS);
     return jdbcTemplate.queryForObject(
         """

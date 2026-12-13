@@ -8,11 +8,15 @@ All notable changes to NEXORA are recorded here. Unreleased work is not a releas
 
 - Batch 1 engineering foundation: Java 21 Spring Boot API and independently executable delivery-worker artifacts.
 - Canonical correlated API errors, strict request-boundary handling, security headers, readiness/liveness probes, and PostgreSQL/Flyway integration tests.
-- React/TypeScript/Vite application shell, Spectral Fusion design tokens, Light/Dark/System themes, responsive navigation, route announcements, and reduced-motion foundations.
+- React/TypeScript/Vite application shell, Spectral Fusion / Aurora Instrument design tokens, Light/Dark/System themes, responsive navigation, route announcements, and reduced-motion foundations.
 - Docker Compose PostgreSQL, API, worker, and frontend development services with secret-safe local configuration.
 - Backend/frontend quality checks and CI workflow configuration.
-- Post-audit remediation (independent engineering audit of Batch 2): workspace-owner invariant enforced by a deferred constraint trigger (V3) and transactional lock-first role changes; configurable bcrypt strength with constant-time login handling against username enumeration; in-process sliding-window rate limiting (per-IP, per-account failed-login budget) and a JSON body-size cap; bounded, deterministic collection listings; production frontend container (multi-stage build served by unprivileged nginx with CSP security headers and an `/api/v1` reverse proxy) with the Vite dev server behind the Compose `dev` profile; CI browser-e2e now builds `dist/` with a preflight check.
+- Post-audit remediation: workspace-owner invariant enforced by deferred constraint trigger (`V3`), transactional lock-first role changes, constant-time login handling, sliding-window rate limiting + JSON payload cap, unprivileged nginx frontend container.
+- B0.1–B0.2 foundation & ingestion (`V4`–`V6`): HttpOnly cookie sessions, API keys (`nxk_live_`), encrypted HTTPS endpoints, Standard Webhooks signing secrets, idempotent ingestion (`POST /api/v1/events`), and transactional delivery fanout.
+- B0.3 reliable delivery engine (`V7`): atomic `SKIP LOCKED` lease claiming, claim-version fencing, lease reaper (`ABANDONED` + `LATE_SEND` coexistence), immutable `event.retry_horizon_at` enforcement, graceful worker shutdown, and safe default `enabled=false`.
+- B0.4 secure outbound transport (`V8`, `ADR-0006`): shared `nexora-core`, IANA allocation/special-purpose fail-closed SSRF policy, Netty async DNS pinning, Apache HttpClient 5.5.1 dispatch, `Content-Type` preservation, `32 KB` / `256 KB` payload limits, and fenced `HTTP_410` / `SECURITY` endpoint disabling.
+- B2 Event Operations Console & Delivery Inspector (`V9`, `ADR-0007`): shared `BoundedNettyDnsResolver` in `nexora-core`, keyset-paginated events/deliveries/audits, `64 KiB` safe payload preview, single-lineage (`D0 -> D1 -> D2`) & bounded batch replay, signing-secret retirement with last-active guard, `SECURITY` endpoint revalidation on reactivation, deferred hardening (`NX-DEF-001, 002, 004, 005, 006, 009, 011`), flagship Delivery Inspector UI + SVG lineage graph, and full Application Console UI.
 
 ### Not included
 
-- Event ingestion, delivery attempts, retry/replay operations, tenant authentication, SSRF egress controls, production hardening, and production deployment.
+- Production network egress firewalling (`NetworkPolicy`/VPC), distributed multi-replica rate limiting, TLS-offload `XSRF-TOKEN` customizer (`NX-DEF-007`), throttled session-touch optimization (`NX-DEF-003`), backup/restore drills, and production go-live deployment.

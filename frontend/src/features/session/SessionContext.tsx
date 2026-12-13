@@ -63,10 +63,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     }
+    window.localStorage.removeItem('nexora-workspace');
     setState({ kind: 'anonymous', expired: false });
   }, []);
 
   const reportExpired = useCallback(() => {
+    window.localStorage.removeItem('nexora-workspace');
     setState({ kind: 'anonymous', expired: true });
   }, []);
 

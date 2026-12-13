@@ -46,6 +46,15 @@ public class EndpointController {
     return endpoints.list(workspaceId, applicationId, user.userId());
   }
 
+  @GetMapping("/{endpointId}")
+  public EndpointService.EndpointView get(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID applicationId,
+      @PathVariable UUID endpointId,
+      @AuthenticationPrincipal AuthenticatedUser user) {
+    return endpoints.getEndpoint(workspaceId, applicationId, endpointId, user.userId());
+  }
+
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   public EndpointService.CreatedEndpoint create(
@@ -86,6 +95,25 @@ public class EndpointController {
       @AuthenticationPrincipal AuthenticatedUser user) {
     return new SecretResponse(
         endpoints.rotateSecret(workspaceId, applicationId, endpointId, user.userId()));
+  }
+
+  @GetMapping("/{endpointId}/secrets")
+  public List<EndpointService.SecretMetadataView> listSecrets(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID applicationId,
+      @PathVariable UUID endpointId,
+      @AuthenticationPrincipal AuthenticatedUser user) {
+    return endpoints.listSecrets(workspaceId, applicationId, endpointId, user.userId());
+  }
+
+  @PostMapping("/{endpointId}/secrets/{secretId}/retire")
+  public EndpointService.SecretMetadataView retireSecret(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID applicationId,
+      @PathVariable UUID endpointId,
+      @PathVariable UUID secretId,
+      @AuthenticationPrincipal AuthenticatedUser user) {
+    return endpoints.retireSecret(workspaceId, applicationId, endpointId, secretId, user.userId());
   }
 
   @GetMapping("/{endpointId}/subscriptions")

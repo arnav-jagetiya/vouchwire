@@ -37,6 +37,8 @@ export class ApiClientError extends Error {
   }
 }
 
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 /**
  * True only for the API's dedicated session-expiry signal (401 AUTH_REQUIRED,
  * produced by the security entry point). Other 401s — INVALID_CREDENTIALS on
@@ -95,43 +97,113 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<unknown> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: 'include',
-    headers: { Accept: 'application/json', ...init.headers },
-  });
-  const body = await readJson(response);
-  if (!response.ok) {
-    throw new ApiClientError(
-      response.status,
-      parseErrorBody(body),
-      `Request failed (${response.status}).`,
-    );
+export async function apiFetch(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<unknown> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const callerSignal = init.signal;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
   }
-  return body;
+  const timer =
+    timeoutMs > 0
+      ? globalThis.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+
+  try {
+    const response = await fetch(path, {
+      ...init,
+      credentials: 'include',
+      signal: controller.signal,
+      headers: { Accept: 'application/json', ...init.headers },
+    });
+    const body = await readJson(response);
+    if (!response.ok) {
+      throw new ApiClientError(
+        response.status,
+        parseErrorBody(body),
+        `Request failed (${response.status}).`,
+      );
+    }
+    return body;
+  } catch (error) {
+    if (timedOut) {
+      throw new ApiClientError(
+        408,
+        { code: 'REQUEST_TIMEOUT', message: 'The request timed out. Please try again.' },
+        'The request timed out. Please try again.',
+      );
+    }
+    throw error;
+  } finally {
+    if (timer !== undefined) {
+      globalThis.clearTimeout(timer);
+    }
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+    }
+  }
 }
 
 export async function fetchReadiness(signal?: AbortSignal): Promise<ReadinessResponse> {
-  const response = await fetch('/actuator/health/readiness', {
-    headers: { Accept: 'application/json' },
-    signal: signal ?? null,
-  });
-  const body: unknown = await readJson(response);
-  if (!isRecord(body) || typeof body.status !== 'string') {
-    throw new ApiClientError(
-      response.status,
-      parseErrorBody(body),
-      'Readiness response was not understood.',
-    );
-  }
-  if (!response.ok && response.status !== 503) {
-    throw new ApiClientError(
-      response.status,
-      parseErrorBody(body),
-      `Readiness request failed (${response.status}).`,
-    );
-  }
+  const body = await (async () => {
+    const controller = new AbortController();
+    let timedOut = false;
+    const onAbort = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    }
+    const timer = globalThis.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch('/actuator/health/readiness', {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      const rawBody: unknown = await readJson(response);
+      if (!isRecord(rawBody) || typeof rawBody.status !== 'string') {
+        throw new ApiClientError(
+          response.status,
+          parseErrorBody(rawBody),
+          'Readiness response was not understood.',
+        );
+      }
+      if (!response.ok && response.status !== 503) {
+        throw new ApiClientError(
+          response.status,
+          parseErrorBody(rawBody),
+          `Readiness request failed (${response.status}).`,
+        );
+      }
+      return rawBody;
+    } catch (error) {
+      if (timedOut) {
+        throw new ApiClientError(
+          408,
+          { code: 'REQUEST_TIMEOUT', message: 'Readiness check timed out.' },
+          'Readiness check timed out.',
+        );
+      }
+      throw error;
+    } finally {
+      globalThis.clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onAbort);
+    }
+  })();
   return body as unknown as ReadinessResponse;
 }
 
@@ -174,6 +246,183 @@ export interface ApplicationDto {
   name: string;
   slug: string;
   enabled: boolean;
+  createdAt: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* B2 Event Operations, Endpoints, API Keys, Inspector & Recovery      */
+/* ------------------------------------------------------------------ */
+
+export interface PageResponseDto<T> {
+  items: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export interface ApiKeyDto {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  replacedByKeyId: string | null;
+}
+
+export interface CreatedApiKeyDto {
+  key: ApiKeyDto;
+  plaintextKey: string;
+}
+
+export type EndpointStatus = 'ACTIVE' | 'PAUSED' | 'DISABLED' | 'DELETED';
+export type DisableReason = 'HTTP_410' | 'MANUAL' | 'SECURITY';
+
+export interface EndpointDto {
+  id: string;
+  name: string;
+  url: string;
+  status: EndpointStatus;
+  disabledReason: DisableReason | null;
+  deleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatedEndpointDto {
+  endpoint: EndpointDto;
+  signingSecret: string;
+}
+
+export interface SubscriptionDto {
+  id: string;
+  eventType: string;
+  createdAt: string;
+}
+
+export interface SecretMetadataDto {
+  id: string;
+  keyVersion: number;
+  createdAt: string;
+  retiredAt: string | null;
+  active: boolean;
+}
+
+export interface SafePayloadPreviewDto {
+  purged: boolean;
+  binary: boolean;
+  truncated: boolean;
+  prettyJson: boolean;
+  text: string | null;
+}
+
+export interface EventSummaryDto {
+  id: string;
+  eventType: string;
+  contentType: string;
+  receivedAt: string;
+  retryHorizonAt: string;
+  payloadSizeBytes: number;
+  payloadSha256: string;
+  payloadPurged: boolean;
+  payloadPurgedAt: string | null;
+  deliveryCount: number;
+  failedCount: number;
+}
+
+export interface EventDetailDto {
+  id: string;
+  eventType: string;
+  contentType: string;
+  receivedAt: string;
+  retryHorizonAt: string;
+  payloadSizeBytes: number;
+  payloadSha256: string;
+  payloadPurged: boolean;
+  payloadPurgedAt: string | null;
+  payload: SafePayloadPreviewDto;
+  deliveries: DeliverySummaryDto[];
+}
+
+export type DeliveryStatus = 'PENDING' | 'IN_FLIGHT' | 'SUCCEEDED' | 'FAILED';
+
+export interface DeliverySummaryDto {
+  id: string;
+  eventId: string;
+  eventType: string;
+  contentType: string;
+  receivedAt: string;
+  retryHorizonAt: string;
+  endpointId: string;
+  endpointName: string;
+  endpointUrl: string;
+  endpointStatus: EndpointStatus;
+  endpointDisabledReason: DisableReason | null;
+  replayOfDeliveryId: string | null;
+  childReplayDeliveryId: string | null;
+  status: DeliveryStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  nextAttemptAt: string | null;
+  claimedAt: string | null;
+  leaseExpiresAt: string | null;
+  terminalReason: string | null;
+  lastStatusCode: number | null;
+  lastLatencyMs: number | null;
+  lastErrorCategory: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AttemptOutcome = 'CLAIM_RESULT' | 'SUCCEEDED' | 'FAILED' | 'ABANDONED' | 'LATE_SEND';
+
+export interface DeliveryAttemptDto {
+  id: string;
+  attemptNumber: number;
+  claimVersion: number;
+  claimedAt: string;
+  finishedAt: string | null;
+  outcome: AttemptOutcome;
+  statusCode: number | null;
+  latencyMs: number | null;
+  errorCategory: string | null;
+  createdAt: string;
+}
+
+export interface LineageNodeDto {
+  id: string;
+  replayOfDeliveryId: string | null;
+  status: DeliveryStatus;
+  terminalReason: string | null;
+  attemptCount: number;
+  maxAttempts: number;
+  lastStatusCode: number | null;
+  lastErrorCategory: string | null;
+  createdAt: string;
+  sequence: number;
+}
+
+export interface DeliveryDetailDto {
+  delivery: DeliverySummaryDto;
+  payload: SafePayloadPreviewDto;
+  attempts: DeliveryAttemptDto[];
+  lineage: LineageNodeDto[];
+}
+
+export interface BatchReplayResultDto {
+  replayedCount: number;
+  skippedUnavailableCount: number;
+  replayedDeliveryIds: string[];
+}
+
+export interface AuditEventDto {
+  id: string;
+  actorKind: 'USER' | 'API_KEY' | 'SYSTEM';
+  actorId: string | null;
+  actorUsername: string | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -232,6 +481,17 @@ async function mutation<T>(path: string, method: string, body?: unknown): Promis
 
 async function typed<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await apiFetch(BASE + path, { signal: signal ?? null })) as T;
+}
+
+function buildQuery(params: Record<string, string | number | undefined | null>): string {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && `${value}` !== '') {
+      qs.set(key, `${value}`);
+    }
+  }
+  const encoded = qs.toString();
+  return encoded ? `?${encoded}` : '';
 }
 
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<UserDto> {
@@ -321,4 +581,289 @@ export async function updateApplication(
 
 export async function deleteApplication(workspaceId: string, applicationId: string): Promise<void> {
   await mutation<void>(`/workspaces/${workspaceId}/applications/${applicationId}`, 'DELETE');
+}
+
+export async function listApiKeys(
+  workspaceId: string,
+  applicationId: string,
+  signal?: AbortSignal,
+): Promise<ApiKeyDto[]> {
+  return typed<ApiKeyDto[]>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/api-keys`,
+    signal,
+  );
+}
+
+export async function createApiKey(
+  workspaceId: string,
+  applicationId: string,
+  name: string,
+): Promise<CreatedApiKeyDto> {
+  return mutation<CreatedApiKeyDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/api-keys`,
+    'POST',
+    { name },
+  );
+}
+
+export async function rotateApiKey(
+  workspaceId: string,
+  applicationId: string,
+  keyId: string,
+): Promise<CreatedApiKeyDto> {
+  return mutation<CreatedApiKeyDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/api-keys/${keyId}/rotate`,
+    'POST',
+  );
+}
+
+export async function revokeApiKey(
+  workspaceId: string,
+  applicationId: string,
+  keyId: string,
+): Promise<ApiKeyDto> {
+  return mutation<ApiKeyDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/api-keys/${keyId}/revoke`,
+    'POST',
+  );
+}
+
+export async function listEndpoints(
+  workspaceId: string,
+  applicationId: string,
+  signal?: AbortSignal,
+): Promise<EndpointDto[]> {
+  return typed<EndpointDto[]>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints`,
+    signal,
+  );
+}
+
+export async function getEndpoint(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  signal?: AbortSignal,
+): Promise<EndpointDto> {
+  return typed<EndpointDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}`,
+    signal,
+  );
+}
+
+export async function createEndpoint(
+  workspaceId: string,
+  applicationId: string,
+  name: string,
+  url: string,
+): Promise<CreatedEndpointDto> {
+  return mutation<CreatedEndpointDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints`,
+    'POST',
+    { name, url },
+  );
+}
+
+export async function updateEndpointStatus(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  status: 'ACTIVE' | 'PAUSED' | 'DISABLED',
+  reason?: DisableReason,
+): Promise<EndpointDto> {
+  return mutation<EndpointDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/status`,
+    'POST',
+    reason ? { status, reason } : { status },
+  );
+}
+
+export async function deleteEndpoint(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+): Promise<EndpointDto> {
+  return mutation<EndpointDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}`,
+    'DELETE',
+  );
+}
+
+export async function listSubscriptions(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  signal?: AbortSignal,
+): Promise<SubscriptionDto[]> {
+  return typed<SubscriptionDto[]>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/subscriptions`,
+    signal,
+  );
+}
+
+export async function addSubscription(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  eventType: string,
+): Promise<SubscriptionDto> {
+  return mutation<SubscriptionDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/subscriptions`,
+    'POST',
+    { eventType },
+  );
+}
+
+export async function removeSubscription(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  subscriptionId: string,
+): Promise<void> {
+  await mutation<void>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/subscriptions/${subscriptionId}`,
+    'DELETE',
+  );
+}
+
+export async function listEndpointSecrets(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  signal?: AbortSignal,
+): Promise<SecretMetadataDto[]> {
+  return typed<SecretMetadataDto[]>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/secrets`,
+    signal,
+  );
+}
+
+export async function rotateEndpointSecret(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+): Promise<{ signingSecret: string }> {
+  return mutation<{ signingSecret: string }>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/secret/rotate`,
+    'POST',
+  );
+}
+
+export async function retireEndpointSecret(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  secretId: string,
+): Promise<SecretMetadataDto> {
+  return mutation<SecretMetadataDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/secrets/${secretId}/retire`,
+    'POST',
+  );
+}
+
+export async function listEvents(
+  workspaceId: string,
+  applicationId: string,
+  filters: { eventType?: string; cursor?: string | null; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<PageResponseDto<EventSummaryDto>> {
+  return typed<PageResponseDto<EventSummaryDto>>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/events${buildQuery(filters)}`,
+    signal,
+  );
+}
+
+export async function getEventDetail(
+  workspaceId: string,
+  applicationId: string,
+  eventId: string,
+  signal?: AbortSignal,
+): Promise<EventDetailDto> {
+  return typed<EventDetailDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/events/${eventId}`,
+    signal,
+  );
+}
+
+export async function listDeliveries(
+  workspaceId: string,
+  applicationId: string,
+  filters: {
+    status?: DeliveryStatus | '';
+    endpointId?: string;
+    eventId?: string;
+    errorCategory?: string;
+    cursor?: string | null;
+    limit?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<PageResponseDto<DeliverySummaryDto>> {
+  return typed<PageResponseDto<DeliverySummaryDto>>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/deliveries${buildQuery(filters)}`,
+    signal,
+  );
+}
+
+export async function getDeliveryDetail(
+  workspaceId: string,
+  applicationId: string,
+  deliveryId: string,
+  signal?: AbortSignal,
+): Promise<DeliveryDetailDto> {
+  return typed<DeliveryDetailDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/deliveries/${deliveryId}`,
+    signal,
+  );
+}
+
+export async function retryDeliveryNow(
+  workspaceId: string,
+  applicationId: string,
+  deliveryId: string,
+): Promise<DeliverySummaryDto> {
+  return mutation<DeliverySummaryDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/deliveries/${deliveryId}/retry`,
+    'POST',
+  );
+}
+
+export async function replayDelivery(
+  workspaceId: string,
+  applicationId: string,
+  deliveryId: string,
+): Promise<DeliverySummaryDto> {
+  return mutation<DeliverySummaryDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/deliveries/${deliveryId}/replay`,
+    'POST',
+  );
+}
+
+export async function batchReplayEndpointDeliveries(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  options: { limit?: number; from?: string; to?: string } = {},
+): Promise<BatchReplayResultDto> {
+  return mutation<BatchReplayResultDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/deliveries/replay`,
+    'POST',
+    options,
+  );
+}
+
+export async function listAuditEvents(
+  workspaceId: string,
+  filters: {
+    targetType?: string;
+    targetId?: string;
+    action?: string;
+    cursor?: string | null;
+    limit?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<PageResponseDto<AuditEventDto>> {
+  return typed<PageResponseDto<AuditEventDto>>(
+    `/workspaces/${workspaceId}/audit-events${buildQuery(filters)}`,
+    signal,
+  );
 }

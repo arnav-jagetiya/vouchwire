@@ -17,7 +17,7 @@ export function WorkspaceSwitcher() {
     return () => controller.abort();
   }, []);
 
-  const activeId = /^\/workspaces\/([^/]+)$/.exec(location.pathname)?.[1] ?? '';
+  const activeId = /^\/workspaces\/([^/]+)/.exec(location.pathname)?.[1] ?? '';
 
   return (
     <div className="workspace-switcher">

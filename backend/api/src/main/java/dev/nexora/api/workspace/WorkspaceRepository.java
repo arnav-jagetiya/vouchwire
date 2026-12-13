@@ -151,9 +151,20 @@ public class WorkspaceRepository {
         workspaceId);
   }
 
-  public void rename(UUID workspaceId, String name) {
-    jdbcTemplate.update(
-        "UPDATE nexora.workspace SET name = ?, updated_at = now() WHERE id = ?", name, workspaceId);
+  public Optional<Workspace> rename(UUID workspaceId, String name) {
+    return jdbcTemplate
+        .query(
+            """
+            UPDATE nexora.workspace
+            SET name = ?, updated_at = now()
+            WHERE id = ?
+            RETURNING id, name, slug, created_by, created_at, updated_at
+            """,
+            WorkspaceRepository::mapWorkspace,
+            name,
+            workspaceId)
+        .stream()
+        .findFirst();
   }
 
   public void delete(UUID workspaceId) {

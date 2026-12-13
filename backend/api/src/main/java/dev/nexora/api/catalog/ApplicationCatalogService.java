@@ -6,6 +6,7 @@ import dev.nexora.api.workspace.Role;
 import dev.nexora.api.workspace.WorkspaceService;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,22 +60,30 @@ public class ApplicationCatalogService {
       String slug,
       boolean enabled) {
     workspaceService.requireRole(actor, workspaceId, Role.MAINTAINER);
-    requireExisting(workspaceId, id);
     try {
-      applicationRepository.update(workspaceId, id, name, slug, enabled);
+      return applicationRepository
+          .update(workspaceId, id, name, slug, enabled)
+          .orElseThrow(
+              () ->
+                  ApiException.notFound("APPLICATION_NOT_FOUND", "No such application was found."));
     } catch (ApplicationRepository.SlugAlreadyUsedException taken) {
       throw ApiException.conflict(
           "APPLICATION_SLUG_TAKEN",
           "That application slug is already registered in this workspace.");
     }
-    return requireExisting(workspaceId, id);
   }
 
   @Transactional
   public void delete(AuthenticatedUser actor, UUID workspaceId, UUID id) {
     workspaceService.requireRole(actor, workspaceId, Role.MAINTAINER);
     requireExisting(workspaceId, id);
-    applicationRepository.delete(workspaceId, id);
+    try {
+      applicationRepository.delete(workspaceId, id);
+    } catch (DataIntegrityViolationException violation) {
+      throw ApiException.conflict(
+          "APPLICATION_HAS_HISTORY",
+          "Applications with recorded events or deliveries cannot be deleted; disable the application instead.");
+    }
   }
 
   private Application requireExisting(UUID workspaceId, UUID id) {

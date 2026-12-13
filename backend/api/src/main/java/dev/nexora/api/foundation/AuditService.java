@@ -54,4 +54,14 @@ public class AuditService {
       UUID workspaceId, UUID actorId, String action, String targetType, UUID targetId) {
     record(workspaceId, "USER", actorId, action, targetType, targetId, Map.of());
   }
+
+  public void recordUser(
+      UUID workspaceId,
+      UUID actorId,
+      String action,
+      String targetType,
+      UUID targetId,
+      Map<String, Object> metadata) {
+    record(workspaceId, "USER", actorId, action, targetType, targetId, metadata);
+  }
 }

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireSession, SessionBar, SessionProvider } from './features/session/SessionContext';
 import { useSession } from './features/session/session-context';
 import './styles/auth.css';
@@ -17,6 +18,11 @@ const WorkspacesPage = lazy(() =>
 const WorkspacePage = lazy(() =>
   import('./features/workspaces/WorkspacePage').then((module) => ({
     default: module.WorkspacePage,
+  })),
+);
+const ApplicationPage = lazy(() =>
+  import('./features/applications/ApplicationPage').then((module) => ({
+    default: module.ApplicationPage,
   })),
 );
 const LoginPage = lazy(() =>
@@ -51,6 +57,18 @@ function WorkspaceDetailRoute() {
   return <WorkspacePage key={workspaceId} user={state.user} />;
 }
 
+function ApplicationConsoleRoute() {
+  const { state } = useSession();
+  const { workspaceId, applicationId } = useParams<{
+    workspaceId: string;
+    applicationId: string;
+  }>();
+  if (state.kind !== 'authenticated') {
+    return null;
+  }
+  return <ApplicationPage key={`${workspaceId}:${applicationId}`} user={state.user} />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -63,17 +81,23 @@ export default function App() {
             element={
               <RequireSession>
                 <AppShell sessionBar={<SessionBar />}>
-                  <Suspense fallback={<RouteFallback />}>
-                    <Routes>
-                      <Route path="/" element={<OverviewPage />} />
-                      <Route path="/inspector" element={<InspectorPage />} />
-                      <Route path="/architecture" element={<ArchitecturePage />} />
-                      <Route path="/workspaces" element={<WorkspacesPage />} />
-                      <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailRoute />} />
-                      <Route path="/settings" element={<SettingsPage />} />
-                      <Route path="*" element={<NotFoundPage />} />
-                    </Routes>
-                  </Suspense>
+                  <ErrorBoundary>
+                    <Suspense fallback={<RouteFallback />}>
+                      <Routes>
+                        <Route path="/" element={<OverviewPage />} />
+                        <Route path="/inspector" element={<InspectorPage />} />
+                        <Route path="/architecture" element={<ArchitecturePage />} />
+                        <Route path="/workspaces" element={<WorkspacesPage />} />
+                        <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailRoute />} />
+                        <Route
+                          path="/workspaces/:workspaceId/applications/:applicationId"
+                          element={<ApplicationConsoleRoute />}
+                        />
+                        <Route path="/settings" element={<SettingsPage />} />
+                        <Route path="*" element={<NotFoundPage />} />
+                      </Routes>
+                    </Suspense>
+                  </ErrorBoundary>
                 </AppShell>
               </RequireSession>
             }

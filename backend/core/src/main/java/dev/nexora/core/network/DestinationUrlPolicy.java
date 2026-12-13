@@ -132,6 +132,8 @@ public final class DestinationUrlPolicy {
     InetAddress[] addresses;
     try {
       addresses = resolver.resolveAll(parsed.asciiHost());
+    } catch (BoundedNettyDnsResolver.DestinationBlockedException blockedEx) {
+      throw blocked();
     } catch (UnknownHostException ex) {
       throw new ViolationException(
           ViolationCode.HOST_UNRESOLVED, "Endpoint host could not be resolved.");

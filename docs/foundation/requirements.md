@@ -1,14 +1,14 @@
-# NEXORA project initialization and Batch 1 requirements
+# NEXORA Requirements and Milestone Traceability
 
 ## 1. Project identity and tier
 
 - **Project:** NEXORA — Flagship Project 02
 - **Repository:** https://github.com/arnav-jagetiya/nexora.git
-- **Target milestone:** v0.1.0 / BUILD Batch 1, currently unreleased
-- **Environment target:** Local Development only; no deployment or production-readiness claim
+- **Current implemented stage:** B0.1–B0.4 + B1 + B2 (`v0.1.0` pre-release local/CI verified)
+- **Environment target:** Local Development & CI verification; no production go-live claim without deployment egress controls and operational readiness gates
 - **Selected tier:** **Tier 3 — Enterprise-Grade**
-- **Risk justification:** NEXORA is designed as a multi-tenant, security-sensitive event operations system with immutable evidence, outbound network access, delivery coordination, and recovery operations. Those risks require Tier 3 controls even though Batch 1 is a foundation and the UI is portfolio-grade.
-- **Lifecycle:** PLAN → BUILD → VERIFY → RELEASE & LEARN. Batch 1 authorization excludes the release/publication actions.
+- **Risk justification:** NEXORA is a multi-tenant, security-sensitive webhook delivery and event operations platform with immutable evidence, outbound HTTPS dispatch, lease-based coordination, and recovery operations.
+- **Lifecycle:** PLAN → BUILD → VERIFY → RELEASE & LEARN.
 
 ## 2. Problem, users, and outcome
 
@@ -20,31 +20,29 @@
 
 ## 3. Scope and exclusions
 
-### In scope
+### Current delivered capabilities (`B0.1`–`B0.4`, `B1`, `B2`)
 
-- Canonical repository/governance structure, onboarding, requirements, three-level architecture, ADRs, and living registers.
-- Java 21/Spring Boot/Maven API and independently executable delivery-worker shells.
-- Strict DTO validation, canonical error envelopes, correlation, structured logs, baseline security headers, and health/readiness.
-- React/TypeScript/Vite, routing, shared responsive shell, Spectral Fusion tokens, Light/Dark/System themes, and accessibility foundations.
-- PostgreSQL, Flyway, environment contracts, Docker Compose, and documented startup/shutdown.
-- Unit, integration, contract, component, accessibility, build, formatting, dependency, CI, and local runtime verification.
+- **Core Platform & Security:** Cookie auth/sessions (`V2`, bounded `<= 10` active sessions per user), CSRF, RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), deferred owner trigger (`V3`), encrypted endpoint secrets, API keys (`V4`), SSRF/DNS policy in `nexora-core`.
+- **Event Ingestion & Delivery Engine:** Idempotent `POST /api/v1/events`, fanout, lease claiming (`SKIP LOCKED`), claim-version fencing, append-only attempts (`ABANDONED`, `LATE_SEND`, `V7`), immutable `retry_horizon_at`, bounded Netty DNS + Apache HttpClient 5.5.1 Standard Webhooks dispatch (`V8`).
+- **Event Operations Console & Delivery Inspector (`B2`):** Shared `BoundedNettyDnsResolver` in `nexora-core`, cursor-paginated operations APIs (`V9`), `64 KiB` safe payload preview, retry-now, single-lineage & bounded batch replay, signing-secret retirement, `SECURITY` reactivation revalidation, Application Console & flagship Delivery Inspector UI.
 
-### Explicit exclusions
+### Remaining exclusions / pre-deployment gates
 
-Event ingestion, endpoint management, outbound HTTP, delivery claiming, retries, replay, tenant/auth CRUD, browser sessions, machine credentials, full Delivery Inspector, Redis, Kafka, microservices, deployment, backup/restore claims, and production performance claims.
+Production network egress firewalling (`NetworkPolicy`/VPC), external TLS-proxy `XSRF-TOKEN` `Secure` customization (`NX-DEF-007`), throttled session-touch writes (`NX-DEF-003`), multi-replica rate-limit store, Redis/Kafka (not needed at current scale), backup/restore drills, and production go-live deployment.
 
 ## 4. Functional requirements and acceptance criteria
 
-| ID | Requirement | Priority | Observable acceptance criteria |
+| ID | Requirement | Priority | Implemented status & verification |
 | --- | --- | --- | --- |
-| FR-1 | Executable backend foundation | Must | Maven builds API and worker artifacts on Java 21; API starts and worker remains independently executable without implementing delivery. |
-| FR-2 | Versioned, safe API foundation | Must | Product routes are reserved under `/api/v1`; malformed/invalid/unknown requests return the documented error envelope with correlation ID and no stack details. |
-| FR-3 | Health and readiness | Must | Liveness reports process state; readiness includes real PostgreSQL; failed dependency readiness is not presented as healthy. |
-| FR-4 | Executable frontend foundation | Must | Strict TypeScript, routing, shared layout, production build, and centralized typed API client succeed. |
-| FR-5 | Spectral Fusion themes | Must | System is default, explicit Light/Dark persists, OS changes apply in System mode, semantic tokens drive both themes, and reduced motion is honored. |
-| FR-6 | PostgreSQL migration baseline | Must | PostgreSQL starts and Flyway applies the versioned baseline successfully in integration and Compose environments. |
-| FR-7 | Local environment | Must | Compose starts web, API, worker, and database with secret-safe environment interpolation; startup/shutdown instructions match actual behavior. |
-| FR-8 | Quality automation | Must | Backend and frontend checks execute locally and through syntactically validated CI configuration; failures remain visible. |
+| FR-1 | Executable backend foundation | Must | Delivered (`nexora-core`, `nexora-api`, `nexora-delivery-worker`); multi-module Maven & Docker builds verified. |
+| FR-2 | Versioned, safe API foundation | Must | Delivered (`/api/v1`, canonical correlated errors, unknown-field rejection, rate/body caps). |
+| FR-3 | Health and readiness | Must | Delivered (PostgreSQL-backed readiness + liveness, tested down/up). |
+| FR-4 | Executable frontend foundation | Must | Delivered (strict TypeScript, Vite, centralized typed API client with `15 s` timeout and `ErrorBoundary`). |
+| FR-5 | Aurora Instrument themes | Must | Delivered (Abyssal & Glacier Light/Dark, System default, `contrast-audit.mjs` + reduced motion). |
+| FR-6 | PostgreSQL migration & integrity | Must | Delivered (`V1`–`V9` forward-only Flyway verified on fresh PostgreSQL 17 Testcontainers + Compose). |
+| FR-7 | Tenant RBAC, endpoints, API keys & secrets | Must | Delivered (`CorePlatformIntegrationIT`, `ApiKeyIntegrationIT`, `EndpointIntegrationIT`, E2E lifecycle/RBAC). |
+| FR-8 | Event ingestion, reliable delivery & SSRF transport | Must | Delivered (`IngestionIntegrationIT`, `DeliveryEngineIntegrationIT`, `DeliveryWorkerLifecycleIT`, `OutboundHttpDeliveryTransportIT`). |
+| FR-9 | Operations Console, Delivery Inspector & Recovery | Must | Delivered (`OperationsIntegrationIT`, Vitest component suite, Playwright desktop/mobile E2E + axe scans). |
 
 ## 5. Non-functional requirements
 
@@ -69,7 +67,7 @@ Event ingestion, endpoint management, outbound HTTP, delivery claiming, retries,
 - **Conceptual:** Identity/access, event intake, endpoint policy, delivery orchestration, immutable attempt evidence, recovery operations, and operational query responsibilities.
 - **Logical:** Transport DTOs → application use cases → domain invariants → persistence/integration adapters; centralized frontend API client and feature/shared UI boundaries.
 - **Physical:** Maven API + worker artifacts, React SPA, PostgreSQL, Docker Compose, GitHub Actions; single-region topology when deployment is later authorized.
-- **ADRs:** ADR-0001 through ADR-0004 govern process topology, data/migrations, API contracts, and theming.
+- **ADRs:** ADR-0001 through ADR-0007 govern module boundaries, PostgreSQL/Flyway, API error envelopes, theming, HttpOnly cookie sessions, SSRF/outbound dispatch, and B2 operations/shared DNS.
 
 ## 8. Risks and mitigations
 
@@ -87,15 +85,12 @@ Event ingestion, endpoint management, outbound HTTP, delivery claiming, retries,
 
 | Milestone | Scope | Exit criteria |
 | --- | --- | --- |
-| Batch 1 | Engineering foundation | Canonical planning reconciled; builds/tests pass; PostgreSQL/Flyway/Compose run; browser/a11y/security evidence recorded; docs and full working-tree diff reviewed. |
-| Later approved batches | Product workflows | Separate approval plus tenant, concurrency, SSRF, auth, E2E, resilience, recovery, and deployment-specific Tier 3 gates. |
+| B0.1–B0.4 + B1 | Foundation, ingestion, reliable engine, SSRF transport, Aurora Instrument shell | Verified and committed (`991a87d`). |
+| B2 | Operations Console, Delivery Inspector, Recovery, shared DNS, deferred hardening | Verified locally across full backend (`core`, `api`, `delivery-worker`), frontend quality/contrast/bundle checks, desktop/mobile Playwright E2E + axe + zoom/responsive inspection, multi-module Docker builds, and reconciled docs/ADRs. |
 
-## 10. Definition of Batch 1 completion
+## 10. Definition of current completion
 
-- [ ] Every in-scope acceptance criterion has executed evidence after final edits.
-- [ ] Backend/frontend builds and tests, PostgreSQL/Flyway, Compose, browser accessibility, and CI static checks are recorded with exact commands and counts.
-- [ ] Security, DTO, validation, correlation, and error boundaries are reviewed and tested on implemented surfaces.
-- [ ] External resources have exact provenance/license and live integration status.
-- [ ] README, CHANGELOG, VERSION, ADRs, registers, and verification report match the actual working tree.
-- [ ] Full diff/status review finds no secrets, artifacts, placeholders, accidental deletions, or unauthorized Git operations.
-- [ ] Deferred Tier 3 product controls and all unverified areas are explicit.
+- [x] Every in-scope acceptance criterion has executed local verification evidence after final edits.
+- [x] Backend/frontend builds and tests, PostgreSQL/Flyway `V1`–`V9`, Compose, browser accessibility, and Docker builds are recorded accurately in [verification.md](../quality/verification.md).
+- [x] Security, SSRF, tenant-isolation, replay-horizon, secret non-disclosure, and error boundaries are adversarially tested.
+- [ ] Hosted CI run on B2 commit & external production deployment egress gates remain open (no deployment or production-readiness claim made).

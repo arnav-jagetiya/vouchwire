@@ -1,0 +1,1284 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Webhook,
+} from 'lucide-react';
+import {
+  ApiClientError,
+  addSubscription,
+  batchReplayEndpointDeliveries,
+  createApiKey,
+  createEndpoint,
+  deleteEndpoint,
+  getEventDetail,
+  isForbidden,
+  isSessionExpired,
+  listApiKeys,
+  listApplications,
+  listAuditEvents,
+  listEndpoints,
+  listEndpointSecrets,
+  listMembers,
+  listSubscriptions,
+  removeSubscription,
+  retireEndpointSecret,
+  revokeApiKey,
+  rotateApiKey,
+  rotateEndpointSecret,
+  updateEndpointStatus,
+  type ApiKeyDto,
+  type ApplicationDto,
+  type AuditEventDto,
+  type DisableReason,
+  type EndpointDto,
+  type SecretMetadataDto,
+  type SubscriptionDto,
+  type UserDto,
+  type WorkspaceRole,
+} from '../../lib/api';
+import { PageHeader } from '../../components/PageHeader';
+import { RevealSecretModal } from '../../components/RevealSecretModal';
+import { useSession } from '../session/session-context';
+
+type ConsoleTab = 'endpoints' | 'keys' | 'audit' | 'send';
+
+interface RevealState {
+  title: string;
+  label: string;
+  secretValue: string;
+  warning: string;
+}
+
+interface EndpointExtras {
+  subscriptions: SubscriptionDto[];
+  secrets: SecretMetadataDto[];
+  loading: boolean;
+  error: string | null;
+}
+
+function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function describeDisableReason(reason: DisableReason | null): string | null {
+  if (reason === 'HTTP_410') {
+    return 'Automatically disabled after receiver returned HTTP 410 Gone.';
+  }
+  if (reason === 'SECURITY') {
+    return 'Automatically disabled by outbound SSRF security policy. Reactivating re-validates URL and DNS.';
+  }
+  if (reason === 'MANUAL') {
+    return 'Disabled manually by a workspace maintainer or owner.';
+  }
+  return null;
+}
+
+function statusToneClass(status: string): string {
+  if (status === 'ACTIVE' || status === 'SUCCEEDED') return 'status-pill status-pill--success';
+  if (status === 'PAUSED' || status === 'PENDING') return 'status-pill status-pill--warning';
+  if (status === 'DISABLED' || status === 'FAILED') return 'status-pill status-pill--danger';
+  return 'status-pill status-pill--neutral';
+}
+
+export function ApplicationPage({ user }: { user: UserDto }) {
+  const { workspaceId, applicationId } = useParams<{
+    workspaceId: string;
+    applicationId: string;
+  }>();
+  const { reportExpired } = useSession();
+
+  const [tab, setTab] = useState<ConsoleTab>('endpoints');
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [application, setApplication] = useState<ApplicationDto | null>(null);
+  const [myRole, setMyRole] = useState<WorkspaceRole | null>(null);
+
+  const [endpoints, setEndpoints] = useState<EndpointDto[]>([]);
+  const [apiKeys, setApiKeys] = useState<ApiKeyDto[]>([]);
+  const [auditItems, setAuditItems] = useState<AuditEventDto[]>([]);
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditLoadingMore, setAuditLoadingMore] = useState(false);
+  const [auditActionFilter, setAuditActionFilter] = useState('');
+
+  const [banner, setBanner] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [reveal, setReveal] = useState<RevealState | null>(null);
+  const [reloadSeq, setReloadSeq] = useState(0);
+
+  // Endpoint creation state
+  const [epName, setEpName] = useState('');
+  const [epUrl, setEpUrl] = useState('');
+  const [epCreating, setEpCreating] = useState(false);
+
+  // Per-endpoint expanded subscriptions & secrets
+  const [expandedEndpointId, setExpandedEndpointId] = useState<string | null>(null);
+  const [extrasByEndpoint, setExtrasByEndpoint] = useState<Record<string, EndpointExtras>>({});
+  const [newSubEventType, setNewSubEventType] = useState('');
+  const [subBusy, setSubBusy] = useState(false);
+
+  // API Key creation state
+  const [keyName, setKeyName] = useState('');
+  const [keyCreating, setKeyCreating] = useState(false);
+
+  // Test Event ingestion form (client-side bearer call to public POST /api/v1/events)
+  const [ingestBearerKey, setIngestBearerKey] = useState('');
+  const [ingestEventType, setIngestEventType] = useState('order.created');
+  const [ingestContentType, setIngestContentType] = useState('application/json');
+  const [ingestIdempotencyKey, setIngestIdempotencyKey] = useState(
+    () => `ui-${Date.now().toString(36)}`,
+  );
+  const [ingestPayload, setIngestPayload] = useState(
+    '{\n  "type": "order.created",\n  "orderId": "ord_1001"\n}',
+  );
+  const [ingestBusy, setIngestBusy] = useState(false);
+  const [lastIngested, setLastIngested] = useState<{
+    eventId: string;
+    duplicate: boolean;
+    firstDeliveryId: string | null;
+  } | null>(null);
+
+  const canManageEndpoints = myRole === 'OWNER' || myRole === 'MAINTAINER';
+  const canManageKeys = myRole === 'OWNER';
+
+  const triggerReload = useCallback(() => setReloadSeq((n) => n + 1), []);
+
+  const handleApiError = useCallback(
+    (error: unknown, fallback: string) => {
+      if (isSessionExpired(error)) {
+        reportExpired();
+        return;
+      }
+      if (error instanceof ApiClientError) {
+        setBanner({
+          kind: 'error',
+          text: error.correlationId
+            ? `${error.message} (Ref: ${error.correlationId})`
+            : error.message,
+        });
+      } else {
+        setBanner({ kind: 'error', text: fallback });
+      }
+    },
+    [reportExpired],
+  );
+
+  useEffect(() => {
+    if (!workspaceId || !applicationId) return;
+    window.localStorage.setItem('nexora-workspace', workspaceId);
+    const controller = new AbortController();
+    setLoading(true);
+    setNotFound(false);
+    setPageError(null);
+
+    Promise.all([
+      listApplications(workspaceId, controller.signal),
+      listMembers(workspaceId, controller.signal),
+      listEndpoints(workspaceId, applicationId, controller.signal),
+      listApiKeys(workspaceId, applicationId, controller.signal),
+      (() => {
+        const action = auditActionFilter.trim();
+        return listAuditEvents(
+          workspaceId,
+          action ? { action, limit: 25 } : { limit: 25 },
+          controller.signal,
+        );
+      })(),
+    ])
+      .then(([apps, members, eps, keys, auditPage]) => {
+        const matchedApp = apps.find((item) => item.id === applicationId) ?? null;
+        if (!matchedApp) {
+          setNotFound(true);
+          return;
+        }
+        const member = members.find((m) => m.userId === user.id) ?? null;
+        setApplication(matchedApp);
+        setMyRole(member?.role ?? null);
+        setEndpoints(eps);
+        setApiKeys(keys);
+        setAuditItems(auditPage.items);
+        setAuditCursor(auditPage.nextCursor);
+        setAuditHasMore(auditPage.hasMore);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isSessionExpired(error)) {
+          reportExpired();
+          return;
+        }
+        if (isForbidden(error) || (error instanceof ApiClientError && error.status === 404)) {
+          setNotFound(true);
+          return;
+        }
+        setPageError(
+          error instanceof ApiClientError && error.message
+            ? error.message
+            : 'Application console could not be loaded.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [workspaceId, applicationId, user.id, reloadSeq, auditActionFilter, reportExpired]);
+
+  const loadEndpointExtras = useCallback(
+    async (endpointId: string) => {
+      if (!workspaceId || !applicationId) return;
+      setExtrasByEndpoint((prev) => ({
+        ...prev,
+        [endpointId]: {
+          subscriptions: prev[endpointId]?.subscriptions ?? [],
+          secrets: prev[endpointId]?.secrets ?? [],
+          loading: true,
+          error: null,
+        },
+      }));
+      try {
+        const [subscriptions, secrets] = await Promise.all([
+          listSubscriptions(workspaceId, applicationId, endpointId),
+          listEndpointSecrets(workspaceId, applicationId, endpointId),
+        ]);
+        setExtrasByEndpoint((prev) => ({
+          ...prev,
+          [endpointId]: { subscriptions, secrets, loading: false, error: null },
+        }));
+      } catch (error) {
+        if (isSessionExpired(error)) {
+          reportExpired();
+          return;
+        }
+        setExtrasByEndpoint((prev) => ({
+          ...prev,
+          [endpointId]: {
+            subscriptions: prev[endpointId]?.subscriptions ?? [],
+            secrets: prev[endpointId]?.secrets ?? [],
+            loading: false,
+            error:
+              error instanceof ApiClientError
+                ? error.message
+                : 'Could not load subscriptions or signing secrets.',
+          },
+        }));
+      }
+    },
+    [workspaceId, applicationId, reportExpired],
+  );
+
+  function toggleEndpointDetails(endpointId: string) {
+    if (expandedEndpointId === endpointId) {
+      setExpandedEndpointId(null);
+      return;
+    }
+    setExpandedEndpointId(endpointId);
+    void loadEndpointExtras(endpointId);
+  }
+
+  async function onCreateEndpoint(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspaceId || !applicationId) return;
+    setEpCreating(true);
+    setBanner(null);
+    try {
+      const created = await createEndpoint(workspaceId, applicationId, epName.trim(), epUrl.trim());
+      setEpName('');
+      setEpUrl('');
+      setReveal({
+        title: `Signing secret for ${created.endpoint.name}`,
+        label: 'Standard Webhooks Secret',
+        secretValue: created.signingSecret,
+        warning:
+          'Copy this signing secret now. NEXORA stores only an encrypted copy for outbound signing and will not show this plaintext again.',
+      });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Endpoint could not be registered.');
+    } finally {
+      setEpCreating(false);
+    }
+  }
+
+  async function onChangeEndpointStatus(
+    ep: EndpointDto,
+    nextStatus: 'ACTIVE' | 'PAUSED' | 'DISABLED',
+  ) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      const updated = await updateEndpointStatus(
+        workspaceId,
+        applicationId,
+        ep.id,
+        nextStatus,
+        nextStatus === 'DISABLED' ? 'MANUAL' : undefined,
+      );
+      setBanner({
+        kind: 'success',
+        text: `Endpoint "${updated.name}" is now ${updated.status}.`,
+      });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Endpoint status update failed.');
+    }
+  }
+
+  async function onDeleteEndpoint(ep: EndpointDto) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      await deleteEndpoint(workspaceId, applicationId, ep.id);
+      setBanner({ kind: 'success', text: `Endpoint "${ep.name}" soft-deleted.` });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Endpoint could not be deleted.');
+    }
+  }
+
+  async function onBatchReplay(ep: EndpointDto) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      const result = await batchReplayEndpointDeliveries(workspaceId, applicationId, ep.id, {
+        limit: 25,
+      });
+      setBanner({
+        kind: 'success',
+        text:
+          `Batch replay queued ${result.replayedCount} failed delivery(ies) for "${ep.name}"` +
+          (result.skippedUnavailableCount > 0
+            ? ` (${result.skippedUnavailableCount} skipped due to expired retry horizon or purged payload).`
+            : '.'),
+      });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Batch replay failed.');
+    }
+  }
+
+  async function onAddSubscription(endpointId: string, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspaceId || !applicationId) return;
+    setSubBusy(true);
+    setBanner(null);
+    try {
+      await addSubscription(workspaceId, applicationId, endpointId, newSubEventType.trim());
+      setNewSubEventType('');
+      await loadEndpointExtras(endpointId);
+    } catch (error) {
+      handleApiError(error, 'Could not add event subscription.');
+    } finally {
+      setSubBusy(false);
+    }
+  }
+
+  async function onRemoveSubscription(endpointId: string, subscriptionId: string) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      await removeSubscription(workspaceId, applicationId, endpointId, subscriptionId);
+      await loadEndpointExtras(endpointId);
+    } catch (error) {
+      handleApiError(error, 'Could not remove subscription.');
+    }
+  }
+
+  async function onRotateEndpointSecret(ep: EndpointDto) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      const response = await rotateEndpointSecret(workspaceId, applicationId, ep.id);
+      setReveal({
+        title: `Rotated secret for ${ep.name}`,
+        label: 'New Active Signing Secret',
+        secretValue: response.signingSecret,
+        warning:
+          'Copy this rotated signing secret now. Previous unretired secrets remain active until explicitly retired for zero-downtime rollover.',
+      });
+      await loadEndpointExtras(ep.id);
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Could not rotate signing secret.');
+    }
+  }
+
+  async function onRetireEndpointSecret(ep: EndpointDto, secretId: string) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      await retireEndpointSecret(workspaceId, applicationId, ep.id, secretId);
+      setBanner({
+        kind: 'success',
+        text: `Signing secret retired on "${ep.name}". Future deliveries will omit its signature.`,
+      });
+      await loadEndpointExtras(ep.id);
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Could not retire signing secret.');
+    }
+  }
+
+  async function onCreateApiKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspaceId || !applicationId) return;
+    setKeyCreating(true);
+    setBanner(null);
+    try {
+      const created = await createApiKey(workspaceId, applicationId, keyName.trim());
+      setKeyName('');
+      setIngestBearerKey(created.plaintextKey);
+      setReveal({
+        title: `API key: ${created.key.name}`,
+        label: 'Bearer Ingestion Key',
+        secretValue: created.plaintextKey,
+        warning:
+          'Store this bearer API key securely now. Only its prefix and cryptographic digest are kept after this dialog closes.',
+      });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'API key could not be created.');
+    } finally {
+      setKeyCreating(false);
+    }
+  }
+
+  async function onRotateApiKey(key: ApiKeyDto) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      const rotated = await rotateApiKey(workspaceId, applicationId, key.id);
+      setIngestBearerKey(rotated.plaintextKey);
+      setReveal({
+        title: `Rotated API key: ${rotated.key.name}`,
+        label: 'Replacement Bearer Key',
+        secretValue: rotated.plaintextKey,
+        warning: `Previous key (${key.prefix}…) has been revoked. Copy this replacement token now; plaintext cannot be shown again.`,
+      });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'API key could not be rotated.');
+    }
+  }
+
+  async function onRevokeApiKey(key: ApiKeyDto) {
+    if (!workspaceId || !applicationId) return;
+    setBanner(null);
+    try {
+      await revokeApiKey(workspaceId, applicationId, key.id);
+      setBanner({ kind: 'success', text: `API key ${key.prefix}… revoked.` });
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'API key could not be revoked.');
+    }
+  }
+
+  async function onLoadMoreAudit() {
+    if (!workspaceId || !auditHasMore || !auditCursor) return;
+    setAuditLoadingMore(true);
+    try {
+      const action = auditActionFilter.trim();
+      const nextPage = await listAuditEvents(
+        workspaceId,
+        action ? { action, cursor: auditCursor, limit: 25 } : { cursor: auditCursor, limit: 25 },
+      );
+      setAuditItems((prev) => [...prev, ...nextPage.items]);
+      setAuditCursor(nextPage.nextCursor);
+      setAuditHasMore(nextPage.hasMore);
+    } catch (error) {
+      handleApiError(error, 'Could not load older audit events.');
+    } finally {
+      setAuditLoadingMore(false);
+    }
+  }
+
+  async function onIngestTestEvent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspaceId || !applicationId) return;
+    setIngestBusy(true);
+    setBanner(null);
+    setLastIngested(null);
+    try {
+      const res = await fetch('/api/v1/events', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${ingestBearerKey.trim()}`,
+          'Idempotency-Key': ingestIdempotencyKey.trim(),
+          'X-Nexora-Event-Type': ingestEventType.trim(),
+          'Content-Type': ingestContentType.trim() || 'application/json',
+        },
+        body: ingestPayload,
+      });
+      const json: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg =
+          typeof json === 'object' &&
+          json !== null &&
+          'error' in json &&
+          typeof (json as { error?: { message?: string } }).error?.message === 'string'
+            ? (json as { error: { message: string } }).error.message
+            : `Ingestion returned status ${res.status}.`;
+        setBanner({ kind: 'error', text: msg });
+        return;
+      }
+      const eventId =
+        typeof json === 'object' && json !== null && 'eventId' in json
+          ? String((json as { eventId: unknown }).eventId)
+          : '';
+      const duplicate =
+        typeof json === 'object' && json !== null && 'duplicate' in json
+          ? Boolean((json as { duplicate: unknown }).duplicate)
+          : false;
+      let firstDeliveryId: string | null = null;
+      if (eventId) {
+        try {
+          const detail = await getEventDetail(workspaceId, applicationId, eventId);
+          firstDeliveryId = detail.deliveries[0]?.id ?? null;
+        } catch {
+          // Optional enrichment for direct jump link.
+        }
+      }
+      setLastIngested({ eventId, duplicate, firstDeliveryId });
+      setIngestIdempotencyKey(`ui-${Date.now().toString(36)}`);
+      setBanner({
+        kind: 'success',
+        text: duplicate
+          ? `Idempotent duplicate accepted for event ${eventId}.`
+          : `Event ${eventId} accepted and fanned out.`,
+      });
+      triggerReload();
+    } catch {
+      setBanner({ kind: 'error', text: 'Failed to send event to ingestion endpoint.' });
+    } finally {
+      setIngestBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="page">
+        <h1 id="page-title">Application Console</h1>
+        <div className="console-skeleton" role="status">
+          <div className="skeleton-bar skeleton-bar--lg" />
+          <div className="skeleton-bar" />
+          <div className="skeleton-bar" />
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !application) {
+    return (
+      <div className="page">
+        <h1 id="page-title">Application not found</h1>
+        <div className="nex-empty-state">
+          <h2>Application unavailable</h2>
+          <p>
+            This application either does not exist or belongs to another workspace you cannot
+            access.
+          </p>
+          <Link to="/workspaces" className="button button-outline">
+            Back to workspaces
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageError) {
+    return (
+      <div className="page">
+        <h1 id="page-title">Application Console</h1>
+        <div className="nex-banner nex-banner--error" role="alert">
+          <p>{pageError}</p>
+          <button type="button" className="nex-button" onClick={triggerReload}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page page-console">
+      <div className="console-back-row">
+        <Link to={`/workspaces/${workspaceId}`} className="text-link">
+          <ArrowLeft size={14} aria-hidden="true" /> Workspace
+        </Link>
+        <span className="meta-pill">Role: {myRole ?? 'NONE'}</span>
+      </div>
+
+      <PageHeader
+        eyebrow="APPLICATION OPERATIONS CONSOLE"
+        title={application.name}
+        description={`Slug "${application.slug}" — Manage outbound webhook endpoints, signing secrets, API keys, and audit history.`}
+        marker="03"
+        actions={
+          <>
+            <Link
+              className="button button-primary"
+              to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}`}
+            >
+              Open Delivery Inspector <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+            <button type="button" className="button button-outline" onClick={triggerReload}>
+              <RefreshCw size={15} aria-hidden="true" /> Refresh
+            </button>
+          </>
+        }
+      />
+
+      {banner ? (
+        <div
+          className={`nex-banner ${banner.kind === 'error' ? 'nex-banner--error' : 'nex-banner--success'}`}
+          role={banner.kind === 'error' ? 'alert' : 'status'}
+        >
+          <p>{banner.text}</p>
+        </div>
+      ) : null}
+
+      <div className="console-tabs" role="tablist" aria-label="Application console sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'endpoints'}
+          className={`console-tab ${tab === 'endpoints' ? 'console-tab--active' : ''}`}
+          onClick={() => setTab('endpoints')}
+        >
+          <Webhook size={15} aria-hidden="true" />
+          Endpoints ({endpoints.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'keys'}
+          className={`console-tab ${tab === 'keys' ? 'console-tab--active' : ''}`}
+          onClick={() => setTab('keys')}
+        >
+          <KeyRound size={15} aria-hidden="true" />
+          API Keys ({apiKeys.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'audit'}
+          className={`console-tab ${tab === 'audit' ? 'console-tab--active' : ''}`}
+          onClick={() => setTab('audit')}
+        >
+          <Activity size={15} aria-hidden="true" />
+          Audit Log ({auditItems.length})
+        </button>
+        {canManageEndpoints ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'send'}
+            className={`console-tab ${tab === 'send' ? 'console-tab--active' : ''}`}
+            onClick={() => setTab('send')}
+          >
+            <Send size={15} aria-hidden="true" />
+            Send Event
+          </button>
+        ) : null}
+      </div>
+
+      {tab === 'endpoints' ? (
+        <div className="console-grid" role="tabpanel" aria-label="Endpoints">
+          <div className="console-main-stack">
+            {endpoints.length === 0 ? (
+              <div className="panel console-empty">
+                <Webhook size={24} aria-hidden="true" />
+                <h2>No webhook endpoints yet</h2>
+                <p>
+                  Register an HTTPS destination endpoint to start fanning out ingested events and
+                  inspecting deliveries.
+                </p>
+              </div>
+            ) : (
+              <>
+                <h2 className="sr-only">Configured Endpoints</h2>
+                <ul className="endpoint-list">
+                  {endpoints.map((ep) => {
+                    const disableNote = describeDisableReason(ep.disabledReason);
+                    const extras = extrasByEndpoint[ep.id];
+                    const isExpanded = expandedEndpointId === ep.id;
+                    const activeSecretCount =
+                      extras?.secrets.filter((item) => item.active).length ?? 0;
+
+                    return (
+                      <li key={ep.id} className="panel endpoint-card">
+                        <div className="endpoint-card-head">
+                          <div className="endpoint-card-identity">
+                            <div className="endpoint-title-line">
+                              <strong>{ep.name}</strong>
+                              <span className={statusToneClass(ep.status)}>
+                                <span className="status-dot" aria-hidden="true" />
+                                {ep.status}
+                              </span>
+                              {ep.disabledReason ? (
+                                <span className="reason-chip">{ep.disabledReason}</span>
+                              ) : null}
+                            </div>
+                            <code className="endpoint-url">{ep.url}</code>
+                          </div>
+
+                          <div className="endpoint-actions">
+                            <Link
+                              className="button button-small button-outline"
+                              to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&endpointId=${ep.id}`}
+                            >
+                              Deliveries
+                            </Link>
+                            <button
+                              type="button"
+                              className="button button-small button-outline"
+                              onClick={() => toggleEndpointDetails(ep.id)}
+                            >
+                              {isExpanded ? 'Hide secrets & subs' : 'Secrets & subs'}
+                            </button>
+
+                            {canManageEndpoints && !ep.deleted ? (
+                              <>
+                                {ep.status === 'ACTIVE' ? (
+                                  <button
+                                    type="button"
+                                    className="button button-small button-outline"
+                                    onClick={() => void onChangeEndpointStatus(ep, 'PAUSED')}
+                                  >
+                                    <Pause size={13} aria-hidden="true" /> Pause
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="button button-small button-outline"
+                                    onClick={() => void onChangeEndpointStatus(ep, 'ACTIVE')}
+                                  >
+                                    <Play size={13} aria-hidden="true" />{' '}
+                                    {ep.disabledReason === 'SECURITY'
+                                      ? 'Revalidate & Activate'
+                                      : 'Activate'}
+                                  </button>
+                                )}
+                                {ep.status === 'ACTIVE' ? (
+                                  <button
+                                    type="button"
+                                    className="button button-small button-outline"
+                                    onClick={() => void onBatchReplay(ep)}
+                                  >
+                                    <RotateCcw size={13} aria-hidden="true" /> Replay failures
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="nex-button nex-button--danger"
+                                  onClick={() => void onDeleteEndpoint(ep)}
+                                >
+                                  <Trash2 size={13} aria-hidden="true" /> Delete
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {disableNote ? (
+                          <div className="endpoint-disable-alert" role="note">
+                            <AlertTriangle size={15} aria-hidden="true" />
+                            <span>{disableNote}</span>
+                          </div>
+                        ) : null}
+
+                        {isExpanded ? (
+                          <div className="endpoint-drawer">
+                            {extras?.loading ? (
+                              <p className="nex-note" role="status">
+                                Loading subscriptions and signing secret metadata…
+                              </p>
+                            ) : extras?.error ? (
+                              <p className="nex-field-error" role="alert">
+                                {extras.error}
+                              </p>
+                            ) : (
+                              <div className="endpoint-drawer-grid">
+                                <div>
+                                  <h3 className="drawer-subtitle">Event Subscriptions</h3>
+                                  <p className="nex-field-help">
+                                    Empty subscriptions receive all application event types
+                                    (wildcard by absence).
+                                  </p>
+                                  <ul className="subscription-pills">
+                                    {extras?.subscriptions.length === 0 ? (
+                                      <li className="sub-pill sub-pill--muted">* (all events)</li>
+                                    ) : (
+                                      extras?.subscriptions.map((sub) => (
+                                        <li key={sub.id} className="sub-pill">
+                                          <code>{sub.eventType}</code>
+                                          {canManageEndpoints ? (
+                                            <button
+                                              type="button"
+                                              className="sub-remove"
+                                              aria-label={`Remove ${sub.eventType} subscription`}
+                                              onClick={() =>
+                                                void onRemoveSubscription(ep.id, sub.id)
+                                              }
+                                            >
+                                              ×
+                                            </button>
+                                          ) : null}
+                                        </li>
+                                      ))
+                                    )}
+                                  </ul>
+
+                                  {canManageEndpoints && !ep.deleted ? (
+                                    <form
+                                      className="nex-inline-form"
+                                      onSubmit={(e) => void onAddSubscription(ep.id, e)}
+                                    >
+                                      <label htmlFor={`sub-type-${ep.id}`} className="sr-only">
+                                        Event type
+                                      </label>
+                                      <input
+                                        id={`sub-type-${ep.id}`}
+                                        value={newSubEventType}
+                                        onChange={(e) => setNewSubEventType(e.target.value)}
+                                        placeholder="order.created or *"
+                                        required
+                                      />
+                                      <button
+                                        type="submit"
+                                        className="button button-small button-outline"
+                                        disabled={subBusy}
+                                      >
+                                        Add filter
+                                      </button>
+                                    </form>
+                                  ) : null}
+                                </div>
+
+                                <div>
+                                  <div className="drawer-heading-row">
+                                    <h3 className="drawer-subtitle">Signing Secrets</h3>
+                                    {canManageEndpoints && !ep.deleted ? (
+                                      <button
+                                        type="button"
+                                        className="button button-small button-outline"
+                                        onClick={() => void onRotateEndpointSecret(ep)}
+                                      >
+                                        Rotate secret
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                  <p className="nex-field-help">
+                                    Active secrets co-sign deliveries during key rotation overlap.
+                                    At least one active secret must remain.
+                                  </p>
+                                  <ul className="secret-meta-list">
+                                    {extras?.secrets.map((sec) => {
+                                      const isLastActive = sec.active && activeSecretCount <= 1;
+                                      return (
+                                        <li key={sec.id} className="secret-meta-row">
+                                          <div>
+                                            <code className="tabular-nums">v{sec.keyVersion}</code>{' '}
+                                            <span
+                                              className={
+                                                sec.active
+                                                  ? 'status-pill status-pill--success'
+                                                  : 'status-pill status-pill--neutral'
+                                              }
+                                            >
+                                              {sec.active ? 'Active' : 'Retired'}
+                                            </span>
+                                            <span className="secret-meta-date tabular-nums">
+                                              Created {formatDateTime(sec.createdAt)}
+                                              {sec.retiredAt
+                                                ? ` · Retired ${formatDateTime(sec.retiredAt)}`
+                                                : ''}
+                                            </span>
+                                          </div>
+                                          {canManageEndpoints && sec.active ? (
+                                            <button
+                                              type="button"
+                                              className="button button-small button-outline"
+                                              disabled={isLastActive}
+                                              title={
+                                                isLastActive
+                                                  ? 'Rotate to add a new secret before retiring the last active one.'
+                                                  : 'Retire this signing secret'
+                                              }
+                                              onClick={() =>
+                                                void onRetireEndpointSecret(ep, sec.id)
+                                              }
+                                            >
+                                              Retire
+                                            </button>
+                                          ) : null}
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+
+          <section className="panel console-side-form" aria-label="Register endpoint">
+            <h2 className="panel-title">Register Endpoint</h2>
+            {canManageEndpoints ? (
+              <form className="nex-form" onSubmit={onCreateEndpoint} aria-busy={epCreating}>
+                <div className="nex-field">
+                  <label htmlFor="ep-name">Endpoint name</label>
+                  <input
+                    id="ep-name"
+                    value={epName}
+                    onChange={(e) => setEpName(e.target.value)}
+                    placeholder="Billing notifications"
+                    required
+                    minLength={3}
+                  />
+                </div>
+                <div className="nex-field">
+                  <label htmlFor="ep-url">Destination URL (HTTPS only)</label>
+                  <input
+                    id="ep-url"
+                    type="url"
+                    value={epUrl}
+                    onChange={(e) => setEpUrl(e.target.value)}
+                    placeholder="https://webhooks.example.com/nexora"
+                    required
+                  />
+                  <p className="nex-field-help">
+                    Public port 443 HTTPS destinations only. Private, loopback, and metadata IPs are
+                    rejected.
+                  </p>
+                </div>
+                <button type="submit" className="button button-primary" disabled={epCreating}>
+                  {epCreating ? 'Validating & creating…' : 'Create endpoint'}
+                </button>
+              </form>
+            ) : (
+              <p className="nex-note">
+                Read-only access ({myRole}): only workspace MAINTAINER or OWNER accounts can
+                register or modify webhook endpoints.
+              </p>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {tab === 'keys' ? (
+        <div className="console-grid" role="tabpanel" aria-label="API Keys">
+          <div className="console-main-stack">
+            {apiKeys.length === 0 ? (
+              <div className="panel console-empty">
+                <KeyRound size={24} aria-hidden="true" />
+                <h2>No ingestion API keys yet</h2>
+                <p>
+                  Issue an application-scoped bearer key (<code>nxk_live_…</code>) to authenticate{' '}
+                  <code>POST /api/v1/events</code> requests.
+                </p>
+              </div>
+            ) : (
+              <>
+                <h2 className="sr-only">Issued API Keys</h2>
+                <ul className="endpoint-list">
+                  {apiKeys.map((key) => {
+                    const revoked = key.revokedAt !== null;
+                    return (
+                      <li key={key.id} className="panel endpoint-card">
+                        <div className="endpoint-card-head">
+                          <div className="endpoint-card-identity">
+                            <div className="endpoint-title-line">
+                              <strong>{key.name}</strong>
+                              <span
+                                className={
+                                  revoked
+                                    ? 'status-pill status-pill--danger'
+                                    : 'status-pill status-pill--success'
+                                }
+                              >
+                                <span className="status-dot" aria-hidden="true" />
+                                {revoked ? 'REVOKED' : 'ACTIVE'}
+                              </span>
+                            </div>
+                            <div className="key-meta-line tabular-nums">
+                              <code>{key.prefix}…</code>
+                              <span>Created {formatDateTime(key.createdAt)}</span>
+                              <span>
+                                Last used{' '}
+                                {key.lastUsedAt ? formatDateTime(key.lastUsedAt) : 'never'}
+                              </span>
+                              {key.replacedByKeyId ? (
+                                <span>Replaced cleanly via rotation</span>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {canManageKeys && !revoked ? (
+                            <div className="endpoint-actions">
+                              <button
+                                type="button"
+                                className="button button-small button-outline"
+                                onClick={() => void onRotateApiKey(key)}
+                              >
+                                <RotateCcw size={13} aria-hidden="true" /> Rotate
+                              </button>
+                              <button
+                                type="button"
+                                className="nex-button nex-button--danger"
+                                onClick={() => void onRevokeApiKey(key)}
+                              >
+                                Revoke
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+
+          <section className="panel console-side-form" aria-label="Create API key">
+            <h2 className="panel-title">Create API Key</h2>
+            {canManageKeys ? (
+              <form className="nex-form" onSubmit={onCreateApiKey} aria-busy={keyCreating}>
+                <div className="nex-field">
+                  <label htmlFor="api-key-name">Key label</label>
+                  <input
+                    id="api-key-name"
+                    value={keyName}
+                    onChange={(e) => setKeyName(e.target.value)}
+                    placeholder="Production orders producer"
+                    required
+                    minLength={3}
+                  />
+                </div>
+                <button type="submit" className="button button-primary" disabled={keyCreating}>
+                  {keyCreating ? 'Issuing…' : 'Issue API key'}
+                </button>
+              </form>
+            ) : (
+              <p className="nex-note">
+                API key issuance, rotation, and revocation require workspace <strong>OWNER</strong>{' '}
+                permission.
+              </p>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {tab === 'audit' ? (
+        <section className="panel audit-panel" role="tabpanel" aria-label="Audit Log">
+          <div className="audit-toolbar">
+            <div>
+              <h2>Workspace Audit History</h2>
+              <p className="nex-field-help">
+                Append-only record of operator mutations and automated <code>SYSTEM</code> security
+                or 410 disables.
+              </p>
+            </div>
+            <div className="audit-filter-group">
+              <label htmlFor="audit-action-filter" className="sr-only">
+                Filter by action
+              </label>
+              <input
+                id="audit-action-filter"
+                value={auditActionFilter}
+                onChange={(e) => setAuditActionFilter(e.target.value)}
+                placeholder="Filter action (e.g. delivery.replayed)"
+              />
+            </div>
+          </div>
+
+          {auditItems.length === 0 ? (
+            <p className="nex-note">No matching audit events recorded yet.</p>
+          ) : (
+            <ul className="audit-list">
+              {auditItems.map((entry) => (
+                <li key={entry.id} className="audit-row">
+                  <div className="audit-row-top">
+                    <span
+                      className={
+                        entry.actorKind === 'SYSTEM'
+                          ? 'status-pill status-pill--warning'
+                          : 'status-pill status-pill--info'
+                      }
+                    >
+                      {entry.actorKind}
+                    </span>
+                    <code>{entry.action}</code>
+                    {entry.actorUsername ? <span>by @{entry.actorUsername}</span> : null}
+                    <span className="audit-time tabular-nums">
+                      {formatDateTime(entry.createdAt)}
+                    </span>
+                  </div>
+                  <div className="audit-row-meta tabular-nums">
+                    {entry.targetType ? (
+                      <span>
+                        Target: {entry.targetType} <code>{entry.targetId}</code>
+                      </span>
+                    ) : null}
+                    {Object.keys(entry.metadata).length > 0 ? (
+                      <code>{JSON.stringify(entry.metadata)}</code>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {auditHasMore ? (
+            <div className="pagination-row">
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={auditLoadingMore}
+                onClick={() => void onLoadMoreAudit()}
+              >
+                {auditLoadingMore ? 'Loading…' : 'Load older audit events'}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {canManageEndpoints && tab === 'send' ? (
+        <section className="panel send-panel" role="tabpanel" aria-label="Send Event">
+          <h2>Send Event via Ingestion API</h2>
+          <p className="nex-field-help">
+            Dispatches an authenticated bearer request directly to <code>POST /api/v1/events</code>{' '}
+            so you can inspect live fanout and recovery in the Delivery Inspector.
+          </p>
+
+          <form className="nex-form send-form" onSubmit={onIngestTestEvent} aria-busy={ingestBusy}>
+            <div className="send-row">
+              <div className="nex-field">
+                <label htmlFor="ingest-key">Bearer API Key (nxk_live_…)</label>
+                <input
+                  id="ingest-key"
+                  type="password"
+                  value={ingestBearerKey}
+                  onChange={(e) => setIngestBearerKey(e.target.value)}
+                  placeholder="Paste API key from API Keys tab"
+                  required
+                />
+              </div>
+              <div className="nex-field">
+                <label htmlFor="ingest-idem">Idempotency-Key</label>
+                <input
+                  id="ingest-idem"
+                  value={ingestIdempotencyKey}
+                  onChange={(e) => setIngestIdempotencyKey(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="send-row">
+              <div className="nex-field">
+                <label htmlFor="ingest-type">X-Nexora-Event-Type</label>
+                <input
+                  id="ingest-type"
+                  value={ingestEventType}
+                  onChange={(e) => setIngestEventType(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="nex-field">
+                <label htmlFor="ingest-ct">Content-Type</label>
+                <input
+                  id="ingest-ct"
+                  value={ingestContentType}
+                  onChange={(e) => setIngestContentType(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="nex-field">
+              <label htmlFor="ingest-body">Payload</label>
+              <textarea
+                id="ingest-body"
+                className="payload-textarea"
+                rows={6}
+                value={ingestPayload}
+                onChange={(e) => setIngestPayload(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="send-actions">
+              <button type="submit" className="button button-primary" disabled={ingestBusy}>
+                <Send size={15} aria-hidden="true" />
+                {ingestBusy ? 'Ingesting…' : 'Send event'}
+              </button>
+              {lastIngested ? (
+                <Link
+                  className="button button-outline"
+                  to={
+                    lastIngested.firstDeliveryId
+                      ? `/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&deliveryId=${lastIngested.firstDeliveryId}`
+                      : `/inspector?workspaceId=${workspaceId}&applicationId=${application.id}`
+                  }
+                >
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                  Inspect accepted event
+                </Link>
+              ) : null}
+            </div>
+          </form>
+
+          <div className="security-note-strip">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>
+              Your API key stays strictly client-side in this browser request and is never persisted
+              or logged by the SPA.
+            </span>
+          </div>
+        </section>
+      ) : null}
+
+      <RevealSecretModal
+        open={reveal !== null}
+        title={reveal?.title ?? ''}
+        label={reveal?.label ?? ''}
+        secretValue={reveal?.secretValue ?? ''}
+        warning={reveal?.warning ?? ''}
+        onClose={() => setReveal(null)}
+      />
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 # Threat model and security boundaries
 
-**Scope:** Batch 1 Local Development foundation, with mandatory constraints for later product batches.  
+**Scope:** Local Development platform through `B0.1`–`B0.4` + `B1` + `B2`, with mandatory gates before any production deployment.  
 **Tier:** Tier 3. This document does not claim production readiness.
 
 ## Assets and trust boundaries
@@ -55,9 +55,13 @@ No tenant-owned resource may ship without:
 
 Browser cookie sessions require `HttpOnly`, `Secure`, appropriate `SameSite`, expiration, revocation, CSRF/origin defenses, and explicit CORS allowlists. Machine credentials require independent issuance, scope, storage, expiry, and revocation. Passwords require adaptive hashing.
 
-As of Batch 2 the browser-session half of this gate is implemented per [ADR-0005](../architecture/adr/ADR-0005-httpOnly-cookie-server-side-sessions.md): opaque `SecureRandom` tokens stored only as SHA-256 digests in `nexora.user_session`; `nexora_session` cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` (default true, relaxed only by the `local` profile); sliding idle plus absolute expiry checked per request; hard-delete revocation on logout and membership/user removal; CSRF double-submit (`XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`) enforced on every mutation including public register/login; BCrypt password hashing. The API is same-origin behind the Vite/nginx proxy, so no cross-origin allowlist is configured yet; one exists only when a separate frontend origin is deployed.
+As of B2 (`NX-DEF-004` + [ADR-0005](../architecture/adr/ADR-0005-httpOnly-cookie-server-side-sessions.md)), browser cookie sessions use opaque `SecureRandom` tokens stored only as SHA-256 digests in `nexora.user_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` enabled outside `local` profile), sliding idle + absolute expiry, bounded concurrent sessions (`<= 10` per user evicting oldest + expired session cleanup), hard-delete revocation on logout/membership removal, CSRF double-submit, and BCrypt password hashing. Application-scoped machine credentials (`nxk_live_` ingestion API keys) are stored separately as keyed cryptographic digests with explicit rotation, revocation, and one-time reveal. Open deferred hardening: `NX-DEF-007` (explicit `Secure` flag customizer for `XSRF-TOKEN` behind external TLS offload) and `NX-DEF-003` (throttled `last_seen_at` updates under high sustained traffic).
 
-Machine credentials remain **unimplemented and deferred to a later batch**: they MUST be an independent credential type (separate issuance, scope, storage, expiry, and revocation) and MUST NOT reuse the browser session cookie or `user_session` table. This document therefore still records them as an open gate, not a satisfied control.
+## Operations & recovery controls (B2)
+
+- **Tenant-isolated read & recovery endpoints:** Every `/events`, `/deliveries`, `/secrets`, and `/audit-events` query and `/retry`, `/replay`, `/endpoints/{id}/deliveries/replay` mutation verifies workspace membership and derives tenant predicates server-side (`VIEWER` read-only; `MAINTAINER`/`OWNER` operational recovery; `OWNER` API keys).
+- **Replay & endpoint safety invariants:** Replay preserves immutable `event.retry_horizon_at` (`409 RETRY_HORIZON_EXHAUSTED` after expiry), guarantees single-child lineage via atomic `ON CONFLICT`, bounds batch replay to `<= 50` under `SKIP LOCKED`, blocks retirement of the final active signing secret (`409 LAST_ACTIVE_SECRET`), and re-runs shared `BoundedNettyDnsResolver` + `DestinationUrlPolicy` SSRF validation before reactivating `SECURITY`-disabled endpoints.
+- **Safe payload inspection:** Event/delivery detail views bound previews at `64 KiB`, validate UTF-8, render escaped text only (`prettyJson`, `binary`, `truncated`, `purged`), and never log payloads or expose secrets.
 
 ## Deployment and recovery limits
 

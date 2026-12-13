@@ -1,25 +1,53 @@
 package dev.nexora.api.foundation;
 
 import dev.nexora.api.shared.api.ApiException;
+import dev.nexora.core.network.BoundedNettyDnsResolver;
 import dev.nexora.core.network.DestinationUrlPolicy;
-import java.net.InetAddress;
+import dev.nexora.core.network.IpAddressPolicy;
+import jakarta.annotation.PreDestroy;
+import java.time.Duration;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
  * Spring adapter for {@link DestinationUrlPolicy} mapping core violations to API canonical errors.
- * Destination eligibility uses the bundled IANA registries plus DNS lookup at endpoint creation.
+ * Reuses the shared {@link BoundedNettyDnsResolver} so endpoint creation and SECURITY reactivation
+ * enforce bounded NIO DNS and two-stage IANA IP eligibility without duplicate resolvers.
  */
 @Component
 public class EndpointUrlPolicy {
 
-  private final DestinationUrlPolicy delegate = new DestinationUrlPolicy();
+  private final DestinationUrlPolicy delegate;
+  private final BoundedNettyDnsResolver ownedResolver;
+  private final DestinationUrlPolicy.DnsResolver dnsResolver;
+
+  @Autowired
+  public EndpointUrlPolicy() {
+    IpAddressPolicy ipPolicy = IpAddressPolicy.defaultPolicy();
+    this.delegate = new DestinationUrlPolicy(ipPolicy);
+    this.ownedResolver = new BoundedNettyDnsResolver(ipPolicy, Duration.ofSeconds(2), 16);
+    this.dnsResolver = ownedResolver::resolve;
+  }
+
+  public EndpointUrlPolicy(DestinationUrlPolicy.DnsResolver dnsResolver) {
+    this.delegate = new DestinationUrlPolicy();
+    this.ownedResolver = null;
+    this.dnsResolver = dnsResolver;
+  }
 
   public String validate(String rawUrl) {
     try {
-      return delegate.validateWithDns(rawUrl, InetAddress::getAllByName);
+      return delegate.validateWithDns(rawUrl, dnsResolver);
     } catch (DestinationUrlPolicy.ViolationException ex) {
       throw mapViolation(ex);
+    }
+  }
+
+  @PreDestroy
+  public void close() {
+    if (ownedResolver != null) {
+      ownedResolver.close();
     }
   }
 

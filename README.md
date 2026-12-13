@@ -2,15 +2,24 @@
 
 **Know what happened. Understand what went wrong. Recover with confidence.**
 
-NEXORA is an outbound-first Webhook Reliability & Event Operations Platform. This repository currently contains **BUILD Batch 1: Engineering Foundation**: the executable application shells, database migration baseline, Spectral Fusion design system, local development environment, and quality automation. It does not yet implement event ingestion or delivery.
+NEXORA is an outbound-first Webhook Reliability & Event Operations Platform ("Know what happened. Understand what went wrong. Recover with confidence.").
+
+The repository currently implements:
+
+- **Core Platform & Security Foundation (`B0.1`–`B0.2`):** HttpOnly cookie-backed browser sessions with CSRF double-submit, multi-tenant workspaces & RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted signing secrets, application-scoped ingestion API keys, idempotent event ingestion (`POST /api/v1/events`), and transactional delivery fanout.
+- **Reliable Delivery Engine & Secure Outbound Transport (`B0.3`–`B0.4`):** PostgreSQL `FOR UPDATE SKIP LOCKED` lease claiming, claim-version fencing, append-only attempt history (`CLAIM_RESULT`, `ABANDONED`, `LATE_SEND`, `SUCCEEDED`, `FAILED`), immutable `event.retry_horizon_at`, bundled IANA two-stage SSRF policy, Netty async DNS pinning, and Apache HttpClient 5.5.1 Standard Webhooks dispatch (worker disabled by default unless explicitly configured with `B0_SECRET_ENCRYPTION_KEY`).
+- **Aurora Instrument Web & Operations Console (`B1` + `B2`):** Light/Dark/System (`Abyssal Aurora` & `Glacier`) accessibility-verified UI, full **Application Console** (API keys, HTTPS endpoints, subscriptions, signing-secret rollover/retirement, send-event helper, audit log), and flagship **Delivery Inspector** (cursor-paginated streams, `64 KiB` safe UTF-8/JSON payload preview, interactive replay-lineage SVG graph, retry-now, single/batch replay, and `SECURITY` endpoint revalidation).
+
+No deployment or production-readiness claim is made from local checks; see [Verification](docs/quality/verification.md) and [Threat model](docs/security/threat-model.md) for mandatory deployment gates (including production network egress firewalling).
 
 ## Architecture
 
-- **API:** Java 21, Spring Boot, Maven; modular monolith with versioned REST contracts under `/api/v1`.
-- **Delivery worker:** independently executable Java process; no delivery engine is implemented in this batch.
-- **Data:** PostgreSQL is the system of record and intended initial work coordinator; Flyway owns forward-only migrations.
-- **Web:** React, strict TypeScript, Vite, responsive Spectral Fusion tokens, Light/Dark/System themes; production container is an unprivileged nginx runtime with security headers and API proxying.
-- **Local environment:** Docker Compose orchestrates PostgreSQL, API, worker, and Vite.
+- **Core (`backend/core`):** framework-independent security, Standard Webhooks signing, IANA SSRF IP/URL validation, and `BoundedNettyDnsResolver` shared cleanly across both JVM processes.
+- **API (`backend/api`):** Java 21, Spring Boot, Maven; modular monolith serving versioned `/api/v1` REST contracts, cursor-paginated operational views, and recovery operations.
+- **Delivery worker (`backend/delivery-worker`):** independently executable Java 21 Spring Boot process (`web-application-type: none`); `nexora.delivery.worker.enabled=false` by default and fails fast without `B0_SECRET_ENCRYPTION_KEY`.
+- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V9`) owns forward-only schema evolution.
+- **Web (`frontend/`):** React, strict TypeScript, Vite, semantic Aurora Instrument tokens, WCAG 2.2 AA checked, unprivileged nginx container with CSP headers and `/api/v1` reverse proxying.
+- **Local environment:** Docker Compose orchestrates PostgreSQL, API, delivery worker, and frontend.
 
 Read the [architecture overview](docs/architecture/overview.md) and [accepted decisions](docs/architecture/adr/README.md) before changing boundaries.
 
