@@ -35,6 +35,34 @@ public final class DeliveryFinaliser {
          FOR SHARE
       """;
 
+  private static final String ENDPOINT_FOR_UPDATE_SQL =
+      """
+      SELECT status, deleted_at
+        FROM nexora.endpoint
+       WHERE id = ? AND workspace_id = ? AND application_id = ?
+         FOR UPDATE
+      """;
+
+  private static final String DISABLE_ENDPOINT_SQL =
+      """
+      UPDATE nexora.endpoint
+         SET status = 'DISABLED',
+             disabled_reason = ?,
+             updated_at = clock_timestamp()
+       WHERE id = ?
+         AND workspace_id = ?
+         AND application_id = ?
+         AND status = 'ACTIVE'
+         AND deleted_at IS NULL
+      """;
+
+  private static final String SYSTEM_AUDIT_SQL =
+      """
+      INSERT INTO nexora.audit_event
+          (workspace_id, actor_kind, actor_id, action, target_type, target_id, metadata)
+      VALUES (?, 'SYSTEM', NULL, 'endpoint.status.disabled', 'endpoint', ?, CAST(? AS jsonb))
+      """;
+
   private static final String FENCED_SELECT_SQL =
       """
       SELECT claimed_at
@@ -105,9 +133,11 @@ public final class DeliveryFinaliser {
     Objects.requireNonNull(result, "result");
     return transaction.execute(
         status -> {
+          String endpointSql =
+              result.endpointDisableReason() != null ? ENDPOINT_FOR_UPDATE_SQL : ENDPOINT_SQL;
           List<EndpointState> endpoints =
               jdbc.query(
-                  ENDPOINT_SQL,
+                  endpointSql,
                   (rs, row) -> {
                     Timestamp deletedAt = rs.getTimestamp("deleted_at");
                     return new EndpointState(
@@ -167,6 +197,26 @@ public final class DeliveryFinaliser {
             return Result.LATE_SEND;
           }
           insertAttempt(claim, plan.attemptOutcome(), result, claimedAt.get(0), now);
+          if (active && result.endpointDisableReason() != null) {
+            int disabled =
+                jdbc.update(
+                    DISABLE_ENDPOINT_SQL,
+                    result.endpointDisableReason(),
+                    claim.endpointId(),
+                    claim.workspaceId(),
+                    claim.applicationId());
+            if (disabled == 1) {
+              String metadata =
+                  "{\"reason\":\""
+                      + result.endpointDisableReason()
+                      + "\",\"deliveryId\":\""
+                      + claim.deliveryId()
+                      + "\",\"claimVersion\":"
+                      + claim.claimVersion()
+                      + "}";
+              jdbc.update(SYSTEM_AUDIT_SQL, claim.workspaceId(), claim.endpointId(), metadata);
+            }
+          }
           return Result.APPLIED;
         });
   }

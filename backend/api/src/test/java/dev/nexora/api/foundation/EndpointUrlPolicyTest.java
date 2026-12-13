@@ -17,6 +17,9 @@ class EndpointUrlPolicyTest {
     assertEquals(
         "https://93.184.216.34/hooks/nexora",
         policy.validate("https://93.184.216.34/hooks/nexora"));
+    assertEquals(
+        "https://93.184.216.34:443/hooks/nexora",
+        policy.validate("https://93.184.216.34:443/hooks/nexora"));
   }
 
   @ParameterizedTest
@@ -24,11 +27,18 @@ class EndpointUrlPolicyTest {
       strings = {
         "http://93.184.216.34/hooks",
         "https://user:pass@93.184.216.34/hooks",
+        "https://93.184.216.34:8443/hooks",
+        "https://93.184.216.34:22/hooks",
         "https://localhost/hooks",
         "https://127.0.0.1/hooks",
         "https://10.1.2.3/hooks",
+        "https://100.64.1.1/hooks",
         "https://192.168.0.10/hooks",
         "https://169.254.169.254/latest/meta-data",
+        "https://[fd00:ec2::254]/latest/meta-data",
+        "https://[::ffff:93.184.216.34]/hooks",
+        "https://[2000::1]/hooks",
+        "https://2130706433/hooks",
         "https://metadata.google.internal/computeMetadata",
         "https://hooks.internal/hooks",
         "   "

@@ -31,15 +31,15 @@ The verification report must distinguish implemented/tested controls from these 
 
 ## SSRF gate for every later outbound implementation
 
-Outbound delivery MUST remain disabled until all of the following are implemented and tested together:
+In **B0.4**, the application-layer controls of the SSRF gate are implemented in shared `nexora-core` and `delivery-worker`, with worker delivery still disabled by default (`nexora.delivery.worker.enabled=false`) and fail-fast on missing `B0_SECRET_ENCRYPTION_KEY`:
 
-- Parse with a real URL parser; permit only approved HTTP(S) schemes and explicit ports; reject embedded userinfo and malformed/hostile forms.
-- Normalize and validate host/IP literals; deny loopback, private, link-local, multicast, unspecified, reserved, and metadata-service ranges for IPv4 and IPv6.
-- Resolve DNS safely and validate every returned address; prevent DNS rebinding by connecting to a validated address while preserving the intended Host/TLS identity.
-- Bound redirects and revalidate every redirect target through the same policy; do not forward credentials across origins.
-- Apply connect/read/write timeouts, response-size limits, bounded concurrency, and safe redirect/TLS behavior.
-- Enforce network-level egress policy as defense in depth; application checks alone are not the complete boundary.
-- Test alternate IP notation, IPv6, redirects, DNS changes, userinfo, malformed URLs, and blocked-address cases without logging secrets.
+- **Implemented & tested in B0.4:**
+  - `DestinationUrlPolicy` parses URLs strictly, enforces `https://` and port `443` only, rejects embedded credentials, fragments, backslashes, control characters, `.localhost`/`.local`/`.internal` labels, single-label hostnames, ambiguous numeric IPv4 forms, and IPv4-mapped `::ffff:` literals.
+  - `IpAddressPolicy` parses static bundled IANA IPv4/IPv6 allocation and special-purpose CSV snapshots fail-closed: only `ALLOCATED`/`LEGACY` IPv4 `/8` blocks and `ALLOCATED` RIR IPv6 GUA prefixes inside `2000::/3` pass Stage 1 (excluding unallocated/reserved space and IANA-assigned non-RIR ranges `2001::/23` and `2002::/16`), then excludes non-globally-reachable special-purpose blocks (`10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `2001:db8::/32`, `fc00::/7`, `fe80::/10`, etc.) and documented non-webhook protocol/anycast sinks (`192.0.0.0/24`, `192.31.196.0/24`, `192.52.193.0/24`, `192.175.48.0/24`, `2620:4f:8000::/48`).
+  - `NettyBoundedDnsResolver` performs fresh non-blocking NIO UDP+TCP DNS resolution (`NoopDnsCache`, `completeOncePreferredResolved(false)`), cancels cleanly on timeouts/shutdown without OS `getaddrinfo()` thread leakage, rejects the entire RRset on any blocked IP (`SSRF_BLOCKED` terminalising delivery and disabling endpoint with `SECURITY` inside fenced `DeliveryFinaliser`), and connects Apache HttpClient `5.5.1` to pinned verified IPs while preserving original hostname TLS SNI, X.509 SAN verification, `disableRedirectHandling()`, non-reusable sockets, `attemptTimeout`, and zero-body immediate response closure.
+  - Covered by unit, DNS wire, and TLS socket integration tests using test-only DI fixtures (zero production SSRF/TLS bypass configuration exists).
+- **Mandatory deployment gate (still unverified locally — required before production go-live):**
+  - Network-level egress firewalling / VPC Security Groups / Kubernetes `NetworkPolicy` blocking RFC1918, CGNAT, loopback, link-local / cloud IMDS (`169.254.169.254`, `fd00:ec2::254`), and ULA ranges, permitting only TCP `443` outbound and PostgreSQL/DNS connectivity. No production readiness or go-live claim is made until deployment egress enforcement and hosted verification exist.
 
 ## Tenant-isolation gate
 

@@ -23,12 +23,21 @@ spring:
     default-schema: nexora
 
 nexora:
+  b0:
+    secrets:
+      encryption-key: ${B0_SECRET_ENCRYPTION_KEY:}
   delivery:
     retry:
       base-delay: ${DELIVERY_RETRY_BASE_DELAY:60s}
       cap: ${DELIVERY_RETRY_CAP:6h}
     lease:
       duration: ${DELIVERY_LEASE:60s}
+    http:
+      dns-timeout: ${DELIVERY_HTTP_DNS_TIMEOUT:2s}
+      connect-timeout: ${DELIVERY_HTTP_CONNECT_TIMEOUT:5s}
+      response-timeout: ${DELIVERY_HTTP_RESPONSE_TIMEOUT:10s}
+      attempt-timeout: ${DELIVERY_HTTP_ATTEMPT_TIMEOUT:20s}
+      max-concurrent-dns-queries: ${DELIVERY_HTTP_DNS_MAX_CONCURRENT:16}
     worker:
       enabled: ${DELIVERY_WORKER_ENABLED:false}
       concurrency: ${DELIVERY_WORKER_CONCURRENCY:4}

@@ -599,6 +599,159 @@ class IngestionIntegrationIT {
         .isEqualTo(1);
   }
 
+  @Test
+  @Order(23)
+  void payloadSizeAllowsUpTo256KbWhileRejecting256KbPlusOneAndKeepingControlPlaneAt32Kb()
+      throws Exception {
+    String cookie = register("ig_bounds");
+    String workspaceId = createWorkspace(cookie, "Ingest Bounds", "ig-bounds");
+    String applicationId = createApplication(cookie, workspaceId, "ig-bounds-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+
+    // 32,769 bytes (> RateLimitProperties default 32,768) must reach IngestionController and
+    // succeed.
+    byte[] payload33K = sizedJsonPayload(32_769);
+    mockMvc
+        .perform(
+            post("/api/v1/events")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                .header("Idempotency-Key", "ig-33k-len")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload33K))
+        .andExpect(status().isAccepted());
+
+    mockMvc
+        .perform(
+            post("/api/v1/events")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                .header("Idempotency-Key", "ig-33k-chunked")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload33K)
+                .with(
+                    req -> {
+                      req.removeHeader("Content-Length");
+                      return req;
+                    }))
+        .andExpect(status().isAccepted());
+
+    // Exact 262,144 bytes succeeds.
+    byte[] payload256K = sizedJsonPayload(262_144);
+    mockMvc
+        .perform(
+            post("/api/v1/events")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                .header("Idempotency-Key", "ig-256k-exact")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload256K))
+        .andExpect(status().isAccepted());
+
+    // 262,145 bytes fails with 413 on both Content-Length and chunked paths.
+    byte[] payload256KPlusOne = sizedJsonPayload(262_145);
+    mockMvc
+        .perform(
+            post("/api/v1/events")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                .header("Idempotency-Key", "ig-256k-plus-len")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload256KPlusOne))
+        .andExpect(status().isPayloadTooLarge());
+
+    mockMvc
+        .perform(
+            post("/api/v1/events")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                .header("Idempotency-Key", "ig-256k-plus-chunk")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload256KPlusOne)
+                .with(
+                    req -> {
+                      req.removeHeader("Content-Length");
+                      return req;
+                    }))
+        .andExpect(status().isPayloadTooLarge());
+
+    // Unrelated control-plane JSON mutations remain capped at 32,768 bytes.
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + "x".repeat(33_000) + "\",\"slug\":\"too-big\"}"))
+        .andExpect(status().isPayloadTooLarge());
+  }
+
+  @Test
+  @Order(24)
+  void contentTypeIsValidatedPreservedAndOriginalRemainsAuthoritativeOnDuplicates()
+      throws Exception {
+    String cookie = register("ig_ct");
+    String workspaceId = createWorkspace(cookie, "Ingest CT", "ig-ct");
+    String applicationId = createApplication(cookie, workspaceId, "ig-ct-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+
+    byte[] rawText = "plain text webhook payload".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    MvcResult accepted =
+        mockMvc
+            .perform(
+                post("/api/v1/events")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                    .header("Idempotency-Key", "ig-ct-1")
+                    .header("X-Nexora-Event-Type", "plain.alert")
+                    .contentType("text/plain; charset=utf-8")
+                    .content(rawText))
+            .andExpect(status().isAccepted())
+            .andReturn();
+    UUID eventId = UUID.fromString(json(accepted).path("eventId").asText());
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT content_type FROM nexora.event WHERE id = ?", String.class, eventId))
+        .isEqualTo("text/plain;charset=utf-8");
+
+    // Duplicate with same key+payload and different valid Content-Type preserves original
+    // content_type.
+    MvcResult dup =
+        mockMvc
+            .perform(
+                post("/api/v1/events")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                    .header("Idempotency-Key", "ig-ct-1")
+                    .header("X-Nexora-Event-Type", "plain.alert")
+                    .contentType("application/octet-stream")
+                    .content(rawText))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(json(dup).path("duplicate").asBoolean()).isTrue();
+    assertThat(json(dup).path("eventId").asText()).isEqualTo(eventId.toString());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT content_type FROM nexora.event WHERE id = ?", String.class, eventId))
+        .isEqualTo("text/plain;charset=utf-8");
+
+    // Wildcard, malformed, and overly long Content-Type values are rejected with 400.
+    for (String badType :
+        List.of("*/*", "not-a-media-type", "text/plain; param=" + "a".repeat(250))) {
+      mockMvc
+          .perform(
+              post("/api/v1/events")
+                  .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
+                  .header("Idempotency-Key", "ig-ct-bad-" + badType.length())
+                  .header("X-Nexora-Event-Type", "plain.alert")
+                  .header(HttpHeaders.CONTENT_TYPE, badType)
+                  .content(rawText))
+          .andExpect(status().isBadRequest());
+    }
+  }
+
+  private static byte[] sizedJsonPayload(int totalBytes) {
+    String prefix = "{\"type\":\"size.check\",\"pad\":\"";
+    String suffix = "\"}";
+    int padLen = totalBytes - prefix.length() - suffix.length();
+    assertThat(padLen).isPositive();
+    return (prefix + "a".repeat(padLen) + suffix).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  }
+
   private jakarta.servlet.http.Cookie parse(String pair) {
     int separator = pair.indexOf('=');
     return new jakarta.servlet.http.Cookie(

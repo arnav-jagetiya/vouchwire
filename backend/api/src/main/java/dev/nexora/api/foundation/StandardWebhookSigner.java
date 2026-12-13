@@ -1,52 +1,34 @@
 package dev.nexora.api.foundation;
 
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
-import java.time.Instant;
-import java.util.Base64;
-import java.util.UUID;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
-/** Standard Webhooks v1 signing: HMAC-SHA256 over {@code id.timestamp.payload}. */
+/** Spring-managed adapter delegating Standard Webhooks signing to {@code nexora-core}. */
 @Component
 public class StandardWebhookSigner {
-  private static final String HMAC_SHA256 = "HmacSHA256";
-  private static final String SECRET_PREFIX = "whsec_";
 
-  private final SecureRandom random = new SecureRandom();
+  private final dev.nexora.core.security.StandardWebhookSigner delegate =
+      new dev.nexora.core.security.StandardWebhookSigner();
 
   public String generateSecret() {
-    byte[] bytes = new byte[32];
-    random.nextBytes(bytes);
-    return SECRET_PREFIX + Base64.getEncoder().withoutPadding().encodeToString(bytes);
+    return delegate.generateSecret();
   }
 
   public byte[] decodeSecret(String secret) {
-    String body =
-        secret.startsWith(SECRET_PREFIX) ? secret.substring(SECRET_PREFIX.length()) : secret;
-    return Base64.getDecoder().decode(body);
+    return delegate.decodeSecret(secret);
   }
 
   public record Signature(String webhookId, long timestampSeconds, String headerValue) {}
 
   public Signature sign(byte[] secretBytes, byte[] payload) {
-    return sign(secretBytes, payload, "msg_" + UUID.randomUUID(), Instant.now().getEpochSecond());
+    dev.nexora.core.security.StandardWebhookSigner.Signature sig =
+        delegate.sign(secretBytes, payload);
+    return new Signature(sig.webhookId(), sig.timestampSeconds(), sig.headerValue());
   }
 
   public Signature sign(
       byte[] secretBytes, byte[] payload, String webhookId, long timestampSeconds) {
-    try {
-      Mac mac = Mac.getInstance(HMAC_SHA256);
-      mac.init(new SecretKeySpec(secretBytes, HMAC_SHA256));
-      mac.update((webhookId + "." + timestampSeconds + ".").getBytes(StandardCharsets.UTF_8));
-      byte[] digest = mac.doFinal(payload);
-      String value = "v1," + Base64.getEncoder().withoutPadding().encodeToString(digest);
-      return new Signature(webhookId, timestampSeconds, value);
-    } catch (GeneralSecurityException e) {
-      throw new IllegalStateException("Webhook signing failed", e);
-    }
+    dev.nexora.core.security.StandardWebhookSigner.Signature sig =
+        delegate.sign(secretBytes, payload, webhookId, timestampSeconds);
+    return new Signature(sig.webhookId(), sig.timestampSeconds(), sig.headerValue());
   }
 }

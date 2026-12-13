@@ -71,8 +71,9 @@ public class IngestionController {
 
     String presentedKey = bearerToken(authorization);
     String eventType = eventTypeHeader != null ? eventTypeHeader : payloadType(payload);
+    String contentType = request.getContentType();
     IngestionService.Result result =
-        ingestion.ingest(presentedKey, idempotencyKey, eventType, payload);
+        ingestion.ingest(presentedKey, idempotencyKey, eventType, contentType, payload);
 
     Map<String, Object> accepted = new LinkedHashMap<>();
     accepted.put("eventId", result.eventId().toString());

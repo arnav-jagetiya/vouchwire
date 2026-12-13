@@ -93,11 +93,12 @@ class DeliveryEngineIntegrationIT {
   }
 
   @Test
-  void migrationsApplyThroughV7() {
+  void migrationsApplyThroughLatestVersion() {
     MigrationInfo current = flyway.info().current();
 
     assertThat(current).isNotNull();
-    assertThat(current.getVersion().getVersion()).isEqualTo("7");
+    assertThat(current.getVersion().getVersion()).isEqualTo("8");
+    assertThat(flyway.info().pending()).isEmpty();
   }
 
   @Test

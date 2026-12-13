@@ -1,7 +1,16 @@
 package dev.nexora.worker.delivery;
 
+import dev.nexora.core.network.DestinationUrlPolicy;
+import dev.nexora.core.network.IpAddressPolicy;
+import dev.nexora.core.security.SecretCipher;
+import dev.nexora.core.security.StandardWebhookSigner;
 import java.util.concurrent.ThreadLocalRandom;
+import javax.net.ssl.SSLContext;
+import org.apache.hc.client5.http.DnsResolver;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +19,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Configuration(proxyBeanMethods = false)
 public class DeliveryWorkerConfiguration {
+
+  @Bean
+  IpAddressPolicy ipAddressPolicy() {
+    return IpAddressPolicy.defaultPolicy();
+  }
+
+  @Bean
+  DestinationUrlPolicy destinationUrlPolicy(IpAddressPolicy ipAddressPolicy) {
+    return new DestinationUrlPolicy(ipAddressPolicy);
+  }
+
+  @Bean
+  StandardWebhookSigner standardWebhookSigner() {
+    return new StandardWebhookSigner();
+  }
 
   @Bean
   RetryPolicy retryPolicy(DeliveryRetryProperties properties) {
@@ -21,7 +45,9 @@ public class DeliveryWorkerConfiguration {
   DeliveryClaimService deliveryClaimService(
       JdbcTemplate jdbcTemplate,
       PlatformTransactionManager transactionManager,
-      DeliveryLeaseProperties leaseProperties) {
+      DeliveryLeaseProperties leaseProperties,
+      DeliveryHttpProperties httpProperties) {
+    httpProperties.validateAgainstLease(leaseProperties.duration());
     return new DeliveryClaimService(
         jdbcTemplate, new TransactionTemplate(transactionManager), leaseProperties.duration());
   }
@@ -54,9 +80,62 @@ public class DeliveryWorkerConfiguration {
     DeliveryExecutor executor = executorProvider.getIfAvailable();
     if (Boolean.TRUE.equals(properties.enabled()) && executor == null) {
       throw new IllegalStateException(
-          "nexora.delivery.worker.enabled=true requires a DeliveryExecutor bean;"
-              + " outbound transport is not configured.");
+          "nexora.delivery.worker.enabled=true requires a DeliveryExecutor bean"
+              + " (set nexora.b0.secrets.encryption-key / B0_SECRET_ENCRYPTION_KEY or register one); "
+              + "outbound transport is not configured.");
     }
     return new DeliveryWorkerCoordinator(claimService, executor, finaliser, reaper, properties);
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  @ConditionalOnExpression("!'${nexora.b0.secrets.encryption-key:}'.trim().isEmpty()")
+  static class OutboundHttpConfiguration {
+
+    @Bean
+    SecretCipher deliverySecretCipher(
+        @Value("${nexora.b0.secrets.encryption-key}") String encodedKey) {
+      return new SecretCipher(encodedKey);
+    }
+
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(DnsResolver.class)
+    NettyBoundedDnsResolver nettyBoundedDnsResolver(
+        IpAddressPolicy ipAddressPolicy, DeliveryHttpProperties httpProperties) {
+      return new NettyBoundedDnsResolver(
+          ipAddressPolicy, httpProperties.dnsTimeout(), httpProperties.maxConcurrentDnsQueries());
+    }
+
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(DeliveryExecutor.class)
+    OutboundHttpDeliveryExecutor outboundHttpDeliveryExecutor(
+        JdbcTemplate jdbcTemplate,
+        SecretCipher secretCipher,
+        StandardWebhookSigner signer,
+        DestinationUrlPolicy urlPolicy,
+        DeliveryHttpProperties httpProperties,
+        DeliveryWorkerProperties workerProperties,
+        DnsResolver dnsResolver,
+        ObjectProvider<SSLContext> customSslContext) {
+      SSLContext sslContext = customSslContext.getIfAvailable();
+      if (sslContext != null) {
+        return new OutboundHttpDeliveryExecutor(
+            jdbcTemplate,
+            secretCipher,
+            signer,
+            urlPolicy,
+            httpProperties,
+            dnsResolver,
+            sslContext,
+            workerProperties.concurrency());
+      }
+      return new OutboundHttpDeliveryExecutor(
+          jdbcTemplate,
+          secretCipher,
+          signer,
+          urlPolicy,
+          httpProperties,
+          dnsResolver,
+          workerProperties.concurrency());
+    }
   }
 }

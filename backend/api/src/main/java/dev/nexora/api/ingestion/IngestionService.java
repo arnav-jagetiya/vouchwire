@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,8 @@ public class IngestionService {
 
   private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 120;
   private static final int MAX_EVENT_TYPE_LENGTH = 120;
+  private static final int MAX_CONTENT_TYPE_LENGTH = 255;
+  private static final String DEFAULT_CONTENT_TYPE = MediaType.APPLICATION_JSON_VALUE;
 
   private final JdbcTemplate jdbc;
   private final ApiKeyService apiKeys;
@@ -46,9 +50,20 @@ public class IngestionService {
   @Transactional
   public Result ingest(
       String presentedKey, String idempotencyKey, String eventType, byte[] payload) {
+    return ingest(presentedKey, idempotencyKey, eventType, DEFAULT_CONTENT_TYPE, payload);
+  }
+
+  @Transactional
+  public Result ingest(
+      String presentedKey,
+      String idempotencyKey,
+      String eventType,
+      String rawContentType,
+      byte[] payload) {
     ApiKeyService.Principal principal = apiKeys.authenticate(presentedKey);
     String key = requireIdempotencyKey(idempotencyKey);
     String type = requireEventType(eventType);
+    String contentType = normalizeContentType(rawContentType);
     enforceRateLimits(principal);
 
     String fingerprint = fingerprint(type, payload);
@@ -93,14 +108,15 @@ public class IngestionService {
     jdbc.update(
         """
         INSERT INTO nexora.event
-          (id, workspace_id, application_id, event_type, received_at, retry_horizon_at,
-           payload_size_bytes, payload_sha256, payload)
-        VALUES (?, ?, ?, ?, now(), now() + make_interval(secs => ?), ?, ?, ?)
+          (id, workspace_id, application_id, event_type, content_type, received_at,
+           retry_horizon_at, payload_size_bytes, payload_sha256, payload)
+        VALUES (?, ?, ?, ?, ?, now(), now() + make_interval(secs => ?), ?, ?, ?)
         """,
         eventId,
         principal.workspaceId(),
         principal.applicationId(),
         type,
+        contentType,
         settings.retryHorizonSeconds(),
         payload.length,
         sha256(payload),
@@ -193,6 +209,50 @@ public class IngestionService {
           List.of());
     }
     return type;
+  }
+
+  private String normalizeContentType(String rawContentType) {
+    if (rawContentType == null || rawContentType.isBlank()) {
+      return DEFAULT_CONTENT_TYPE;
+    }
+    String trimmed = rawContentType.trim();
+    if (trimmed.length() > MAX_CONTENT_TYPE_LENGTH || containsControlChars(trimmed)) {
+      throw ApiException.badRequest(
+          "INVALID_CONTENT_TYPE",
+          "Content-Type must be a valid concrete media type up to 255 characters.",
+          List.of());
+    }
+    MediaType parsed;
+    try {
+      parsed = MediaType.parseMediaType(trimmed);
+    } catch (InvalidMediaTypeException ex) {
+      throw ApiException.badRequest(
+          "INVALID_CONTENT_TYPE", "Content-Type must be a valid concrete media type.", List.of());
+    }
+    if (parsed.isWildcardType() || parsed.isWildcardSubtype()) {
+      throw ApiException.badRequest(
+          "INVALID_CONTENT_TYPE",
+          "Content-Type must not contain wildcard media ranges.",
+          List.of());
+    }
+    String normalized = parsed.toString();
+    if (normalized.length() > MAX_CONTENT_TYPE_LENGTH || containsControlChars(normalized)) {
+      throw ApiException.badRequest(
+          "INVALID_CONTENT_TYPE",
+          "Content-Type must be a valid concrete media type up to 255 characters.",
+          List.of());
+    }
+    return normalized;
+  }
+
+  private static boolean containsControlChars(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (c <= 0x1F || c == 0x7F) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void enforceRateLimits(ApiKeyService.Principal principal) {

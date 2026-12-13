@@ -72,6 +72,10 @@ public final class DeliveryTransitions {
     if (!endpointActive) {
       return new Plan(DeliveryStatus.FAILED, ENDPOINT_INACTIVE, null, AttemptOutcome.FAILED);
     }
+    if (!result.retryable() && result.terminalReasonOverride() != null) {
+      return new Plan(
+          DeliveryStatus.FAILED, result.terminalReasonOverride(), null, AttemptOutcome.FAILED);
+    }
     return retryOrTerminal(
         retryPolicy, completedAttempts, maxAttempts, now, retryHorizonAt, AttemptOutcome.FAILED);
   }

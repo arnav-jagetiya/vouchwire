@@ -166,6 +166,9 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
           log.atWarn()
               .addKeyValue("inFlight", inFlight.get())
               .log("delivery.worker.shutdown_forced");
+          if (executor instanceof OutboundHttpDeliveryExecutor outbound) {
+            outbound.cancelInFlightRequests();
+          }
           executionPool.shutdownNow();
           try {
             executionPool.awaitTermination(1_000L, TimeUnit.MILLISECONDS);
@@ -344,6 +347,7 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
               .addKeyValue("success", result.success())
               .addKeyValue("statusCode", result.statusCode())
               .addKeyValue("latencyMs", result.latencyMs())
+              .addKeyValue("errorCategory", result.errorCategory())
               .log("delivery.attempt.late_send");
         } else {
           appliedCount.incrementAndGet();
@@ -354,6 +358,7 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
               .addKeyValue("success", result.success())
               .addKeyValue("statusCode", result.statusCode())
               .addKeyValue("latencyMs", result.latencyMs())
+              .addKeyValue("errorCategory", result.errorCategory())
               .log("delivery.attempt.finalised");
         }
       } catch (Exception ex) {

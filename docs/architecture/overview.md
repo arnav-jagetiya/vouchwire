@@ -2,7 +2,7 @@
 
 **Project tier:** Tier 3  
 **Current environment:** Local Development  
-**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0004](adr/ADR-0004-spectral-fusion-token-theming.md)
+**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0006](adr/ADR-0006-outbound-delivery-transport-and-ssrf-pinning.md)
 
 ## 1. Conceptual architecture
 
@@ -35,7 +35,7 @@ Current runtime behavior is startup, migration, health/readiness, correlated req
 
 ### Backend
 
-`backend/` is a Maven reactor containing executable `api` and `delivery-worker` modules. Shared infrastructure (configuration, correlation, logging, database pooling, health, errors) remains separate from future feature domain logic. Domain dependencies point inward:
+`backend/` is a Maven reactor containing framework-independent `core` plus executable `api` and `delivery-worker` modules. Shared infrastructure (configuration, correlation, logging, database pooling, health, errors) remains separate from future feature domain logic. Domain dependencies point inward:
 
 `transport/DTO → application/use case → domain invariant ← persistence/integration adapter`
 
@@ -79,7 +79,7 @@ Collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/{id}/mem
 | Domain | Location |
 | --- | --- |
 | Governance and metadata | Root manifests, `README.md`, `CHANGELOG.md`, `VERSION`, `LICENSE`, environment/editor configuration |
-| Core source | `backend/api`, `backend/delivery-worker`, `frontend/src` |
+| Core source | `backend/core`, `backend/api`, `backend/delivery-worker`, `frontend/src` |
 | Supporting assets and templates | `docs/`, `assets/` registers, design tokens and media |
 | Verification and operations | Colocated tests, `.github/workflows/`, `compose.yaml`, Dockerfiles, verification docs |
 

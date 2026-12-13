@@ -13,6 +13,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.util.InvalidMimeTypeException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -131,6 +133,26 @@ public class ApiExceptionHandler {
         HttpStatus.METHOD_NOT_ALLOWED,
         "METHOD_NOT_ALLOWED",
         "The requested method is not supported for this resource.",
+        null,
+        request);
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  ResponseEntity<ApiErrorResponse> handleUnsupportedMediaType(
+      HttpMediaTypeNotSupportedException exception, HttpServletRequest request) {
+    if (exception.getContentType() == null
+        || exception.getCause() instanceof InvalidMimeTypeException) {
+      return response(
+          HttpStatus.BAD_REQUEST,
+          "INVALID_CONTENT_TYPE",
+          "Content-Type must be a valid concrete media type.",
+          null,
+          request);
+    }
+    return response(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        "UNSUPPORTED_MEDIA_TYPE",
+        "The request Content-Type is not supported for this resource.",
         null,
         request);
   }

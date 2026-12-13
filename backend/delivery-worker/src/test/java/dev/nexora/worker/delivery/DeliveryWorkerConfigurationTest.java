@@ -72,6 +72,37 @@ class DeliveryWorkerConfigurationTest {
   }
 
   @Test
+  void wiresRealOutboundHttpExecutorWhenEncryptionKeyIsConfigured() {
+    String testKey =
+        java.util.Base64.getEncoder().encodeToString("0123456789abcdef0123456789abcdef".getBytes());
+    workerWiringRunner
+        .withPropertyValues(
+            "nexora.delivery.worker.enabled=true", "nexora.b0.secrets.encryption-key=" + testKey)
+        .run(
+            context -> {
+              assertThat(context).hasNotFailed();
+              assertThat(context.getBean(DeliveryExecutor.class))
+                  .isInstanceOf(OutboundHttpDeliveryExecutor.class);
+              assertThat(context.getBean(DeliveryWorkerCoordinator.class).isRunning()).isTrue();
+            });
+  }
+
+  @Test
+  void failsStartupWhenAttemptTimeoutExceedsLeaseMargin() {
+    workerWiringRunner
+        .withUserConfiguration(StubExecutorConfig.class)
+        .withPropertyValues(
+            "nexora.delivery.lease.duration=15s", "nexora.delivery.http.attempt-timeout=11s")
+        .run(
+            context -> {
+              assertThat(context).hasFailed();
+              assertThat(context.getStartupFailure())
+                  .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                  .hasMessageContaining("margin");
+            });
+  }
+
+  @Test
   void defaultApplicationYamlDisablesWorkerSafelyWithoutAnExecutor() {
     workerWiringRunner.run(
         context -> {
@@ -115,6 +146,7 @@ class DeliveryWorkerConfigurationTest {
   @EnableConfigurationProperties({
     DeliveryRetryProperties.class,
     DeliveryLeaseProperties.class,
+    DeliveryHttpProperties.class,
     DeliveryWorkerProperties.class
   })
   static class PropertiesConfig {}

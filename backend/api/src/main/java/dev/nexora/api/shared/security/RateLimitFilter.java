@@ -1,5 +1,6 @@
 package dev.nexora.api.shared.security;
 
+import dev.nexora.api.foundation.FoundationSettings;
 import dev.nexora.api.shared.api.CanonicalErrorWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
@@ -35,16 +36,20 @@ public final class RateLimitFilter extends OncePerRequestFilter {
   private static final Set<String> MUTATION_METHODS = Set.of("POST", "PUT", "PATCH");
   private static final String API_PREFIX = "/api/v1/";
   private static final String AUTH_PREFIX = "/api/v1/auth/";
+  private static final String EVENTS_INGESTION_PATH = "/api/v1/events";
 
   private final RateLimitProperties properties;
+  private final FoundationSettings foundationSettings;
   private final SlidingWindowRateLimiter limiter;
   private final CanonicalErrorWriter errorWriter;
 
   public RateLimitFilter(
       RateLimitProperties properties,
+      FoundationSettings foundationSettings,
       SlidingWindowRateLimiter limiter,
       CanonicalErrorWriter errorWriter) {
     this.properties = properties;
+    this.foundationSettings = foundationSettings;
     this.limiter = limiter;
     this.errorWriter = errorWriter;
   }
@@ -63,7 +68,8 @@ public final class RateLimitFilter extends OncePerRequestFilter {
       filterChain.doFilter(request, response);
       return;
     }
-    if (request.getContentLengthLong() > properties.jsonMaxBytes()) {
+    long bodyMaxBytes = bodyMaxBytes(request);
+    if (request.getContentLengthLong() > bodyMaxBytes) {
       errorWriter.write(
           request,
           response,
@@ -90,7 +96,14 @@ public final class RateLimitFilter extends OncePerRequestFilter {
       }
     }
     // Chunked bodies have no Content-Length; the wrapper caps them during the actual read.
-    filterChain.doFilter(new SizeLimitedRequest(request, properties.jsonMaxBytes()), response);
+    filterChain.doFilter(new SizeLimitedRequest(request, bodyMaxBytes), response);
+  }
+
+  private long bodyMaxBytes(HttpServletRequest request) {
+    return "POST".equals(request.getMethod())
+            && EVENTS_INGESTION_PATH.equals(request.getRequestURI())
+        ? foundationSettings.maxPayloadBytes()
+        : properties.jsonMaxBytes();
   }
 
   /** Request wrapper whose input stream refuses to yield more than the configured body budget. */
