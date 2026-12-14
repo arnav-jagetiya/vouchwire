@@ -31,6 +31,7 @@ public class IngestionService {
   private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 120;
   private static final int MAX_EVENT_TYPE_LENGTH = 120;
   private static final int MAX_CONTENT_TYPE_LENGTH = 255;
+  private static final int RATE_WINDOW_PURGE_THRESHOLD = 10_000;
   private static final String DEFAULT_CONTENT_TYPE = MediaType.APPLICATION_JSON_VALUE;
 
   private final JdbcTemplate jdbc;
@@ -60,11 +61,12 @@ public class IngestionService {
       String eventType,
       String rawContentType,
       byte[] payload) {
-    ApiKeyService.Principal principal = apiKeys.authenticate(presentedKey);
+    ApiKeyService.Principal principal = apiKeys.resolve(presentedKey);
     String key = requireIdempotencyKey(idempotencyKey);
     String type = requireEventType(eventType);
     String contentType = normalizeContentType(rawContentType);
     enforceRateLimits(principal);
+    apiKeys.touchLastUsed(principal.apiKeyId());
 
     String fingerprint = fingerprint(type, payload);
     int claimed =
@@ -277,12 +279,27 @@ public class IngestionService {
       int limitPerSecond,
       long second,
       String code) {
-    long[] window =
-        windows.compute(
-            scope,
-            (ignored, current) ->
-                current == null || current[0] != second ? new long[] {second, 1} : inc(current));
-    if (window[1] > limitPerSecond) {
+    if (windows.size() > RATE_WINDOW_PURGE_THRESHOLD) {
+      windows.entrySet().removeIf(entry -> entry.getValue()[0] < second);
+      if (windows.size() > RATE_WINDOW_PURGE_THRESHOLD * 2) {
+        int toRemove = windows.size() - RATE_WINDOW_PURGE_THRESHOLD;
+        var it = windows.keySet().iterator();
+        while (it.hasNext() && toRemove-- > 0) {
+          it.next();
+          it.remove();
+        }
+      }
+    }
+    long[] observed = new long[1];
+    windows.compute(
+        scope,
+        (ignored, current) -> {
+          long[] next =
+              current == null || current[0] != second ? new long[] {second, 1} : inc(current);
+          observed[0] = next[1];
+          return next;
+        });
+    if (observed[0] > limitPerSecond) {
       throw ApiException.tooManyRequests(
           code, "The configured ingestion rate limit for this scope was exceeded.", 1);
     }

@@ -24,7 +24,10 @@ describe('ErrorBoundary & RevealSecretModal', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Something unexpected happened');
-    expect(screen.getByRole('link', { name: 'Back to Overview' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Back to Overview' })).toHaveAttribute(
+      'href',
+      '/console',
+    );
     consoleSpy.mockRestore();
   });
 

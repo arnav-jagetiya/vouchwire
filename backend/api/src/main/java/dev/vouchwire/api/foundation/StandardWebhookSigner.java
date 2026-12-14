@@ -31,4 +31,14 @@ public class StandardWebhookSigner {
         delegate.sign(secretBytes, payload, webhookId, timestampSeconds);
     return new Signature(sig.webhookId(), sig.timestampSeconds(), sig.headerValue());
   }
+
+  public Signature signAll(
+      java.util.List<byte[]> activeSecrets,
+      byte[] payload,
+      String webhookId,
+      long timestampSeconds) {
+    dev.vouchwire.core.security.StandardWebhookSigner.Signature sig =
+        delegate.signAll(activeSecrets, payload, webhookId, timestampSeconds);
+    return new Signature(sig.webhookId(), sig.timestampSeconds(), sig.headerValue());
+  }
 }

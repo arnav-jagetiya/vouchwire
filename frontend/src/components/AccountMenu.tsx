@@ -5,7 +5,7 @@ import { useOptionalSession } from '../features/session/session-context';
 
 function initials(name?: string | null) {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
-  return parts.map((part) => part[0]?.toUpperCase() ?? '').join('') || 'NX';
+  return parts.map((part) => part[0]?.toUpperCase() ?? '').join('') || 'VW';
 }
 
 export function AccountMenu() {

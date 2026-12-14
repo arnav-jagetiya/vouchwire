@@ -4,9 +4,13 @@ export interface RouteBreadcrumb {
 }
 
 const staticRoutes: Record<string, RouteBreadcrumb> = {
-  '/': { section: 'Workspace', current: 'Overview' },
+  '/': { section: 'Platform', current: 'Home' },
+  '/console': { section: 'Workspace', current: 'Overview' },
+  '/overview': { section: 'Workspace', current: 'Overview' },
   '/inspector': { section: 'Operations', current: 'Delivery Inspector' },
   '/workspaces': { section: 'Operations', current: 'Workspaces' },
+  '/playground': { section: 'Interactive', current: 'Playground' },
+  '/docs': { section: 'Documentation', current: 'Guides' },
   '/architecture': { section: 'System', current: 'Architecture' },
   '/settings': { section: 'Account', current: 'Settings' },
 };
@@ -14,6 +18,9 @@ const staticRoutes: Record<string, RouteBreadcrumb> = {
 export function routeBreadcrumb(pathname: string): RouteBreadcrumb {
   const direct = staticRoutes[pathname];
   if (direct) return direct;
+  if (/^\/docs\/[^/]+$/.test(pathname)) {
+    return { section: 'Documentation', current: 'Guide' };
+  }
   if (/^\/workspaces\/[^/]+\/applications\/[^/]+$/.test(pathname)) {
     return { section: 'Applications', current: 'Console' };
   }
@@ -24,11 +31,15 @@ export function routeBreadcrumb(pathname: string): RouteBreadcrumb {
 }
 
 const routeTitles: Record<string, string> = {
-  '/': 'Overview',
+  '/': 'Webhook Delivery & Event Reliability',
+  '/console': 'Overview',
+  '/overview': 'Overview',
   '/login': 'Sign in',
   '/register': 'Create account',
   '/inspector': 'Delivery Inspector',
   '/workspaces': 'Workspaces',
+  '/playground': 'Delivery Playground',
+  '/docs': 'Documentation',
   '/architecture': 'Architecture',
   '/settings': 'Settings',
 };
@@ -36,6 +47,7 @@ const routeTitles: Record<string, string> = {
 export function routeTitle(pathname: string): string {
   const direct = routeTitles[pathname];
   if (direct) return direct;
+  if (/^\/docs\/[^/]+$/.test(pathname)) return 'Documentation Guide';
   if (/^\/workspaces\/[^/]+\/applications\/[^/]+$/.test(pathname)) return 'Application Console';
   if (/^\/workspaces\/[^/]+$/.test(pathname)) return 'Workspace';
   return 'Page not found';

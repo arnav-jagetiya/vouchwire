@@ -31,7 +31,8 @@ export function WorkspaceSwitcher() {
     };
   }, [loadWorkspaces]);
 
-  const activeId = /^\/workspaces\/([^/]+)/.exec(location.pathname)?.[1] ?? '';
+  const queryWorkspaceId = new URLSearchParams(location.search).get('workspaceId') ?? '';
+  const activeId = /^\/workspaces\/([^/]+)/.exec(location.pathname)?.[1] ?? queryWorkspaceId;
 
   return (
     <div className="workspace-switcher">
@@ -43,7 +44,11 @@ export function WorkspaceSwitcher() {
           id="workspace-switcher"
           value={workspaces.some((workspace) => workspace.id === activeId) ? activeId : ''}
           onChange={(event) => {
-            if (event.target.value) navigate(`/workspaces/${event.target.value}`);
+            if (event.target.value) {
+              navigate(`/workspaces/${event.target.value}`);
+            } else {
+              navigate('/workspaces');
+            }
           }}
         >
           <option value="">All workspaces</option>

@@ -5,6 +5,8 @@ import dev.vouchwire.core.network.BoundedNettyDnsResolver;
 import dev.vouchwire.core.network.DestinationUrlPolicy;
 import dev.vouchwire.core.network.IpAddressPolicy;
 import jakarta.annotation.PreDestroy;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,18 @@ public class EndpointUrlPolicy {
     } catch (DestinationUrlPolicy.ViolationException ex) {
       throw mapViolation(ex);
     }
+  }
+
+  public DestinationUrlPolicy.ParsedDestination validateSyntax(String rawUrl) {
+    try {
+      return delegate.validateDestinationSyntax(rawUrl);
+    } catch (DestinationUrlPolicy.ViolationException ex) {
+      throw mapViolation(ex);
+    }
+  }
+
+  public InetAddress[] resolvePinned(String asciiHost) throws UnknownHostException {
+    return dnsResolver.resolveAll(asciiHost);
   }
 
   @PreDestroy

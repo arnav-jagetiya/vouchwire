@@ -9,14 +9,17 @@ import {
   isSessionExpired,
   listApplications,
   listMembers,
+  listWorkspaces,
   removeMember,
   updateApplication,
   type ApplicationDto,
   type UserDto,
+  type WorkspaceDto,
   type WorkspaceMemberDto,
   type WorkspaceRole,
 } from '../../lib/api';
 import { PageHeader } from '../../components/PageHeader';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useSession } from '../session/session-context';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -25,7 +28,12 @@ type PageState =
   | { kind: 'loading' }
   | { kind: 'not-found' }
   | { kind: 'error'; message: string; correlationId: string | null }
-  | { kind: 'ready'; applications: ApplicationDto[]; members: WorkspaceMemberDto[] };
+  | {
+      kind: 'ready';
+      workspace: WorkspaceDto | null;
+      applications: ApplicationDto[];
+      members: WorkspaceMemberDto[];
+    };
 
 function handleUnauthorized(error: unknown, reportExpired: () => void): boolean {
   if (isSessionExpired(error)) {
@@ -51,16 +59,27 @@ export function WorkspacePage({ user }: { user: UserDto }) {
   const [memberUsername, setMemberUsername] = useState('');
   const [memberRole, setMemberRole] = useState<WorkspaceRole>('VIEWER');
   const [memberBanner, setMemberBanner] = useState<string | null>(null);
+  const [pendingAppDelete, setPendingAppDelete] = useState<ApplicationDto | null>(null);
+  const [pendingMemberRemove, setPendingMemberRemove] = useState<WorkspaceMemberDto | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   useEffect(() => {
     if (!workspaceId) return;
     window.localStorage.setItem('vouchwire-workspace', workspaceId);
     const controller = new AbortController();
     Promise.all([
+      listWorkspaces(controller.signal).catch(() => []),
       listApplications(workspaceId, controller.signal),
       listMembers(workspaceId, controller.signal),
     ])
-      .then(([applications, members]) => setPageState({ kind: 'ready', applications, members }))
+      .then(([workspaces, applications, members]) =>
+        setPageState({
+          kind: 'ready',
+          workspace: workspaces.find((ws) => ws.id === workspaceId) ?? null,
+          applications,
+          members,
+        }),
+      )
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (handleUnauthorized(error, reportExpired)) return;
@@ -161,11 +180,13 @@ export function WorkspacePage({ user }: { user: UserDto }) {
     }
   }
 
-  async function onDeleteApplication(application: ApplicationDto) {
-    if (!workspaceId) return;
+  async function onConfirmDeleteApplication() {
+    if (!workspaceId || !pendingAppDelete) return;
+    setConfirmBusy(true);
     setActionBanner(null);
     try {
-      await deleteApplication(workspaceId, application.id);
+      await deleteApplication(workspaceId, pendingAppDelete.id);
+      setPendingAppDelete(null);
       refresh();
     } catch (error) {
       if (handleUnauthorized(error, reportExpired)) return;
@@ -174,6 +195,9 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           ? error.message
           : 'The application could not be deleted.',
       );
+      setPendingAppDelete(null);
+    } finally {
+      setConfirmBusy(false);
     }
   }
 
@@ -195,11 +219,13 @@ export function WorkspacePage({ user }: { user: UserDto }) {
     }
   }
 
-  async function onRevokeMember(member: WorkspaceMemberDto) {
-    if (!workspaceId) return;
+  async function onConfirmRemoveMember() {
+    if (!workspaceId || !pendingMemberRemove) return;
+    setConfirmBusy(true);
     setMemberBanner(null);
     try {
-      await removeMember(workspaceId, member.userId);
+      await removeMember(workspaceId, pendingMemberRemove.userId);
+      setPendingMemberRemove(null);
       refresh();
     } catch (error) {
       if (handleUnauthorized(error, reportExpired)) return;
@@ -208,6 +234,9 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           ? error.message
           : 'The member could not be removed.',
       );
+      setPendingMemberRemove(null);
+    } finally {
+      setConfirmBusy(false);
     }
   }
 
@@ -277,12 +306,17 @@ export function WorkspacePage({ user }: { user: UserDto }) {
     );
   }
 
+  const workspaceTitle = pageState.workspace?.name ?? 'Workspace';
+  const workspaceDescription = pageState.workspace
+    ? `Slug "${pageState.workspace.slug}" · Your role here: ${myRole ?? 'none (membership pending)'}.`
+    : `Your role here: ${myRole ?? 'none (membership pending)'}. Applications, API keys, and endpoints are isolated inside this workspace.`;
+
   return (
     <div className="page page-workspace">
       <PageHeader
         eyebrow="WORKSPACE TENANT"
-        title="Workspace"
-        description={`Your role here: ${myRole ?? 'none (membership pending)'}. Applications, API keys, and endpoints are isolated inside this workspace.`}
+        title={workspaceTitle}
+        description={workspaceDescription}
         marker="02"
         actions={
           <Link className="button button-outline" to="/workspaces">
@@ -398,7 +432,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                               <button
                                 type="button"
                                 className="vw-button vw-button--danger"
-                                onClick={() => void onDeleteApplication(application)}
+                                onClick={() => setPendingAppDelete(application)}
                               >
                                 Delete
                               </button>
@@ -428,7 +462,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                     <button
                       type="button"
                       className="vw-button vw-button--danger"
-                      onClick={() => void onRevokeMember(member)}
+                      onClick={() => setPendingMemberRemove(member)}
                     >
                       Remove
                     </button>
@@ -538,6 +572,28 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           ) : null}
         </aside>
       </div>
+      <ConfirmDialog
+        open={pendingAppDelete !== null}
+        title={
+          pendingAppDelete ? `Delete application “${pendingAppDelete.name}”?` : 'Delete application'
+        }
+        description="Deleting an application disables or removes it when no delivery history prevents deletion. This cannot be undone."
+        confirmLabel="Delete application"
+        busy={confirmBusy}
+        onCancel={() => setPendingAppDelete(null)}
+        onConfirm={() => void onConfirmDeleteApplication()}
+      />
+      <ConfirmDialog
+        open={pendingMemberRemove !== null}
+        title={
+          pendingMemberRemove ? `Remove member @${pendingMemberRemove.username}?` : 'Remove member'
+        }
+        description="Removed members lose all workspace and console access immediately."
+        confirmLabel="Remove member"
+        busy={confirmBusy}
+        onCancel={() => setPendingMemberRemove(null)}
+        onConfirm={() => void onConfirmRemoveMember()}
+      />
     </div>
   );
 }

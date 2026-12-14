@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -130,6 +130,7 @@ export default function InspectorPage() {
   const paramAppId = searchParams.get('applicationId') ?? '';
   const paramEndpointId = searchParams.get('endpointId') ?? '';
   const paramStatus = (searchParams.get('status') ?? '') as '' | DeliveryStatus;
+  const paramEventId = searchParams.get('eventId') ?? '';
   const paramErrorCategory = searchParams.get('errorCategory') ?? '';
   const paramDeliveryId = searchParams.get('deliveryId') ?? '';
 
@@ -171,6 +172,8 @@ export default function InspectorPage() {
   const [errorCategoryDraft, setErrorCategoryDraft] = useState(paramErrorCategory);
   const [copiedKey, setCopiedKey] = useState<'id' | 'payload' | 'url' | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const detailPanelRef = useRef<HTMLElement>(null);
 
   const userId = sessionState.kind === 'authenticated' ? sessionState.user.id : null;
   const activeDeliveryId = paramDeliveryId || selectedDeliveryId;
@@ -184,7 +187,7 @@ export default function InspectorPage() {
 
   const streamKey =
     selectedWorkspaceId && selectedAppId
-      ? `${selectedWorkspaceId}|${selectedAppId}|${paramStatus}|${paramEndpointId}|${paramErrorCategory}|${currentCursor ?? ''}|${reloadTick}`
+      ? `${selectedWorkspaceId}|${selectedAppId}|${paramStatus}|${paramEndpointId}|${paramEventId}|${paramErrorCategory}|${currentCursor ?? ''}|${reloadTick}`
       : '';
   const streamReady = Boolean(streamKey) && streamState.key === streamKey;
   const listLoading = Boolean(streamKey) && !streamReady;
@@ -205,6 +208,16 @@ export default function InspectorPage() {
   const detailLoading = Boolean(detailKey) && !detailReady;
   const detailError = detailReady ? detailState.error : null;
   const detail = detailReady ? detailState.detail : null;
+
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setReloadTick((n) => n + 1);
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [autoRefresh]);
 
   useEffect(() => {
     if (selectedWorkspaceId) {
@@ -306,6 +319,7 @@ export default function InspectorPage() {
         {
           ...(paramStatus ? { status: paramStatus } : {}),
           ...(paramEndpointId ? { endpointId: paramEndpointId } : {}),
+          ...(paramEventId ? { eventId: paramEventId } : {}),
           ...(paramErrorCategory ? { errorCategory: paramErrorCategory } : {}),
           ...(currentCursor ? { cursor: currentCursor } : {}),
           limit: 25,
@@ -354,6 +368,7 @@ export default function InspectorPage() {
     selectedAppId,
     paramStatus,
     paramEndpointId,
+    paramEventId,
     paramErrorCategory,
     currentCursor,
     paramDeliveryId,
@@ -413,6 +428,11 @@ export default function InspectorPage() {
       applicationId: selectedAppId,
       deliveryId: id,
     });
+    if (window.innerWidth <= 780) {
+      window.requestAnimationFrame(() => {
+        detailPanelRef.current?.focus({ preventScroll: false });
+      });
+    }
   }
 
   async function onRetryNow() {
@@ -537,6 +557,15 @@ export default function InspectorPage() {
                 Application Console <ArrowRight size={14} aria-hidden="true" />
               </Link>
             ) : null}
+            <button
+              type="button"
+              className="button button-outline"
+              aria-pressed={autoRefresh}
+              onClick={() => setAutoRefresh((active) => !active)}
+            >
+              <Activity size={15} aria-hidden="true" />{' '}
+              {autoRefresh ? 'Auto-refresh: On (5s)' : 'Auto-refresh: Off'}
+            </button>
             <button
               type="button"
               className="button button-primary"
@@ -703,6 +732,18 @@ export default function InspectorPage() {
                     {opt.label}
                   </button>
                 ))}
+                {paramEventId ? (
+                  <button
+                    type="button"
+                    className="filter-chip filter-chip--active"
+                    onClick={() => {
+                      setCursorStack([null]);
+                      updateUrlParams({ eventId: null, deliveryId: null });
+                    }}
+                  >
+                    Event {paramEventId.slice(0, 8)}… × Clear
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -872,7 +913,21 @@ export default function InspectorPage() {
                 )}
               </div>
 
-              <section className="inspector-detail-panel" aria-labelledby="detail-title">
+              <section
+                ref={detailPanelRef}
+                tabIndex={-1}
+                className="inspector-detail-panel"
+                aria-labelledby="detail-title"
+              >
+                <span className="sr-only" aria-live="polite">
+                  {copiedKey === 'url'
+                    ? 'Copied endpoint URL to clipboard.'
+                    : copiedKey === 'id'
+                      ? 'Copied delivery ID to clipboard.'
+                      : copiedKey === 'payload'
+                        ? 'Copied payload preview to clipboard.'
+                        : ''}
+                </span>
                 {detailLoading ? (
                   <div className="stream-skeleton" role="status">
                     <h2 id="detail-title">Loading delivery story…</h2>

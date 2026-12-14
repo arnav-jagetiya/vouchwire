@@ -140,23 +140,29 @@ export default function ArchitecturePage() {
           <div className="security-note">
             <Palette size={15} aria-hidden="true" />
             <span>
-              Spectral Fusion tokens make the same rigor visible in Light, Dark, and System themes.
+              Aurora Instrument tokens make the same rigor visible in Light, Dark, and System themes
+              across Abyssal and Glacier grounds.
             </span>
           </div>
         </div>
       </section>
       <section className="architecture-footer-callout">
         <div>
-          <p className="micro-label">THE NEXT HORIZON</p>
-          <h2>Build the evidence layer first.</h2>
+          <p className="micro-label">PLATFORM INVARIANTS</p>
+          <h2>Built for durable, auditable event operations.</h2>
           <p>
-            Delivery orchestration, outbound policy, and event history are deliberately deferred
-            until their integrity and security gates are ready.
+            Leased worker dispatch, IANA SSRF enforcement, single-child replay lineage, and live
+            event inspection operate together across PostgreSQL and Vouchwire APIs.
           </p>
         </div>
-        <Link className="button button-primary" to="/">
-          Back to overview <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
+        <div className="page-actions">
+          <Link className="button button-quiet" to="/docs">
+            Technical docs
+          </Link>
+          <Link className="button button-primary" to="/console">
+            Back to overview <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       </section>
     </div>
   );

@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
+
+  private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
   public record RegisterRequest(
       @NotBlank @Pattern(
@@ -90,6 +94,10 @@ public class AuthController {
   @PostMapping("/logout")
   public ResponseEntity<Void> logout(@AuthenticationPrincipal AuthenticatedUser principal) {
     sessionService.revoke(principal.sessionId());
+    log.info(
+        "auth.event=logout.succeeded userId={} sessionId={}",
+        principal.userId(),
+        principal.sessionId());
     return ResponseEntity.noContent()
         .header(HttpHeaders.SET_COOKIE, sessionCookie("", Duration.ZERO).toString())
         .build();

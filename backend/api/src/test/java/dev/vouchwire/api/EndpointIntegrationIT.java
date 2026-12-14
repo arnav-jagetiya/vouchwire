@@ -259,7 +259,7 @@ class EndpointIntegrationIT {
             createEndpoint(other, pathA, "Foreign receiver", "https://example.com/foreign")
                 .getResponse()
                 .getStatus())
-        .isEqualTo(403);
+        .isEqualTo(404);
 
     mockMvc
         .perform(
@@ -577,6 +577,76 @@ class EndpointIntegrationIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("ACTIVE"))
         .andExpect(jsonPath("$.disabledReason").isEmpty());
+  }
+
+  @Test
+  void patchUpdatesEndpointWithSsrfValidationAndIncludeDeletedFilters() throws Exception {
+    String cookie = register("ep_patch_u");
+    String workspaceId = createWorkspace(cookie, "Patch WS", "ep-patch-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ep-patch-app");
+    String path = endpointsPath(workspaceId, applicationId);
+
+    String endpointId =
+        json(createEndpoint(cookie, path, "Initial Hook", "https://93.184.216.34/v1"))
+            .path("endpoint")
+            .path("id")
+            .asText();
+
+    // Update both name and URL.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    path + "/" + endpointId)
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Renamed Hook\",\"url\":\"https://93.184.216.34/v2\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Renamed Hook"))
+        .andExpect(jsonPath("$.url").value("https://93.184.216.34/v2"));
+
+    // Blocked SSRF destination on PATCH is rejected without mutating stored URL.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    path + "/" + endpointId)
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"url\":\"https://127.0.0.1/steal\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("ENDPOINT_URL_BLOCKED"));
+
+    // Deleting allows includeDeleted=false filtering and rejects subsequent PATCH with 409.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    path + "/" + endpointId)
+                .with(csrf())
+                .cookie(parse(cookie)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.deleted").value(true));
+
+    mockMvc
+        .perform(post(path + "/" + endpointId + "/ping").with(csrf()).cookie(parse(cookie)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("ENDPOINT_DELETED"));
+
+    mockMvc
+        .perform(get(path + "?includeDeleted=false").cookie(parse(cookie)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0]").doesNotExist());
+
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    path + "/" + endpointId)
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Too Late\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("ENDPOINT_DELETED"));
   }
 
   private jakarta.servlet.http.Cookie parse(String pair) {

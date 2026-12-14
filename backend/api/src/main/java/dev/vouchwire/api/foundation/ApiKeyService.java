@@ -115,7 +115,8 @@ public class ApiKeyService {
         SELECT id, name, key_prefix, created_at, last_used_at, revoked_at, replaced_by_key_id
           FROM nexora.api_key
          WHERE workspace_id = ? AND application_id = ?
-         ORDER BY created_at DESC
+         ORDER BY created_at DESC, id DESC
+         LIMIT 100
         """,
         (rs, rowNum) -> view(rs),
         workspaceId,
@@ -123,11 +124,11 @@ public class ApiKeyService {
   }
 
   /**
-   * Resolves a presented key to its application principal. Every call re-reads the row, so
-   * revocation is immediately effective and last_used_at stays truthful.
+   * Resolves and verifies a presented key without writing {@code last_used_at} so rate-limited
+   * calls cannot amplify database writes prior to budget enforcement.
    */
-  @Transactional
-  public Principal authenticate(String presentedKey) {
+  @Transactional(readOnly = true)
+  public Principal resolve(String presentedKey) {
     boolean supportedPrefix =
         presentedKey != null
             && (presentedKey.startsWith("vwk_live_") || presentedKey.startsWith("nxk_live_"));
@@ -152,11 +153,24 @@ public class ApiKeyService {
             prefix);
     for (KeyRow candidate : candidates) {
       if (constantTimeEquals(candidate.keyHash(), presentedHash)) {
-        jdbc.update("UPDATE nexora.api_key SET last_used_at = now() WHERE id = ?", candidate.id());
         return new Principal(candidate.id(), candidate.workspaceId(), candidate.applicationId());
       }
     }
     throw ApiException.unauthorized("API_KEY_INVALID", "A valid API key is required.");
+  }
+
+  /** Records last-used timestamp once an API key request passes ingress budgets. */
+  @Transactional
+  public void touchLastUsed(UUID apiKeyId) {
+    jdbc.update("UPDATE nexora.api_key SET last_used_at = now() WHERE id = ?", apiKeyId);
+  }
+
+  /** Resolves a presented key to its application principal and updates {@code last_used_at}. */
+  @Transactional
+  public Principal authenticate(String presentedKey) {
+    Principal principal = resolve(presentedKey);
+    touchLastUsed(principal.apiKeyId());
+    return principal;
   }
 
   public String requireRole(UUID workspaceId, UUID userId) {
@@ -167,8 +181,8 @@ public class ApiKeyService {
             workspaceId,
             userId);
     if (roles.isEmpty()) {
-      throw ApiException.forbidden(
-          "WORKSPACE_ACCESS_DENIED", "You do not have access to this workspace.");
+      throw ApiException.notFound(
+          "WORKSPACE_NOT_FOUND", "No workspace is visible to you under this id.");
     }
     return roles.get(0);
   }

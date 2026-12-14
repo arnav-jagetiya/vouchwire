@@ -411,8 +411,16 @@
   gap: var(--space-3);
 }
 
-.audit-filter-group input {
-  width: min(350px, 100%);
+.audit-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+}
+
+.audit-filter-group input:not([type='checkbox']) {
+  width: 320px;
   max-width: 100%;
   min-width: 0;
   padding: 8px 12px;

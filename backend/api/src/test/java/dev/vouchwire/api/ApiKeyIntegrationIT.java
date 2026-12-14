@@ -242,8 +242,8 @@ class ApiKeyIntegrationIT {
   void anotherTenantCannotListOrCreateKeys() throws Exception {
     String stranger = register("ak_stranger");
 
-    assertThat(createKey(stranger, "Stolen key").getResponse().getStatus()).isEqualTo(403);
-    mockMvc.perform(get(keysPath()).cookie(parse(stranger))).andExpect(status().isForbidden());
+    assertThat(createKey(stranger, "Stolen key").getResponse().getStatus()).isEqualTo(404);
+    mockMvc.perform(get(keysPath()).cookie(parse(stranger))).andExpect(status().isNotFound());
   }
 
   @Test

@@ -197,6 +197,16 @@ class RateLimitIntegrationIT {
                 "SELECT count(*) FROM nexora.user_account WHERE username = 'rl_oversize'",
                 Integer.class))
         .isZero();
+    // DELETE mutations also pass through the body cap so smuggled payloads cannot bypass it.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    "/api/v1/workspaces/" + java.util.UUID.randomUUID())
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"padding\":\"" + padding + "\"}"))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.error.code").value("PAYLOAD_TOO_LARGE"));
     // Ordinary payloads still pass through the capped wrapper untouched.
     register("rl_small", "RL Small");
   }

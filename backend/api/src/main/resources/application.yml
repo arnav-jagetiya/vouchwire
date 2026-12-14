@@ -52,9 +52,9 @@ vouchwire:
     endpoints:
       max-per-workspace: ${B0_MAX_ENDPOINTS_PER_WORKSPACE:50}
     secrets:
-      # Base64 32-byte AES-256 key for endpoint signing secrets. Local default only; production
-      # must provide B0_SECRET_ENCRYPTION_KEY. Startup fails when the value is blank or not 32 bytes.
-      encryption-key: ${B0_SECRET_ENCRYPTION_KEY:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
+      # Base64 32-byte AES-256 key for endpoint signing secrets. Production must set
+      # B0_SECRET_ENCRYPTION_KEY; application-local.yml provides a convenience dev key only.
+      encryption-key: ${B0_SECRET_ENCRYPTION_KEY:}
 
 server:
   port: ${SERVER_PORT:8080}

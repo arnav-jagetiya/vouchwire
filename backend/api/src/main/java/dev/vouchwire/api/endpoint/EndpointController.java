@@ -10,10 +10,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.web.bind.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,6 +34,9 @@ public class EndpointController {
   public record CreateRequest(
       @NotBlank @Size(min = 3, max = 120) String name, @NotBlank @Size(max = 2048) String url) {}
 
+  public record UpdateRequest(
+      @Size(min = 3, max = 120) String name, @Size(max = 2048) String url) {}
+
   public record StatusRequest(@NotBlank String status, @Size(max = 120) String reason) {}
 
   public record SubscriptionRequest(@NotBlank @Size(max = 120) String eventType) {}
@@ -42,8 +47,9 @@ public class EndpointController {
   public List<EndpointService.EndpointView> list(
       @PathVariable UUID workspaceId,
       @PathVariable UUID applicationId,
+      @RequestParam(required = false, defaultValue = "true") boolean includeDeleted,
       @AuthenticationPrincipal AuthenticatedUser user) {
-    return endpoints.list(workspaceId, applicationId, user.userId());
+    return endpoints.list(workspaceId, applicationId, user.userId(), includeDeleted);
   }
 
   @GetMapping("/{endpointId}")
@@ -64,6 +70,26 @@ public class EndpointController {
       @Valid @RequestBody CreateRequest request) {
     return endpoints.create(
         workspaceId, applicationId, user.userId(), request.name(), request.url());
+  }
+
+  @PatchMapping("/{endpointId}")
+  public EndpointService.EndpointView update(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID applicationId,
+      @PathVariable UUID endpointId,
+      @AuthenticationPrincipal AuthenticatedUser user,
+      @Valid @RequestBody UpdateRequest request) {
+    return endpoints.update(
+        workspaceId, applicationId, endpointId, user.userId(), request.name(), request.url());
+  }
+
+  @PostMapping("/{endpointId}/ping")
+  public EndpointPingService.PingResult ping(
+      @PathVariable UUID workspaceId,
+      @PathVariable UUID applicationId,
+      @PathVariable UUID endpointId,
+      @AuthenticationPrincipal AuthenticatedUser user) {
+    return endpoints.ping(workspaceId, applicationId, endpointId, user.userId());
   }
 
   @PostMapping("/{endpointId}/status")

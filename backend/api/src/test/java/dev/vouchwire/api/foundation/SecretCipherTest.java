@@ -67,9 +67,11 @@ class SecretCipherTest {
   }
 
   @Test
-  void malformedKeysAreRejected() {
+  void malformedOrBlankKeysAreRejectedFailFast() {
     String shortKey = Base64.getEncoder().encodeToString(new byte[16]);
 
     assertThrows(RuntimeException.class, () -> new SecretCipher(shortKey));
+    assertThrows(IllegalStateException.class, () -> new SecretCipher(""));
+    assertThrows(IllegalStateException.class, () -> new SecretCipher("   "));
   }
 }

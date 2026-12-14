@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/PageHeader';
 import { ThemeSwitcher } from '../../components/ThemeSwitcher';
 import { useSession } from '../session/session-context';
 
@@ -7,15 +8,12 @@ export function SettingsPage() {
 
   return (
     <div className="page settings-page">
-      <header className="page-header">
-        <div className="page-header-copy">
-          <p className="page-eyebrow">ACCOUNT</p>
-          <h1 id="page-title">Settings</h1>
-          <p className="page-subtitle">
-            Appearance and account controls for this device and session.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="ACCOUNT"
+        title="Settings"
+        description="Appearance and account controls for this device and session."
+        marker="06"
+      />
 
       <section className="settings-section" aria-labelledby="settings-appearance">
         <h2 id="settings-appearance">Appearance</h2>

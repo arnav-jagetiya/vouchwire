@@ -506,8 +506,9 @@ class OutboundHttpDeliveryTransportIT {
     assertThat(endpointRow(first.endpointId()).get("disabled_reason")).isEqualTo("HTTP_410");
     assertThat(systemAuditCount(first.endpointId())).isEqualTo(1);
     assertThat(statusOf(first.deliveryId())).isEqualTo("FAILED");
-    assertThat(terminalReasonOf(first.deliveryId())).isEqualTo("ENDPOINT_DISABLED_HTTP_410");
     assertThat(statusOf(delivery2)).isEqualTo("FAILED");
+    assertThat(List.of(terminalReasonOf(first.deliveryId()), terminalReasonOf(delivery2)))
+        .containsExactlyInAnyOrder("ENDPOINT_DISABLED_HTTP_410", "ENDPOINT_INACTIVE");
 
     // Stale 410 arriving after lease expiration & reactivation must record LATE_SEND and NOT
     // disable.

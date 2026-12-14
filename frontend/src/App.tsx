@@ -1,11 +1,16 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom';
-import { AppShell } from './components/AppShell';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RequireSession, SessionBar, SessionProvider } from './features/session/SessionContext';
 import { useSession } from './features/session/session-context';
 import './styles/auth.css';
 
+const LandingPage = lazy(() => import('./features/public/LandingPage'));
+const PlaygroundPage = lazy(() => import('./features/playground/PlaygroundPage'));
+const DocsPage = lazy(() => import('./features/docs/DocsPage'));
+const AppShell = lazy(() =>
+  import('./components/AppShell').then((module) => ({ default: module.AppShell })),
+);
 const OverviewPage = lazy(() => import('./features/overview/OverviewPage'));
 const InspectorPage = lazy(() => import('./features/inspector/InspectorPage'));
 const ArchitecturePage = lazy(() => import('./features/architecture/ArchitecturePage'));
@@ -42,7 +47,7 @@ function RouteFallback() {
     <div className="page route-fallback-page" role="status" aria-label="Loading view">
       <div className="route-fallback">
         <span className="loading-bar" aria-hidden="true" />
-        <h1 id="page-title" className="route-fallback-title">
+        <h1 id="page-title" className="route-fallback-title" tabIndex={-1}>
           Loading workspace<span className="sr-only">Please wait</span>
         </h1>
       </div>
@@ -52,6 +57,17 @@ function RouteFallback() {
       </div>
     </div>
   );
+}
+
+function RootEntry() {
+  const { state } = useSession();
+  if (state.kind === 'loading') {
+    return <RouteFallback />;
+  }
+  if (state.kind === 'authenticated') {
+    return <Navigate to="/console" replace />;
+  }
+  return <LandingPage />;
 }
 
 function WorkspaceDetailRoute() {
@@ -75,40 +91,51 @@ function ApplicationConsoleRoute() {
   return <ApplicationPage key={`${workspaceId}:${applicationId}`} user={state.user} />;
 }
 
+function ProtectedRoutes() {
+  const location = useLocation();
+  return (
+    <RequireSession>
+      <Suspense fallback={<RouteFallback />}>
+        <AppShell sessionBar={<SessionBar />}>
+          <ErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/console" element={<OverviewPage />} />
+                <Route path="/overview" element={<Navigate to="/console" replace />} />
+                <Route path="/inspector" element={<InspectorPage />} />
+                <Route path="/architecture" element={<ArchitecturePage />} />
+                <Route path="/workspaces" element={<WorkspacesPage />} />
+                <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailRoute />} />
+                <Route
+                  path="/workspaces/:workspaceId/applications/:applicationId"
+                  element={<ApplicationConsoleRoute />}
+                />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+        </AppShell>
+      </Suspense>
+    </RequireSession>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <SessionProvider>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route
-            path="/*"
-            element={
-              <RequireSession>
-                <AppShell sessionBar={<SessionBar />}>
-                  <ErrorBoundary>
-                    <Suspense fallback={<RouteFallback />}>
-                      <Routes>
-                        <Route path="/" element={<OverviewPage />} />
-                        <Route path="/inspector" element={<InspectorPage />} />
-                        <Route path="/architecture" element={<ArchitecturePage />} />
-                        <Route path="/workspaces" element={<WorkspacesPage />} />
-                        <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailRoute />} />
-                        <Route
-                          path="/workspaces/:workspaceId/applications/:applicationId"
-                          element={<ApplicationConsoleRoute />}
-                        />
-                        <Route path="/settings" element={<SettingsPage />} />
-                        <Route path="*" element={<NotFoundPage />} />
-                      </Routes>
-                    </Suspense>
-                  </ErrorBoundary>
-                </AppShell>
-              </RequireSession>
-            }
-          />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<RootEntry />} />
+            <Route path="/playground" element={<PlaygroundPage />} />
+            <Route path="/docs" element={<DocsPage />} />
+            <Route path="/docs/:slug" element={<DocsPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/*" element={<ProtectedRoutes />} />
+          </Routes>
+        </Suspense>
       </SessionProvider>
     </BrowserRouter>
   );

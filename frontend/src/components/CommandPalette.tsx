@@ -10,10 +10,15 @@ import {
 } from '../lib/api';
 
 const pages = [
-  { path: '/', label: 'Overview' },
+  { path: '/console', label: 'Console Overview' },
   { path: '/inspector', label: 'Delivery Inspector' },
   { path: '/inspector?status=FAILED', label: 'Failed Deliveries' },
   { path: '/workspaces', label: 'Workspaces' },
+  { path: '/playground', label: 'Delivery Playground (Simulated)' },
+  { path: '/docs', label: 'Documentation Hub' },
+  { path: '/docs/signing', label: 'Docs: Standard Webhooks Signing' },
+  { path: '/docs/ssrf-and-egress', label: 'Docs: SSRF & DNS Pinning' },
+  { path: '/docs/reliability-and-replay', label: 'Docs: Retry, Leases & Replay Lineage' },
   { path: '/architecture', label: 'Architecture' },
   { path: '/settings', label: 'Settings' },
 ];

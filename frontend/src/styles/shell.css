@@ -132,7 +132,8 @@
   background: var(--border-subtle);
 }
 
-.react-aria-ModalOverlay {
+.react-aria-ModalOverlay,
+.cmdk-modal {
   position: fixed;
   inset: 0;
   z-index: 80;
@@ -172,9 +173,10 @@
 }
 
 .cmdk-list {
-  max-height: 52vh;
+  max-height: min(360px, 50vh);
   overflow: auto;
-  padding: 8px;
+  padding: 8px 8px 14px;
+  scroll-padding-bottom: 12px;
 }
 
 .cmdk-group [cmdk-group-heading] {

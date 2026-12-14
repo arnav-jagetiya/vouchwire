@@ -426,6 +426,62 @@ export interface AuditEventDto {
   createdAt: string;
 }
 
+export interface DeliveryCountsDto {
+  total: number;
+  pending: number;
+  inFlight: number;
+  succeeded: number;
+  failed: number;
+}
+
+export interface AttentionDeliveryDto {
+  id: string;
+  applicationId: string;
+  applicationName: string;
+  eventId: string;
+  eventType: string;
+  endpointId: string;
+  endpointName: string;
+  status: DeliveryStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  lastStatusCode: number | null;
+  lastErrorCategory: string | null;
+  updatedAt: string;
+}
+
+export interface WorkspaceSummaryDto {
+  workspaceId: string;
+  applicationCount: number;
+  activeApplicationCount: number;
+  totalEndpoints: number;
+  activeEndpoints: number;
+  pausedEndpoints: number;
+  disabledSecurityEndpoints: number;
+  disabledHttp410Endpoints: number;
+  disabledManualEndpoints: number;
+  eventsLast24h: number;
+  deliveriesLast24h: DeliveryCountsDto;
+  attentionDeliveries: AttentionDeliveryDto[];
+}
+
+export interface ApplicationSummaryDto {
+  applicationId: string;
+  activeEndpoints: number;
+  pausedEndpoints: number;
+  disabledEndpoints: number;
+  eventsLast24h: number;
+  lastEventAt: string | null;
+  deliveriesLast24h: DeliveryCountsDto;
+}
+
+export interface EndpointPingResultDto {
+  reachable: boolean;
+  statusCode: number | null;
+  latencyMs: number;
+  errorCategory: string | null;
+}
+
 interface CsrfBootstrap {
   headerName: string;
   token: string;
@@ -483,7 +539,7 @@ async function typed<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await apiFetch(BASE + path, { signal: signal ?? null })) as T;
 }
 
-function buildQuery(params: Record<string, string | number | undefined | null>): string {
+function buildQuery(params: Record<string, string | number | boolean | undefined | null>): string {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && `${value}` !== '') {
@@ -632,9 +688,11 @@ export async function listEndpoints(
   workspaceId: string,
   applicationId: string,
   signal?: AbortSignal,
+  includeDeleted?: boolean,
 ): Promise<EndpointDto[]> {
+  const qs = includeDeleted === undefined ? '' : `?includeDeleted=${includeDeleted}`;
   return typed<EndpointDto[]>(
-    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints`,
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints${qs}`,
     signal,
   );
 }
@@ -661,6 +719,30 @@ export async function createEndpoint(
     `/workspaces/${workspaceId}/applications/${applicationId}/endpoints`,
     'POST',
     { name, url },
+  );
+}
+
+export async function updateEndpoint(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+  patch: { name?: string; url?: string },
+): Promise<EndpointDto> {
+  return mutation<EndpointDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}`,
+    'PATCH',
+    patch,
+  );
+}
+
+export async function pingEndpoint(
+  workspaceId: string,
+  applicationId: string,
+  endpointId: string,
+): Promise<EndpointPingResultDto> {
+  return mutation<EndpointPingResultDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/endpoints/${endpointId}/ping`,
+    'POST',
   );
 }
 
@@ -764,13 +846,40 @@ export async function retireEndpointSecret(
 export async function listEvents(
   workspaceId: string,
   applicationId: string,
-  filters: { eventType?: string; cursor?: string | null; limit?: number } = {},
+  filters: {
+    eventType?: string;
+    q?: string;
+    from?: string;
+    to?: string;
+    hasDeliveries?: boolean;
+    cursor?: string | null;
+    limit?: number;
+  } = {},
   signal?: AbortSignal,
 ): Promise<PageResponseDto<EventSummaryDto>> {
   return typed<PageResponseDto<EventSummaryDto>>(
     `/workspaces/${workspaceId}/applications/${applicationId}/events${buildQuery(filters)}`,
     signal,
   );
+}
+
+export async function ingestEvent(options: {
+  apiKey: string;
+  eventType: string;
+  contentType: string;
+  idempotencyKey: string;
+  payloadText: string;
+}): Promise<{ eventId: string; duplicate: boolean }> {
+  return (await apiFetch(`${BASE}/events`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': options.contentType.trim() || 'application/json',
+      Authorization: `Bearer ${options.apiKey.trim()}`,
+      'Idempotency-Key': options.idempotencyKey.trim(),
+      'X-Vouchwire-Event-Type': options.eventType.trim(),
+    },
+    body: options.payloadText,
+  })) as { eventId: string; duplicate: boolean };
 }
 
 export async function getEventDetail(
@@ -793,6 +902,8 @@ export async function listDeliveries(
     endpointId?: string;
     eventId?: string;
     errorCategory?: string;
+    from?: string;
+    to?: string;
     cursor?: string | null;
     limit?: number;
   } = {},
@@ -800,6 +911,24 @@ export async function listDeliveries(
 ): Promise<PageResponseDto<DeliverySummaryDto>> {
   return typed<PageResponseDto<DeliverySummaryDto>>(
     `/workspaces/${workspaceId}/applications/${applicationId}/deliveries${buildQuery(filters)}`,
+    signal,
+  );
+}
+
+export async function getWorkspaceSummary(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<WorkspaceSummaryDto> {
+  return typed<WorkspaceSummaryDto>(`/workspaces/${workspaceId}/summary`, signal);
+}
+
+export async function getApplicationSummary(
+  workspaceId: string,
+  applicationId: string,
+  signal?: AbortSignal,
+): Promise<ApplicationSummaryDto> {
+  return typed<ApplicationSummaryDto>(
+    `/workspaces/${workspaceId}/applications/${applicationId}/summary`,
     signal,
   );
 }

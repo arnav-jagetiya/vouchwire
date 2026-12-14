@@ -35,7 +35,6 @@ public class ApiKeyController {
       @PathVariable UUID applicationId,
       @AuthenticationPrincipal AuthenticatedUser user,
       @Valid @RequestBody CreateRequest request) {
-    apiKeys.requireWriter(workspaceId, user.userId());
     return apiKeys.create(workspaceId, applicationId, user.userId(), request.name());
   }
 
@@ -55,7 +54,6 @@ public class ApiKeyController {
       @PathVariable UUID applicationId,
       @PathVariable UUID keyId,
       @AuthenticationPrincipal AuthenticatedUser user) {
-    apiKeys.requireWriter(workspaceId, user.userId());
     return apiKeys.rotate(workspaceId, applicationId, keyId, user.userId());
   }
 
@@ -65,7 +63,6 @@ public class ApiKeyController {
       @PathVariable UUID applicationId,
       @PathVariable UUID keyId,
       @AuthenticationPrincipal AuthenticatedUser user) {
-    apiKeys.requireWriter(workspaceId, user.userId());
     return apiKeys.revoke(workspaceId, applicationId, keyId, user.userId());
   }
 }

@@ -98,9 +98,32 @@ const grounds = [
   },
 ];
 
+function apcaLc(fgHex, bgHex) {
+  const linear = (hex) => {
+    const [r, g, b] = rgb(hex).map((c) => Math.pow(c, 2.4));
+    return 0.2126729 * r + 0.7151522 * g + 0.072175 * b;
+  };
+  const softClip = (y) => (y > 0.022 ? y : y + Math.pow(0.022 - y, 1.414));
+  const yTxt = softClip(linear(fgHex));
+  const yBg = softClip(linear(bgHex));
+  const polarity = yBg > yTxt;
+  const raw = polarity
+    ? (Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.57)) * 1.14
+    : (Math.pow(yBg, 0.65) - Math.pow(yTxt, 0.62)) * 1.14;
+  if (Math.abs(raw) < 0.1) return 0;
+  return (raw > 0 ? raw - 0.027 : raw + 0.027) * 100;
+}
+
 const checks = [];
 function expect(name, fg, bg, min) {
-  checks.push({ name, fg, bg, min, value: ratio(fg, bg) });
+  checks.push({
+    name,
+    fg,
+    bg,
+    min,
+    value: ratio(fg, bg),
+    lc: Math.abs(apcaLc(fg, bg)),
+  });
 }
 
 for (const g of grounds) {
@@ -147,5 +170,8 @@ if (missing.length > 0) {
   console.log(`FAIL tokens.css is missing approved values: ${[...new Set(missing)].join(', ')}`);
 }
 
-console.log(`contrast: ${checks.length} checks, ${failures} failure(s), ${[...new Set(missing)].length} missing token value(s)`);
+const minLc = Math.min(...checks.map((c) => c.lc));
+console.log(
+  `contrast: ${checks.length} checks (WCAG 2.2 AA mandatory), ${failures} failure(s), ${[...new Set(missing)].length} missing token value(s); supplementary APCA min |Lc|=${minLc.toFixed(1)}`
+);
 process.exit(failures === 0 ? 0 : 1);

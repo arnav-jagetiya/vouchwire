@@ -91,7 +91,7 @@ test.describe('foundation accessibility', () => {
     await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]+$/);
     await expect(page.getByText('Your role here')).toContainText('OWNER');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Workspace', exact: true }),
+      page.getByRole('heading', { level: 1, name: new RegExp('^A11y Workspace ') }),
     ).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Applications' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Members' })).toBeVisible();

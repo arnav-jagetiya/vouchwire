@@ -27,6 +27,7 @@ public class EndpointService {
   private final EndpointUrlPolicy urlPolicy;
   private final FoundationSettings settings;
   private final AuditService audit;
+  private final EndpointPingService pingService;
 
   public EndpointService(
       JdbcTemplate jdbc,
@@ -34,13 +35,15 @@ public class EndpointService {
       StandardWebhookSigner signer,
       EndpointUrlPolicy urlPolicy,
       FoundationSettings settings,
-      AuditService audit) {
+      AuditService audit,
+      EndpointPingService pingService) {
     this.jdbc = jdbc;
     this.cipher = cipher;
     this.signer = signer;
     this.urlPolicy = urlPolicy;
     this.settings = settings;
     this.audit = audit;
+    this.pingService = pingService;
   }
 
   public record EndpointView(
@@ -60,16 +63,82 @@ public class EndpointService {
   public record SecretMetadataView(
       UUID id, int keyVersion, Instant createdAt, Instant retiredAt, boolean active) {}
 
-  public List<EndpointView> list(UUID workspaceId, UUID applicationId, UUID userId) {
+  public List<EndpointView> list(
+      UUID workspaceId, UUID applicationId, UUID userId, boolean includeDeleted) {
     requireMember(workspaceId, userId);
     requireApplication(workspaceId, applicationId);
+    String deletedClause = includeDeleted ? "" : " AND deleted_at IS NULL";
     return jdbc.query(
         "SELECT id, name, url, status, disabled_reason, deleted_at, created_at, updated_at"
             + " FROM nexora.endpoint WHERE workspace_id = ? AND application_id = ?"
-            + " ORDER BY created_at, id",
+            + deletedClause
+            + " ORDER BY created_at, id LIMIT 100",
         EndpointService::mapEndpoint,
         workspaceId,
         applicationId);
+  }
+
+  @Transactional
+  public EndpointView update(
+      UUID workspaceId,
+      UUID applicationId,
+      UUID endpointId,
+      UUID actorId,
+      String rawName,
+      String rawUrl) {
+    requireWriter(workspaceId, actorId);
+    requireApplication(workspaceId, applicationId);
+    if (rawName == null && rawUrl == null) {
+      throw ApiException.badRequest(
+          "ENDPOINT_UPDATE_EMPTY", "Provide a new endpoint name or URL to update.");
+    }
+    String nextName = rawName != null ? requireName(rawName) : null;
+    String nextUrl = rawUrl != null ? urlPolicy.validate(rawUrl) : null;
+
+    EndpointView current = lockEndpoint(workspaceId, applicationId, endpointId);
+    if (current.deleted()) {
+      throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
+    }
+    jdbc.update(
+        "UPDATE nexora.endpoint SET name = coalesce(?, name), url = coalesce(?, url),"
+            + " updated_at = now()"
+            + " WHERE id = ? AND workspace_id = ? AND application_id = ? AND deleted_at IS NULL",
+        nextName,
+        nextUrl,
+        endpointId,
+        workspaceId,
+        applicationId);
+    audit.recordUser(
+        workspaceId,
+        actorId,
+        "endpoint.updated",
+        "endpoint",
+        endpointId,
+        java.util.Map.of("urlUpdated", nextUrl != null));
+    return get(workspaceId, applicationId, endpointId, actorId);
+  }
+
+  public EndpointPingService.PingResult ping(
+      UUID workspaceId, UUID applicationId, UUID endpointId, UUID actorId) {
+    requireWriter(workspaceId, actorId);
+    requireApplication(workspaceId, applicationId);
+    EndpointView current = get(workspaceId, applicationId, endpointId, actorId);
+    if (current.deleted()) {
+      throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
+    }
+    EndpointPingService.PingResult result =
+        pingService.ping(workspaceId, applicationId, endpointId, current.url());
+    java.util.Map<String, Object> metadata = new java.util.HashMap<>();
+    metadata.put("reachable", result.reachable());
+    metadata.put("latencyMs", result.latencyMs());
+    if (result.statusCode() != null) {
+      metadata.put("statusCode", result.statusCode());
+    }
+    if (result.errorCategory() != null) {
+      metadata.put("errorCategory", result.errorCategory());
+    }
+    audit.recordUser(workspaceId, actorId, "endpoint.pinged", "endpoint", endpointId, metadata);
+    return result;
   }
 
   public EndpointView getEndpoint(
@@ -253,7 +322,7 @@ public class EndpointService {
     get(workspaceId, applicationId, endpointId, userId);
     return jdbc.query(
         "SELECT id, event_type, created_at FROM nexora.subscription"
-            + " WHERE endpoint_id = ? ORDER BY created_at",
+            + " WHERE endpoint_id = ? ORDER BY created_at, id LIMIT 100",
         (rs, i) ->
             new SubscriptionView(
                 rs.getObject("id", UUID.class),
@@ -320,6 +389,7 @@ public class EndpointService {
         FROM nexora.endpoint_secret
         WHERE endpoint_id = ? AND workspace_id = ? AND application_id = ?
         ORDER BY created_at DESC, id DESC
+        LIMIT 100
         """,
         (rs, i) -> {
           java.sql.Timestamp retired = rs.getTimestamp("retired_at");
@@ -507,8 +577,8 @@ public class EndpointService {
             workspaceId,
             userId);
     if (roles.isEmpty()) {
-      throw ApiException.forbidden(
-          "WORKSPACE_ACCESS_DENIED", "You do not belong to this workspace.");
+      throw ApiException.notFound(
+          "WORKSPACE_NOT_FOUND", "No workspace is visible to you under this id.");
     }
     return roles.get(0);
   }

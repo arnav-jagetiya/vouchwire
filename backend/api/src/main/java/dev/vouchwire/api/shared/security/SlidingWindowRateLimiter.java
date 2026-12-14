@@ -24,6 +24,7 @@ public final class SlidingWindowRateLimiter {
   public record Decision(boolean allowed, long retryAfterSeconds) {}
 
   private static final int PURGE_THRESHOLD = 10_000;
+  private static final int HARD_CAP = 50_000;
 
   private record Window(AtomicInteger count, long endEpochMillis) {}
 
@@ -72,6 +73,7 @@ public final class SlidingWindowRateLimiter {
   /** Counts one failed attempt (creating or extending the window as needed). */
   public void recordFailure(String key, int windowSeconds) {
     long now = clock.millis();
+    purgeExpiredIfNeeded(now, windowSeconds);
     Window window =
         windows.compute(
             key,
@@ -97,5 +99,13 @@ public final class SlidingWindowRateLimiter {
     }
     long marginMillis = windowSeconds * 1000L;
     windows.entrySet().removeIf(entry -> now - entry.getValue().endEpochMillis() > marginMillis);
+    if (windows.size() > HARD_CAP) {
+      int excess = windows.size() - PURGE_THRESHOLD;
+      var it = windows.keySet().iterator();
+      while (it.hasNext() && excess-- > 0) {
+        it.next();
+        it.remove();
+      }
+    }
   }
 }

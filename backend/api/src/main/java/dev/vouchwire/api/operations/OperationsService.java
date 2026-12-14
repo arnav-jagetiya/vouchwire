@@ -150,18 +150,256 @@ public class OperationsService {
       Map<String, Object> metadata,
       Instant createdAt) {}
 
+  public record DeliveryCountsView(
+      int total, int pending, int inFlight, int succeeded, int failed) {}
+
+  public record AttentionDeliveryView(
+      UUID id,
+      UUID applicationId,
+      String applicationName,
+      UUID eventId,
+      String eventType,
+      UUID endpointId,
+      String endpointName,
+      String status,
+      int attemptCount,
+      int maxAttempts,
+      Integer lastStatusCode,
+      String lastErrorCategory,
+      Instant updatedAt) {}
+
+  public record WorkspaceSummaryView(
+      UUID workspaceId,
+      int applicationCount,
+      int activeApplicationCount,
+      int totalEndpoints,
+      int activeEndpoints,
+      int pausedEndpoints,
+      int disabledSecurityEndpoints,
+      int disabledHttp410Endpoints,
+      int disabledManualEndpoints,
+      int eventsLast24h,
+      DeliveryCountsView deliveriesLast24h,
+      List<AttentionDeliveryView> attentionDeliveries) {}
+
+  public record ApplicationSummaryView(
+      UUID applicationId,
+      int activeEndpoints,
+      int pausedEndpoints,
+      int disabledEndpoints,
+      int eventsLast24h,
+      Instant lastEventAt,
+      DeliveryCountsView deliveriesLast24h) {}
+
+  public WorkspaceSummaryView workspaceSummary(AuthenticatedUser actor, UUID workspaceId) {
+    workspaceService.requireRole(actor, workspaceId, Role.VIEWER);
+
+    record AppCounts(int total, int active) {}
+    AppCounts appCounts =
+        jdbc.queryForObject(
+            """
+            SELECT count(*)::int AS total,
+                   count(*) FILTER (WHERE enabled)::int AS active
+              FROM nexora.application
+             WHERE workspace_id = ?
+            """,
+            (rs, i) -> new AppCounts(rs.getInt("total"), rs.getInt("active")),
+            workspaceId);
+
+    record EpCounts(
+        int total, int active, int paused, int disabledSec, int disabled410, int disabledManual) {}
+    EpCounts epCounts =
+        jdbc.queryForObject(
+            """
+            SELECT count(*) FILTER (WHERE deleted_at IS NULL)::int AS total,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'ACTIVE')::int AS active,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'PAUSED')::int AS paused,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'DISABLED' AND disabled_reason = 'SECURITY')::int AS disabled_sec,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'DISABLED' AND disabled_reason = 'HTTP_410')::int AS disabled_410,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'DISABLED' AND disabled_reason = 'MANUAL')::int AS disabled_manual
+              FROM nexora.endpoint
+             WHERE workspace_id = ?
+            """,
+            (rs, i) ->
+                new EpCounts(
+                    rs.getInt("total"),
+                    rs.getInt("active"),
+                    rs.getInt("paused"),
+                    rs.getInt("disabled_sec"),
+                    rs.getInt("disabled_410"),
+                    rs.getInt("disabled_manual")),
+            workspaceId);
+
+    Integer eventsLast24h =
+        jdbc.queryForObject(
+            """
+            SELECT count(*)::int
+              FROM nexora.event
+             WHERE workspace_id = ?
+               AND received_at >= now() - interval '24 hours'
+            """,
+            Integer.class,
+            workspaceId);
+
+    DeliveryCountsView deliveries24h =
+        jdbc.queryForObject(
+            """
+            SELECT count(*)::int AS total,
+                   count(*) FILTER (WHERE status = 'PENDING')::int AS pending,
+                   count(*) FILTER (WHERE status = 'IN_FLIGHT')::int AS in_flight,
+                   count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+                   count(*) FILTER (WHERE status = 'FAILED')::int AS failed
+              FROM nexora.delivery
+             WHERE workspace_id = ?
+               AND created_at >= now() - interval '24 hours'
+            """,
+            (rs, i) ->
+                new DeliveryCountsView(
+                    rs.getInt("total"),
+                    rs.getInt("pending"),
+                    rs.getInt("in_flight"),
+                    rs.getInt("succeeded"),
+                    rs.getInt("failed")),
+            workspaceId);
+
+    List<AttentionDeliveryView> attention =
+        jdbc.query(
+            """
+            SELECT d.id, d.application_id, a.name AS application_name,
+                   d.event_id, e.event_type,
+                   d.endpoint_id, ep.name AS endpoint_name,
+                   d.status, d.attempt_count, d.max_attempts,
+                   d.last_status_code, d.last_error_category, d.updated_at
+              FROM nexora.delivery d
+              JOIN nexora.application a
+                ON a.id = d.application_id AND a.workspace_id = d.workspace_id
+              JOIN nexora.event e
+                ON e.id = d.event_id AND e.workspace_id = d.workspace_id AND e.application_id = d.application_id
+              JOIN nexora.endpoint ep
+                ON ep.id = d.endpoint_id AND ep.workspace_id = d.workspace_id AND ep.application_id = d.application_id
+             WHERE d.workspace_id = ?
+               AND (d.status = 'FAILED' OR (d.status = 'PENDING' AND d.attempt_count > 0))
+             ORDER BY d.updated_at DESC, d.id DESC
+             LIMIT 6
+            """,
+            (rs, i) ->
+                new AttentionDeliveryView(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("application_id", UUID.class),
+                    rs.getString("application_name"),
+                    rs.getObject("event_id", UUID.class),
+                    rs.getString("event_type"),
+                    rs.getObject("endpoint_id", UUID.class),
+                    rs.getString("endpoint_name"),
+                    rs.getString("status"),
+                    rs.getInt("attempt_count"),
+                    rs.getInt("max_attempts"),
+                    (Integer) rs.getObject("last_status_code"),
+                    rs.getString("last_error_category"),
+                    rs.getTimestamp("updated_at").toInstant()),
+            workspaceId);
+
+    return new WorkspaceSummaryView(
+        workspaceId,
+        appCounts.total(),
+        appCounts.active(),
+        epCounts.total(),
+        epCounts.active(),
+        epCounts.paused(),
+        epCounts.disabledSec(),
+        epCounts.disabled410(),
+        epCounts.disabledManual(),
+        eventsLast24h == null ? 0 : eventsLast24h,
+        deliveries24h,
+        attention);
+  }
+
+  public ApplicationSummaryView applicationSummary(
+      AuthenticatedUser actor, UUID workspaceId, UUID applicationId) {
+    workspaceService.requireRole(actor, workspaceId, Role.VIEWER);
+    requireApplication(workspaceId, applicationId);
+
+    record EpCounts(int active, int paused, int disabled) {}
+    EpCounts epCounts =
+        jdbc.queryForObject(
+            """
+            SELECT count(*) FILTER (WHERE deleted_at IS NULL AND status = 'ACTIVE')::int AS active,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'PAUSED')::int AS paused,
+                   count(*) FILTER (WHERE deleted_at IS NULL AND status = 'DISABLED')::int AS disabled
+              FROM nexora.endpoint
+             WHERE workspace_id = ? AND application_id = ?
+            """,
+            (rs, i) ->
+                new EpCounts(rs.getInt("active"), rs.getInt("paused"), rs.getInt("disabled")),
+            workspaceId,
+            applicationId);
+
+    record EventStats(int count24h, Instant lastEventAt) {}
+    EventStats eventStats =
+        jdbc.queryForObject(
+            """
+            SELECT count(*) FILTER (WHERE received_at >= now() - interval '24 hours')::int AS count_24h,
+                   max(received_at) AS last_event_at
+              FROM nexora.event
+             WHERE workspace_id = ? AND application_id = ?
+            """,
+            (rs, i) ->
+                new EventStats(
+                    rs.getInt("count_24h"), instantOrNull(rs.getTimestamp("last_event_at"))),
+            workspaceId,
+            applicationId);
+
+    DeliveryCountsView deliveries24h =
+        jdbc.queryForObject(
+            """
+            SELECT count(*)::int AS total,
+                   count(*) FILTER (WHERE status = 'PENDING')::int AS pending,
+                   count(*) FILTER (WHERE status = 'IN_FLIGHT')::int AS in_flight,
+                   count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+                   count(*) FILTER (WHERE status = 'FAILED')::int AS failed
+              FROM nexora.delivery
+             WHERE workspace_id = ?
+               AND application_id = ?
+               AND created_at >= now() - interval '24 hours'
+            """,
+            (rs, i) ->
+                new DeliveryCountsView(
+                    rs.getInt("total"),
+                    rs.getInt("pending"),
+                    rs.getInt("in_flight"),
+                    rs.getInt("succeeded"),
+                    rs.getInt("failed")),
+            workspaceId,
+            applicationId);
+
+    return new ApplicationSummaryView(
+        applicationId,
+        epCounts.active(),
+        epCounts.paused(),
+        epCounts.disabled(),
+        eventStats.count24h(),
+        eventStats.lastEventAt(),
+        deliveries24h);
+  }
+
   public KeysetCursor.PageResponse<EventSummaryView> listEvents(
       AuthenticatedUser actor,
       UUID workspaceId,
       UUID applicationId,
       String eventType,
+      String query,
+      Instant from,
+      Instant to,
+      Boolean hasDeliveries,
       String cursor,
       Integer rawLimit) {
     workspaceService.requireRole(actor, workspaceId, Role.VIEWER);
     requireApplication(workspaceId, applicationId);
+    validateTimeWindow(from, to);
     int limit = KeysetCursor.normalizeLimit(rawLimit);
     KeysetCursor.Position pos = KeysetCursor.decode(cursor);
     String normalizedType = normalizeFilter(eventType);
+    String normalizedQuery = normalizeFilter(query);
 
     StringBuilder sql =
         new StringBuilder(
@@ -181,6 +419,27 @@ public class OperationsService {
     if (normalizedType != null) {
       sql.append(" AND e.event_type = ?");
       params.add(normalizedType);
+    }
+    if (normalizedQuery != null) {
+      sql.append(" AND e.event_type ILIKE ? ESCAPE '\\'");
+      params.add("%" + escapeLike(normalizedQuery) + "%");
+    }
+    if (from != null) {
+      sql.append(" AND e.received_at >= ?");
+      params.add(Timestamp.from(from));
+    }
+    if (to != null) {
+      sql.append(" AND e.received_at <= ?");
+      params.add(Timestamp.from(to));
+    }
+    if (Boolean.TRUE.equals(hasDeliveries)) {
+      sql.append(
+          " AND EXISTS (SELECT 1 FROM nexora.delivery d"
+              + " WHERE d.event_id = e.id AND d.workspace_id = e.workspace_id AND d.application_id = e.application_id)");
+    } else if (Boolean.FALSE.equals(hasDeliveries)) {
+      sql.append(
+          " AND NOT EXISTS (SELECT 1 FROM nexora.delivery d"
+              + " WHERE d.event_id = e.id AND d.workspace_id = e.workspace_id AND d.application_id = e.application_id)");
     }
     if (pos != null) {
       sql.append(" AND (e.received_at, e.id) < (?, ?)");
@@ -299,10 +558,13 @@ public class OperationsService {
       UUID endpointId,
       UUID eventId,
       String errorCategory,
+      Instant from,
+      Instant to,
       String cursor,
       Integer rawLimit) {
     workspaceService.requireRole(actor, workspaceId, Role.VIEWER);
     requireApplication(workspaceId, applicationId);
+    validateTimeWindow(from, to);
     int limit = KeysetCursor.normalizeLimit(rawLimit);
     KeysetCursor.Position pos = KeysetCursor.decode(cursor);
     String normalizedStatus = normalizeDeliveryStatus(status);
@@ -329,6 +591,14 @@ public class OperationsService {
     if (normalizedError != null) {
       sql.append(" AND d.last_error_category = ?");
       params.add(normalizedError);
+    }
+    if (from != null) {
+      sql.append(" AND d.created_at >= ?");
+      params.add(Timestamp.from(from));
+    }
+    if (to != null) {
+      sql.append(" AND d.created_at <= ?");
+      params.add(Timestamp.from(to));
     }
     if (pos != null) {
       sql.append(" AND (d.created_at, d.id) < (?, ?)");
@@ -979,5 +1249,16 @@ public class OperationsService {
 
   private static Instant instantOrNull(Timestamp ts) {
     return ts == null ? null : ts.toInstant();
+  }
+
+  private static void validateTimeWindow(Instant from, Instant to) {
+    if (from != null && to != null && from.isAfter(to)) {
+      throw ApiException.badRequest(
+          "INVALID_TIME_RANGE", "'from' must not be later than 'to'.", List.of());
+    }
+  }
+
+  private static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

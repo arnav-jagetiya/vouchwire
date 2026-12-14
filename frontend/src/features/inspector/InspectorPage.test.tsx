@@ -215,4 +215,46 @@ describe('ReplayLineageGraph & InspectorPage', () => {
       screen.queryByRole('button', { name: /Revalidate & Reactivate Endpoint/i }),
     ).not.toBeInTheDocument();
   });
+
+  it('announces Copy URL via polite live region and displays eventId filter clear button', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    vi.spyOn(api, 'listWorkspaces').mockResolvedValue([WORKSPACE]);
+    vi.spyOn(api, 'listApplications').mockResolvedValue([APP]);
+    vi.spyOn(api, 'listEndpoints').mockResolvedValue([]);
+    vi.spyOn(api, 'listMembers').mockResolvedValue([]);
+    vi.spyOn(api, 'listDeliveries').mockResolvedValue({
+      items: [DELIVERY_SUMMARY],
+      nextCursor: null,
+      hasMore: false,
+    });
+    vi.spyOn(api, 'getDeliveryDetail').mockResolvedValue({
+      delivery: DELIVERY_SUMMARY,
+      payload: { purged: false, binary: false, truncated: false, prettyJson: true, text: '{}' },
+      attempts: [],
+      lineage: [],
+    });
+
+    renderWithTheme(
+      <MemoryRouter
+        initialEntries={[
+          '/inspector?workspaceId=ws-1&applicationId=app-1&eventId=evt-1&deliveryId=del-1',
+        ]}
+      >
+        <SessionContext.Provider value={makeSession()}>
+          <InspectorPage />
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    const copyBtn = await screen.findByRole('button', { name: 'Copy URL' });
+    await user.click(copyBtn);
+    expect(writeText).toHaveBeenCalledWith('https://hooks.example.com/billing');
+    expect(screen.getByText('Copied endpoint URL to clipboard.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Event evt-1/i })).toBeInTheDocument();
+  });
 });

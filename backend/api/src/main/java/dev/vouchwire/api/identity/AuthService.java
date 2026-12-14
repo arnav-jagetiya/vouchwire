@@ -7,6 +7,8 @@ import dev.vouchwire.api.shared.security.SlidingWindowRateLimiter;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AuthService {
+
+  private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
   public record LoginOutcome(UserAccount user, SessionService.IssuedSession session) {}
 
@@ -56,12 +60,15 @@ public class AuthService {
     } catch (UserRepository.UsernameAlreadyRegisteredException taken) {
       throw ApiException.conflict("USERNAME_TAKEN", "That username is not available.");
     }
-    return userRepository
-        .findById(id)
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "registered account is missing immediately after insert"));
+    UserAccount created =
+        userRepository
+            .findById(id)
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "registered account is missing immediately after insert"));
+    log.info("auth.event=register.succeeded userId={}", created.id());
+    return created;
   }
 
   public LoginOutcome login(String username, String rawPassword) {
@@ -77,6 +84,7 @@ public class AuthService {
               rateLimitProperties.accountMaxRequests(),
               rateLimitProperties.accountWindowSeconds());
       if (!budget.allowed()) {
+        log.warn("auth.event=login.rate_limited retryAfterSeconds={}", budget.retryAfterSeconds());
         throw ApiException.tooManyRequests(
             "RATE_LIMITED",
             "Too many failed login attempts for this account. Try again later.",
@@ -91,11 +99,14 @@ public class AuthService {
       if (rateLimitProperties.enabled()) {
         limiter.recordFailure(accountKey, rateLimitProperties.accountWindowSeconds());
       }
+      log.warn("auth.event=login.failed userPresent={}", user.isPresent());
       throw ApiException.unauthorized("INVALID_CREDENTIALS", "Invalid username or password.");
     }
     limiter.reset(accountKey);
     UserAccount account = user.get();
-    return new LoginOutcome(account, sessionService.issue(account));
+    SessionService.IssuedSession issued = sessionService.issue(account);
+    log.info("auth.event=login.succeeded userId={} sessionId={}", account.id(), issued.sessionId());
+    return new LoginOutcome(account, issued);
   }
 
   @Transactional(readOnly = true)

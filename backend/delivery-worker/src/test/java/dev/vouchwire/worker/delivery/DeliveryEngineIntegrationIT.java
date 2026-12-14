@@ -97,7 +97,7 @@ class DeliveryEngineIntegrationIT {
     MigrationInfo current = flyway.info().current();
 
     assertThat(current).isNotNull();
-    assertThat(current.getVersion().getVersion()).isEqualTo("10");
+    assertThat(current.getVersion().getVersion()).isEqualTo("11");
     assertThat(flyway.info().pending()).isEmpty();
   }
 

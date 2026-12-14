@@ -39,6 +39,8 @@ public class DeliveryOperationsController {
       @RequestParam(required = false) UUID endpointId,
       @RequestParam(required = false) UUID eventId,
       @RequestParam(required = false) String errorCategory,
+      @RequestParam(required = false) Instant from,
+      @RequestParam(required = false) Instant to,
       @RequestParam(required = false) String cursor,
       @RequestParam(required = false) Integer limit,
       @AuthenticationPrincipal AuthenticatedUser user) {
@@ -50,6 +52,8 @@ public class DeliveryOperationsController {
         endpointId,
         eventId,
         errorCategory,
+        from,
+        to,
         cursor,
         limit);
   }

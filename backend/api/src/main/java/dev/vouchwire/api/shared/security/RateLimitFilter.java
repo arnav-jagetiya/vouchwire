@@ -33,7 +33,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public final class RateLimitFilter extends OncePerRequestFilter {
 
-  private static final Set<String> MUTATION_METHODS = Set.of("POST", "PUT", "PATCH");
+  private static final Set<String> MUTATION_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
   private static final String API_PREFIX = "/api/v1/";
   private static final String AUTH_PREFIX = "/api/v1/auth/";
   private static final String EVENTS_INGESTION_PATH = "/api/v1/events";

@@ -28,6 +28,8 @@ jobs:
           cache: maven
       - name: Verify backend
         run: mvn -B -ntp -f backend/pom.xml clean verify
+      - name: Verify demo seeder
+        run: mvn -B -ntp -f demo/seeder/pom.xml verify
 
   frontend:
     name: Frontend / Node 24
@@ -49,6 +51,8 @@ jobs:
         working-directory: frontend
       - name: Audit color contrast
         run: node scripts/contrast-audit.mjs
+      - name: Audit CSS classes
+        run: node scripts/class-audit.mjs
       - name: Build the production bundle
         run: npm run build
         working-directory: frontend

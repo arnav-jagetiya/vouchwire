@@ -1,10 +1,12 @@
 package dev.vouchwire.api.workspace;
 
+import dev.vouchwire.api.foundation.AuditService;
 import dev.vouchwire.api.identity.UserAccount;
 import dev.vouchwire.api.identity.UserRepository;
 import dev.vouchwire.api.session.AuthenticatedUser;
 import dev.vouchwire.api.shared.api.ApiException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -21,10 +23,13 @@ public class WorkspaceService {
 
   private final WorkspaceRepository workspaceRepository;
   private final UserRepository userRepository;
+  private final AuditService audit;
 
-  public WorkspaceService(WorkspaceRepository workspaceRepository, UserRepository userRepository) {
+  public WorkspaceService(
+      WorkspaceRepository workspaceRepository, UserRepository userRepository, AuditService audit) {
     this.workspaceRepository = workspaceRepository;
     this.userRepository = userRepository;
+    this.audit = audit;
   }
 
   @Transactional
@@ -36,6 +41,7 @@ public class WorkspaceService {
       throw ApiException.conflict("WORKSPACE_SLUG_TAKEN", "That workspace slug is already taken.");
     }
     workspaceRepository.upsertMember(id, actor.userId(), Role.OWNER);
+    audit.recordUser(id, actor.userId(), "workspace.created", "workspace", id);
     return requireExisting(id);
   }
 
@@ -67,12 +73,15 @@ public class WorkspaceService {
   @Transactional
   public Workspace rename(AuthenticatedUser actor, UUID workspaceId, String name) {
     requireRole(actor, workspaceId, Role.OWNER);
-    return workspaceRepository
-        .rename(workspaceId, name)
-        .orElseThrow(
-            () ->
-                ApiException.notFound(
-                    "WORKSPACE_NOT_FOUND", "No workspace is visible to you under this id."));
+    Workspace updated =
+        workspaceRepository
+            .rename(workspaceId, name)
+            .orElseThrow(
+                () ->
+                    ApiException.notFound(
+                        "WORKSPACE_NOT_FOUND", "No workspace is visible to you under this id."));
+    audit.recordUser(workspaceId, actor.userId(), "workspace.updated", "workspace", workspaceId);
+    return updated;
   }
 
   @Transactional
@@ -118,6 +127,13 @@ public class WorkspaceService {
       throw lastOwnerConflict();
     }
     workspaceRepository.upsertMember(workspaceId, target.id(), role);
+    audit.recordUser(
+        workspaceId,
+        actor.userId(),
+        "workspace.member.updated",
+        "member",
+        target.id(),
+        Map.of("role", role.name()));
   }
 
   /** Revokes a member; the final OWNER cannot be revoked (audit D-2: guarded under the lock). */
@@ -134,6 +150,8 @@ public class WorkspaceService {
       throw lastOwnerConflict();
     }
     workspaceRepository.removeMember(workspaceId, targetUserId);
+    audit.recordUser(
+        workspaceId, actor.userId(), "workspace.member.removed", "member", targetUserId);
   }
 
   private static ApiException lastOwnerConflict() {

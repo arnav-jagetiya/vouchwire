@@ -12,7 +12,7 @@ vi.mock('../lib/useReadiness', () => ({
 describe('AppShell', () => {
   it('provides landmarks, accessible navigation, and a skip link', () => {
     renderWithTheme(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/console']}>
         <AppShell>
           <h1 id="page-title">Test page</h1>
         </AppShell>
@@ -29,7 +29,7 @@ describe('AppShell', () => {
 
   it('keeps the session bar outside the main landmark', () => {
     renderWithTheme(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/console']}>
         <AppShell sessionBar={<span data-testid="session-bar">Session</span>}>
           <h1 id="page-title">Test page</h1>
         </AppShell>
@@ -54,7 +54,7 @@ describe('AppShell', () => {
   it('opens and closes the mobile navigation with Escape and restores focus', async () => {
     const user = userEvent.setup();
     renderWithTheme(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/console']}>
         <AppShell>
           <h1 id="page-title">Test page</h1>
         </AppShell>
@@ -75,7 +75,7 @@ describe('AppShell', () => {
   it('announces route changes and moves focus to the new page heading', async () => {
     const user = userEvent.setup();
     renderWithTheme(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/console']}>
         <AppShell>
           <h1 id="page-title">Test page</h1>
         </AppShell>

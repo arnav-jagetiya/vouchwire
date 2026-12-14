@@ -13,6 +13,10 @@ vouchwire:
     # Local development runs over plain http://localhost; browsers only accept Secure
     # cookies on https origins. Never carry this override into shared environments.
     cookie-secure: false
+  b0:
+    secrets:
+      # Convenience local-only AES-256 key; non-local profiles fail fast if unset.
+      encryption-key: ${B0_SECRET_ENCRYPTION_KEY:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
   rate-limit:
     # Local development and the Playwright suites fire many auth calls from 127.0.0.1, so the
     # budgets here are generous while staying present. Never carry this override into shared

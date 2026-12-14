@@ -690,4 +690,92 @@ class OperationsIntegrationIT {
     return new jakarta.servlet.http.Cookie(
         pair.substring(0, separator), pair.substring(separator + 1));
   }
+
+  @Test
+  void telemetrySummariesEventFiltersAndAuditCompletenessWorkAndIsolateTenants() throws Exception {
+    String owner = register("tel_owner");
+    String outsider = register("tel_outsider");
+    String member = register("tel_member");
+    String workspaceId = createWorkspace(owner, "Telemetry WS", "tel-ws");
+    grantMember(owner, workspaceId, "tel_member", "VIEWER");
+    String appId = createApplication(owner, workspaceId, "tel-app");
+    String apiKey = createApiKey(owner, workspaceId, appId);
+    String endpointId =
+        createEndpoint(owner, workspaceId, appId, "Tel Hook", "https://93.184.216.34/tel");
+
+    // Disable endpoint with SECURITY so workspace summary counts disabledSecurityEndpoints.
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/endpoints/"
+                    + endpointId
+                    + "/status")
+                .with(csrf())
+                .cookie(parse(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DISABLED\",\"reason\":\"SECURITY\"}"))
+        .andExpect(status().isOk());
+
+    // Ingest an event with 0 deliveries (endpoint is DISABLED) -> tests hasDeliveries=false + q
+    // filter.
+    mockMvc
+        .perform(
+            post("/api/v1/events")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+                .header("Idempotency-Key", "tel-evt-1")
+                .header("X-Vouchwire-Event-Type", "billing.invoice.generated")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"invoiceId\":\"inv_1\"}"))
+        .andExpect(status().isAccepted());
+
+    mockMvc
+        .perform(get("/api/v1/workspaces/" + workspaceId + "/summary").cookie(parse(member)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applicationCount").value(1))
+        .andExpect(jsonPath("$.disabledSecurityEndpoints").value(1))
+        .andExpect(jsonPath("$.eventsLast24h").value(1));
+
+    mockMvc
+        .perform(
+            get("/api/v1/workspaces/" + workspaceId + "/applications/" + appId + "/summary")
+                .cookie(parse(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.disabledEndpoints").value(1))
+        .andExpect(jsonPath("$.eventsLast24h").value(1));
+
+    // Outsider receives 404 non-disclosure.
+    mockMvc
+        .perform(get("/api/v1/workspaces/" + workspaceId + "/summary").cookie(parse(outsider)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("WORKSPACE_NOT_FOUND"));
+
+    // Filtered events query (q substring + hasDeliveries=false).
+    mockMvc
+        .perform(
+            get("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/events?q=invoice&hasDeliveries=false")
+                .cookie(parse(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].eventType").value("billing.invoice.generated"));
+
+    // Audit log includes workspace, application, member, and endpoint actions.
+    MvcResult auditRes =
+        mockMvc
+            .perform(
+                get("/api/v1/workspaces/" + workspaceId + "/audit-events").cookie(parse(owner)))
+            .andExpect(status().isOk())
+            .andReturn();
+    String auditJson = auditRes.getResponse().getContentAsString();
+    assertThat(auditJson).contains("workspace.created");
+    assertThat(auditJson).contains("workspace.member.updated");
+    assertThat(auditJson).contains("application.created");
+    assertThat(auditJson).contains("endpoint.created");
+  }
 }

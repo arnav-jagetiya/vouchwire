@@ -2,6 +2,7 @@ package dev.vouchwire.api.operations;
 
 import dev.vouchwire.api.session.AuthenticatedUser;
 import dev.vouchwire.api.shared.api.KeysetCursor;
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.security.web.bind.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,10 +27,15 @@ public class EventOperationsController {
       @PathVariable UUID workspaceId,
       @PathVariable UUID applicationId,
       @RequestParam(required = false) String eventType,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) Instant from,
+      @RequestParam(required = false) Instant to,
+      @RequestParam(required = false) Boolean hasDeliveries,
       @RequestParam(required = false) String cursor,
       @RequestParam(required = false) Integer limit,
       @AuthenticationPrincipal AuthenticatedUser user) {
-    return operations.listEvents(user, workspaceId, applicationId, eventType, cursor, limit);
+    return operations.listEvents(
+        user, workspaceId, applicationId, eventType, q, from, to, hasDeliveries, cursor, limit);
   }
 
   @GetMapping("/{eventId}")

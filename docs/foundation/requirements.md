@@ -4,7 +4,7 @@
 
 - **Project:** Vouchwire (formerly NEXORA prior to B3; Flagship Project 02)
 - **Repository:** https://github.com/arnav-jagetiya/nexora.git (rename checklist prepared in [github-repository-rename-checklist.md](../development/github-repository-rename-checklist.md))
-- **Current implemented stage:** B0.1–B0.4 + B1 + B2 + B3 (`v0.1.0` pre-release local verified)
+- **Current implemented stage:** B0.1–B0.4 + B1 + B2 + B3 + B4 (`v0.1.0` pre-release local verified)
 - **Environment target:** Local Development & CI verification; no production go-live claim without deployment egress controls and operational readiness gates
 - **Selected tier:** **Tier 3 — Enterprise-Grade**
 - **Risk justification:** Vouchwire is a multi-tenant, security-sensitive webhook delivery and event operations platform with immutable evidence, outbound HTTPS dispatch, lease-based coordination, and recovery operations.
@@ -20,12 +20,13 @@
 
 ## 3. Scope and exclusions
 
-### Current delivered capabilities (`B0.1`–`B0.4`, `B1`, `B2`, `B3`)
+### Current delivered capabilities (`B0.1`–`B0.4`, `B1`, `B2`, `B3`, `B4`)
 
-- **Core Platform & Security:** Cookie auth/sessions (`V2`, bounded `<= 10` active sessions per user), CSRF, RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), deferred owner trigger (`V3`), encrypted endpoint secrets, API keys (`V4`, `V10` `vwk_live_*`), SSRF/DNS policy in `vouchwire-core`.
+- **Core Platform & Security:** Cookie auth/sessions (`V2`, bounded `<= 10` active sessions per user), CSRF, RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), deferred owner trigger (`V3`), encrypted endpoint secrets (fail-fast without `B0_SECRET_ENCRYPTION_KEY`), API keys (`V4`, `V10` `vwk_live_*`), SSRF/DNS policy in `vouchwire-core`.
 - **Event Ingestion & Delivery Engine:** Idempotent `POST /api/v1/events`, fanout, lease claiming (`SKIP LOCKED`), claim-version fencing, append-only attempts (`ABANDONED`, `LATE_SEND`, `V7`), immutable `retry_horizon_at`, bounded Netty DNS + Apache HttpClient 5.5.1 Standard Webhooks dispatch (`V8`).
 - **Event Operations Console & Delivery Inspector (`B2`):** Shared `BoundedNettyDnsResolver` in `vouchwire-core`, cursor-paginated operations APIs (`V9`), `64 KiB` safe payload preview, retry-now, single-lineage & bounded batch replay, signing-secret retirement, `SECURITY` reactivation revalidation, Application Console & flagship Delivery Inspector UI.
 - **Vouchwire Rebrand, UI Polish & Isolated Demo (`B3`):** `dev.vouchwire.*` packages & `vouchwire-*` artifacts, `Option A` schema compatibility (`V10`), 8 frontend visual audit fixes + Axe scroll-region polish, and guarded synthetic *Meridian Commerce Sandbox* (`demo/`).
+- **Public Experience, Telemetry & Strict Design System (`B4`):** `V11` telemetry/filter indexes, workspace & application 24h summaries, event/delivery filter parity, endpoint `PATCH` & SSRF-pinned synchronous `POST .../ping`, strict two-layer Aurora Instrument semantic tokens (`0` legacy aliases), smart `/` public landing + `/playground` browser simulation + searchable `/docs` hub + `/console` Overview + Events Browser.
 
 ### Remaining exclusions / pre-deployment gates
 
@@ -40,11 +41,12 @@ Production network egress firewalling (`NetworkPolicy`/VPC), external TLS-proxy 
 | FR-3 | Health and readiness | Must | Delivered (PostgreSQL-backed readiness + liveness, tested down/up). |
 | FR-4 | Executable frontend foundation | Must | Delivered (strict TypeScript, Vite, centralized typed API client with `15 s` timeout and `ErrorBoundary`). |
 | FR-5 | Aurora Instrument themes | Must | Delivered (Abyssal & Glacier Light/Dark, System default, `contrast-audit.mjs` + reduced motion). |
-| FR-6 | PostgreSQL migration & integrity | Must | Delivered (`V1`–`V10` forward-only Flyway verified on fresh PostgreSQL 17 Testcontainers + Compose). |
+| FR-6 | PostgreSQL migration & integrity | Must | Delivered (`V1`–`V11` forward-only Flyway verified on fresh PostgreSQL 17 Testcontainers + Compose). |
 | FR-7 | Tenant RBAC, endpoints, API keys & secrets | Must | Delivered (`CorePlatformIntegrationIT`, `ApiKeyIntegrationIT`, `EndpointIntegrationIT`, E2E lifecycle/RBAC). |
 | FR-8 | Event ingestion, reliable delivery & SSRF transport | Must | Delivered (`IngestionIntegrationIT`, `DeliveryEngineIntegrationIT`, `DeliveryWorkerLifecycleIT`, `OutboundHttpDeliveryTransportIT`). |
 | FR-9 | Operations Console, Delivery Inspector & Recovery | Must | Delivered (`OperationsIntegrationIT`, Vitest component suite, Playwright desktop/mobile E2E + axe scans). |
 | FR-10 | Vouchwire identity, UI refinement & isolated demo | Must | Delivered (`DemoEnvironmentGuardTest`, `DemoSeederIntegrationIT`, live isolated Compose walkthrough across 3 personas + isolation check, Playwright responsive/accessibility verification). |
+| FR-11 | Public site, client simulator, docs hub, telemetry & endpoint ping | Must | Delivered (`EndpointPingServiceTest`, `EndpointIntegrationIT`, `OperationsIntegrationIT`, Vitest UI & public tests, strict `<= 150 KB` initial gzip, Playwright public/docs/playground/console E2E). |
 
 ## 5. Non-functional requirements
 
@@ -61,7 +63,7 @@ Production network egress firewalling (`NetworkPolicy`/VPC), external TLS-proxy 
 - Approved Foundation v1.0 and technology choices are settled; only Docker-based Local Development is authorized in this batch.
 - PostgreSQL is the sole system of record and initial coordinator. No additional infrastructure is introduced without measured need.
 - No real credentials, telemetry, customer evidence, or production data are used.
-- **Spectral Fusion:** Abyssal Aurora atmospheric violet/teal depth, Prismatic Precision clear surfaces/type, and Kinetic Voltage restrained feedback. System theme defaults; all information remains understandable without color or motion.
+- **Aurora Instrument:** Abyssal Aurora (violet/teal depth) and Glacier (ice/periwinkle clarity) in Light and Dark grounds under System default, strictly structured as Layer 1 primitives and Layer 2 semantic tokens. All information remains understandable without color or motion.
 - External research is proportionate to a major product foundation and uses the [External Resource Register](../../assets/external-resource-register.md).
 
 ## 7. Architecture outline
@@ -69,7 +71,7 @@ Production network egress firewalling (`NetworkPolicy`/VPC), external TLS-proxy 
 - **Conceptual:** Identity/access, event intake, endpoint policy, delivery orchestration, immutable attempt evidence, recovery operations, and operational query responsibilities.
 - **Logical:** Transport DTOs → application use cases → domain invariants → persistence/integration adapters; centralized frontend API client and feature/shared UI boundaries.
 - **Physical:** Maven API + worker artifacts, React SPA, PostgreSQL, Docker Compose, GitHub Actions; single-region topology when deployment is later authorized.
-- **ADRs:** ADR-0001 through ADR-0008 govern module boundaries, PostgreSQL/Flyway, API error envelopes, theming, HttpOnly cookie sessions, SSRF/outbound dispatch, B2 operations/shared DNS, and B3 Vouchwire rebrand + isolated demo.
+- **ADRs:** ADR-0001 through ADR-0009 govern module boundaries, PostgreSQL/Flyway, API error envelopes, theming, HttpOnly cookie sessions, SSRF/outbound dispatch, B2 operations/shared DNS, B3 Vouchwire rebrand + isolated demo, and B4 smart public entry + strict two-layer tokens + telemetry/ping.
 
 ## 8. Risks and mitigations
 

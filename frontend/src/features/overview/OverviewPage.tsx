@@ -13,8 +13,15 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
-import { listWorkspaces, type WorkspaceDto } from '../../lib/api';
 import { useReadiness } from '../../lib/useReadiness';
+import {
+  getWorkspaceSummary,
+  listWorkspaces,
+  type WorkspaceDto,
+  type WorkspaceSummaryDto,
+} from '../../lib/api';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 
 const principles = [
   {
@@ -45,16 +52,47 @@ const principles = [
 export default function OverviewPage() {
   const { state, refresh } = useReadiness();
   const [workspaces, setWorkspaces] = useState<WorkspaceDto[] | null>(null);
+  const [selectedWsId, setSelectedWsId] = useState<string>('');
+  const [summaryResult, setSummaryResult] = useState<{
+    workspaceId: string;
+    data: WorkspaceSummaryDto | null;
+  } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     listWorkspaces(controller.signal)
-      .then(setWorkspaces)
+      .then((list) => {
+        setWorkspaces(list);
+        const saved = window.localStorage.getItem('vouchwire-workspace') ?? '';
+        const match = list.find((item) => item.id === saved) ?? list[0];
+        if (match) setSelectedWsId(match.id);
+      })
       .catch(() => {
         if (!controller.signal.aborted) setWorkspaces([]);
       });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!selectedWsId) return undefined;
+    const controller = new AbortController();
+    getWorkspaceSummary(selectedWsId, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setSummaryResult({ workspaceId: selectedWsId, data: result });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setSummaryResult({ workspaceId: selectedWsId, data: null });
+        }
+      });
+    return () => controller.abort();
+  }, [selectedWsId]);
+
+  const summary =
+    selectedWsId && summaryResult?.workspaceId === selectedWsId ? summaryResult.data : null;
+  const summaryLoading = Boolean(selectedWsId) && summaryResult?.workspaceId !== selectedWsId;
   return (
     <div className="page page-overview">
       <PageHeader
@@ -77,7 +115,7 @@ export default function OverviewPage() {
         <div className="hero-signal-panel panel-glow">
           <div className="signal-topline">
             <span className="signal-pulse" /> LIVE FOUNDATION SIGNAL{' '}
-            <span className="signal-code">NX–001</span>
+            <span className="signal-code">VW–001</span>
           </div>
           <div className="signal-visual" aria-hidden="true">
             <div className="signal-grid" />
@@ -85,7 +123,7 @@ export default function OverviewPage() {
             <div className="signal-orbit orbit-two" />
             <div className="signal-orbit orbit-three" />
             <div className="signal-core">
-              <span>NX</span>
+              <span>VW</span>
             </div>
             <div className="signal-beam beam-one" />
             <div className="signal-beam beam-two" />
@@ -161,41 +199,133 @@ export default function OverviewPage() {
             <p className="micro-label">EVENT OPERATIONS</p>
             <h2>Workspaces & Live Telemetry</h2>
           </div>
-          <Layers size={18} aria-hidden="true" />
+          {workspaces && workspaces.length > 1 ? (
+            <div className="audit-filter-group">
+              <label htmlFor="overview-ws-select" className="sr-only">
+                Telemetry workspace
+              </label>
+              <select
+                id="overview-ws-select"
+                value={selectedWsId}
+                onChange={(event) => {
+                  setSelectedWsId(event.target.value);
+                  window.localStorage.setItem('vouchwire-workspace', event.target.value);
+                }}
+              >
+                {workspaces.map((ws) => (
+                  <option key={ws.id} value={ws.id}>
+                    {ws.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <Layers size={18} aria-hidden="true" />
+          )}
         </div>
         {workspaces === null ? (
-          <p className="panel-muted">Loading workspace directory…</p>
+          <LoadingSkeleton lines={3} label="Loading workspace telemetry" />
         ) : workspaces.length === 0 ? (
           <div className="overview-ws-empty">
-            <p className="panel-muted">
-              No workspaces created yet. Create a workspace and application to register webhook
-              endpoints and inspect real deliveries.
-            </p>
+            <div>
+              <strong>First-Webhook Onboarding Checklist</strong>
+              <ol className="vw-note" style={{ marginTop: 8, paddingLeft: 18 }}>
+                <li>Create a workspace tenant for isolation.</li>
+                <li>Register an application and HTTPS webhook endpoint.</li>
+                <li>Issue an API key and test connectivity via Test Ping.</li>
+                <li>Ingest an event and trace attempts in Delivery Inspector.</li>
+              </ol>
+            </div>
             <Link className="button button-outline" to="/workspaces">
               Create your first workspace <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
         ) : (
-          <ul className="overview-ws-list">
-            {workspaces.slice(0, 6).map((ws) => (
-              <li key={ws.id} className="overview-ws-item">
-                <div>
-                  <strong>{ws.name}</strong> <code>{ws.slug}</code>
+          <>
+            {summaryLoading && !summary ? (
+              <LoadingSkeleton lines={2} label="Loading workspace metrics" />
+            ) : summary ? (
+              <div className="page">
+                {summary.disabledSecurityEndpoints > 0 || summary.disabledHttp410Endpoints > 0 ? (
+                  <div className="endpoint-disable-alert" role="status">
+                    <CircleAlert size={16} aria-hidden="true" />
+                    <div>
+                      <strong>
+                        {summary.disabledSecurityEndpoints + summary.disabledHttp410Endpoints}{' '}
+                        disabled endpoint(s) need review
+                      </strong>{' '}
+                      ({summary.disabledSecurityEndpoints} SECURITY,{' '}
+                      {summary.disabledHttp410Endpoints} HTTP 410)
+                    </div>
+                  </div>
+                ) : null}
+                <div className="pill-row tabular-nums">
+                  <StatusBadge tone="info">
+                    Apps {summary.activeApplicationCount}/{summary.applicationCount}
+                  </StatusBadge>
+                  <StatusBadge tone="success">
+                    Endpoints active {summary.activeEndpoints}/{summary.totalEndpoints}
+                  </StatusBadge>
+                  <StatusBadge tone="neutral">Events 24h: {summary.eventsLast24h}</StatusBadge>
+                  <StatusBadge tone="success">
+                    Succeeded 24h: {summary.deliveriesLast24h.succeeded}
+                  </StatusBadge>
+                  <StatusBadge tone={summary.deliveriesLast24h.failed > 0 ? 'danger' : 'neutral'}>
+                    Failed 24h: {summary.deliveriesLast24h.failed}
+                  </StatusBadge>
                 </div>
-                <div className="overview-ws-links">
-                  <Link className="button button-small button-outline" to={`/workspaces/${ws.id}`}>
-                    Applications
-                  </Link>
-                  <Link
-                    className="button button-small button-outline"
-                    to={`/inspector?workspaceId=${ws.id}`}
-                  >
-                    Inspector
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+                {(summary.attentionDeliveries ?? []).length > 0 ? (
+                  <ul className="overview-ws-list" aria-label="Deliveries needing attention">
+                    {(summary.attentionDeliveries ?? []).map((item) => (
+                      <li key={item.id} className="overview-ws-item">
+                        <div>
+                          <strong>{item.eventType}</strong>{' '}
+                          <span className="vw-ws-meta">
+                            {item.applicationName} → {item.endpointName} ({item.attemptCount}/
+                            {item.maxAttempts})
+                          </span>
+                        </div>
+                        <div className="overview-ws-links">
+                          <StatusBadge tone={item.status === 'FAILED' ? 'danger' : 'warning'}>
+                            {item.lastErrorCategory ?? item.status}
+                          </StatusBadge>
+                          <Link
+                            className="button button-small button-outline"
+                            to={`/inspector?workspaceId=${summary.workspaceId}&applicationId=${item.applicationId}&deliveryId=${item.id}`}
+                          >
+                            Inspect
+                          </Link>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+            <ul className="overview-ws-list">
+              {workspaces.slice(0, 6).map((ws) => (
+                <li key={ws.id} className="overview-ws-item">
+                  <div>
+                    <strong>{ws.name}</strong> <code>{ws.slug}</code>
+                  </div>
+                  <div className="overview-ws-links">
+                    <Link
+                      className="button button-small button-outline"
+                      to={`/workspaces/${ws.id}`}
+                    >
+                      Applications
+                    </Link>
+                    <Link
+                      className="button button-small button-outline"
+                      to={`/inspector?workspaceId=${ws.id}`}
+                    >
+                      Inspector
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
       <section className="section-block" aria-labelledby="principles-title">
@@ -228,11 +358,11 @@ export default function OverviewPage() {
       </section>
       <section className="foundation-strip" aria-labelledby="foundation-title">
         <div>
-          <p className="micro-label">BATCH 1 / ENGINEERING FOUNDATION</p>
-          <h2 id="foundation-title">The first layer is intentional.</h2>
+          <p className="micro-label">PLATFORM FOUNDATION</p>
+          <h2 id="foundation-title">Every invariant stays inspectable.</h2>
           <p>
-            Versioned contracts. A modular backend. A real database. A design system with a point of
-            view.
+            Versioned contracts, bounded Netty DNS pinning, leased delivery workers, and a WCAG 2.2
+            AA Aurora Instrument interface.
           </p>
         </div>
         <div className="foundation-tags">

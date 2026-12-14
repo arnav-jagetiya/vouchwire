@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Vouchwire · Aurora Instrument / Aurora Instrument
-   Layer 1 primitives → Layer 2 semantic → Layer 3 component.
+   Vouchwire · Aurora Instrument
+   Strict two-layer token system per Playbook Module 12:
+   Layer 1 primitives → Layer 2 semantic tokens.
    Grounds are selected with data-palette (abyssal|glacier) × data-theme
    (light|dark). Solar Ember stays reserved and is intentionally absent.
    ========================================================================== */
@@ -118,38 +119,10 @@
   --shadow-panel: 0 20px 60px rgb(2 4 12 / 0.55);
   --shadow-glow: 0 0 80px rgb(112 83 220 / 0.16);
   --backdrop: rgb(3 5 12 / 0.72);
+  --bg-overlay: var(--backdrop);
 
   /* ------------------------------------------------------------------------
-     Layer 2 · aliases — legacy names consumed by the existing stylesheet.
-     Remove screen by screen as components move to semantic tokens.
-     ------------------------------------------------------------------------ */
-  --canvas: var(--bg-canvas);
-  --canvas-raised: var(--bg-inset);
-  --surface: var(--bg-surface);
-  --surface-raised: var(--bg-raised);
-  --surface-hover: var(--bg-hover);
-  --surface-inset: var(--bg-inset);
-  --line: var(--border-subtle);
-  --line-strong: var(--border-interactive);
-  --text: var(--text-primary);
-  --text-muted: var(--text-faint);
-  --violet: var(--accent);
-  --violet-strong: var(--accent-strong);
-  --violet-soft: var(--accent-soft);
-  --teal: var(--signal);
-  --teal-strong: var(--signal-strong);
-  --teal-soft: var(--signal-soft);
-  --amber: var(--status-warning);
-  --amber-soft: var(--status-warning-tint);
-  --blue: var(--status-info);
-  --blue-soft: var(--status-info-tint);
-  --danger: var(--status-danger);
-  --danger-soft: var(--status-danger-tint);
-  --success: var(--status-success);
-  --focus: var(--focus-ring);
-
-  /* ------------------------------------------------------------------------
-     Typography · Geist Sans + Geist Mono (self-hosted via Fontsource)
+     Layer 2 · semantic typography, layout, spacing & motion roles
      ------------------------------------------------------------------------ */
   --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-mono:
@@ -164,20 +137,21 @@
   --type-h2: 1.5rem;
   --type-h1: 2rem;
   --type-hero: 2.5rem;
+  --type-marketing-hero: clamp(2.35rem, 4.8vw, 4.1rem);
   --leading-tight: 1.2;
   --leading-ui: 1.4;
   --leading-body: 1.5;
   --tracking-display: -0.02em;
   --tracking-heading: -0.01em;
 
-  /* Legacy type scale — preserved so existing screens do not shift. */
+  /* Fluid UI scale tokens */
   --text-xs: 0.6875rem;
   --text-sm: 0.8125rem;
   --text-md: 0.9375rem;
   --text-lg: 1.125rem;
   --text-xl: 1.5rem;
   --text-2xl: clamp(2rem, 3.2vw, 3.25rem);
-  --text-3xl: clamp(2.75rem, 5.8vw, 5.8rem);
+  --text-3xl: clamp(2.25rem, 4.4vw, 4.25rem);
 
   /* Spacing */
   --space-1: 0.25rem;
@@ -208,8 +182,10 @@
   --duration-slow: 400ms;
 
   /* ------------------------------------------------------------------------
-     Layer 3 · component tokens
+     Layer 2 · semantic — component & interaction dimensions
      ------------------------------------------------------------------------ */
+  --target-dense: 1.5rem;
+  --target-min: 2.75rem;
   --control-height-sm: 2rem;
   --control-height: 2.5rem;
   --control-height-lg: 3rem;

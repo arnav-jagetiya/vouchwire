@@ -14,6 +14,8 @@ import {
   Boxes,
   ChevronRight,
   Compass,
+  FileText,
+  FlaskConical,
   Layers,
   Menu,
   Search,
@@ -31,9 +33,11 @@ const CommandPalette = lazy(() =>
 );
 
 const navigation = [
-  { to: '/', label: 'Overview', icon: Compass, end: true },
+  { to: '/console', label: 'Overview', icon: Compass, end: true },
   { to: '/inspector', label: 'Delivery Inspector', icon: Boxes, end: false },
   { to: '/workspaces', label: 'Workspaces', icon: Layers, end: false },
+  { to: '/playground', label: 'Playground', icon: FlaskConical, end: false },
+  { to: '/docs', label: 'Docs', icon: FileText, end: false },
   { to: '/architecture', label: 'Architecture', icon: BookOpen, end: false },
 ];
 
@@ -64,7 +68,7 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
       <RouteAnnouncer />
       <aside className={`sidebar ${navigationOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
-          <Link to="/" className="brand" aria-label="Vouchwire overview">
+          <Link to="/console" className="brand" aria-label="Vouchwire overview">
             <span className="brand-symbol" aria-hidden="true">
               <span />
               <span />
@@ -109,7 +113,7 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
             </Link>
           </div>
           <div className="sidebar-meta">
-            <span className="online-dot" /> Local development{' '}
+            <span className="online-dot" aria-hidden="true" /> Event operations{' '}
             <span className="meta-divider">/</span> v0.1.0
           </div>
         </div>

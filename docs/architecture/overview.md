@@ -2,7 +2,7 @@
 
 **Project tier:** Tier 3  
 **Current environment:** Local Development  
-**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md)
+**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md)
 
 ## 1. Conceptual architecture
 
@@ -16,7 +16,7 @@ Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWE
 flowchart LR
   B["React SPA (Console & Inspector)"] -->|/api/v1 sessions, ops, admin| A[Vouchwire API modular monolith]
   P_APP[Producer Client] -->|"POST /api/v1/events (Bearer vwk_live_)"| A
-  A -->|JDBC / Flyway V1-V10| P[(PostgreSQL — schema nexora)]
+  A -->|JDBC / Flyway V1-V11| P[(PostgreSQL — schema nexora)]
   W[Independent delivery worker] -->|SKIP LOCKED claims & fenced attempts| P
   W -->|Bounded Netty DNS + IP-pinned HTTPS| E[Customer endpoints]
 ```
@@ -86,7 +86,7 @@ Bounded collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/
 
 - **API:** Spring Boot on port 8080; Actuator liveness and database-backed readiness.
 - **Worker:** separate non-web Java process; executes bounded delivery concurrency, lease reaper, and outbound HTTP dispatch when `vouchwire.delivery.worker.enabled=true` and `B0_SECRET_ENCRYPTION_KEY` is provided (defaults to disabled `false` for safety).
-- **PostgreSQL:** authoritative store; retains the internal `nexora` PostgreSQL schema namespace across forward-only Flyway migrations `V1`–`V10` per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), tested on real PostgreSQL.
+- **PostgreSQL:** authoritative store; retains the internal `nexora` PostgreSQL schema namespace across forward-only Flyway migrations `V1`–`V11` per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md) and [ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md), tested on real PostgreSQL.
 - **Web:** production assets are served by an unprivileged nginx container with security headers and `/api/v1` reverse proxying; development uses the Vite dev server (Compose profile `dev`) with `/api` and `/actuator` proxying, and production assets are checked with a Vite build.
 - **Compose:** one local network, a persistent PostgreSQL volume, non-root application containers, and health dependencies. (Demo stack `compose.demo.yaml` runs strictly isolated with an `internal: true` egress network and zero demo classes in production images.)
 

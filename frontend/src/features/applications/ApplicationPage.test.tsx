@@ -124,7 +124,9 @@ describe('ApplicationPage', () => {
     );
     expect(screen.getByRole('button', { name: /Revalidate & Activate/i })).toBeInTheDocument();
 
-    expect(screen.getByRole('tab', { name: 'Audit Log (1+)' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /Audit Log\s*\(?1\+/i })).toBeInTheDocument(),
+    );
     await user.click(screen.getByRole('button', { name: 'Secrets & subs' }));
     const retireBtn = await screen.findByRole('button', { name: 'Retire' });
     expect(retireBtn).toBeDisabled();
@@ -162,5 +164,86 @@ describe('ApplicationPage', () => {
     expect(
       screen.getByText(/API key issuance, rotation, and revocation require workspace/i),
     ).toBeInTheDocument();
+  });
+
+  it('supports Events Browser, Endpoint Edit (PATCH), Test Ping, and delete ConfirmDialog', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'listMembers').mockResolvedValue([
+      {
+        userId: 'u-1',
+        username: 'alice',
+        displayName: 'Alice',
+        role: 'OWNER',
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    vi.spyOn(api, 'getApplicationSummary').mockResolvedValue({
+      applicationId: 'app-1',
+      activeEndpoints: 1,
+      pausedEndpoints: 0,
+      disabledEndpoints: 1,
+      eventsLast24h: 14,
+      lastEventAt: '2026-12-10T10:00:00Z',
+      deliveriesLast24h: { total: 20, pending: 1, inFlight: 0, succeeded: 18, failed: 1 },
+    });
+    const pingSpy = vi.spyOn(api, 'pingEndpoint').mockResolvedValue({
+      reachable: true,
+      statusCode: 200,
+      latencyMs: 32,
+      errorCategory: null,
+    });
+    const updateSpy = vi.spyOn(api, 'updateEndpoint').mockResolvedValue({
+      ...SECURITY_DISABLED_ENDPOINT,
+      name: 'Renamed hook',
+    });
+    vi.spyOn(api, 'listEvents').mockResolvedValue({
+      items: [
+        {
+          id: 'evt-99',
+          eventType: 'invoice.paid',
+          contentType: 'application/json',
+          receivedAt: '2026-12-10T10:00:00Z',
+          retryHorizonAt: '2026-12-11T10:00:00Z',
+          payloadSizeBytes: 128,
+          payloadSha256: 'abc',
+          payloadPurged: false,
+          payloadPurgedAt: null,
+          deliveryCount: 1,
+          failedCount: 0,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    });
+
+    renderConsole();
+
+    await waitFor(() => expect(screen.getByText(/Events 24h: 14/i)).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Test Ping' }));
+    await waitFor(() => expect(pingSpy).toHaveBeenCalledWith('ws-1', 'app-1', 'ep-1'));
+    expect(screen.getByText(/Ping HTTP 200 \(32ms\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const nameInput = screen.getByLabelText('Endpoint name', { selector: '#edit-ep-name-ep-1' });
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Renamed hook');
+    await user.click(screen.getByRole('button', { name: 'Save endpoint' }));
+    await waitFor(() =>
+      expect(updateSpy).toHaveBeenCalledWith('ws-1', 'app-1', 'ep-1', {
+        name: 'Renamed hook',
+        url: 'https://hooks.example.com/orders',
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('tab', { name: /^Events/i }));
+    await waitFor(() => expect(screen.getByText('invoice.paid')).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Inspect deliveries' })).toHaveAttribute(
+      'href',
+      '/inspector?workspaceId=ws-1&applicationId=app-1&eventId=evt-99',
+    );
   });
 });

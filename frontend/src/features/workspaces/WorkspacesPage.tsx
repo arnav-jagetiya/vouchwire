@@ -10,6 +10,7 @@ import {
   type WorkspaceDto,
 } from '../../lib/api';
 import { PageHeader } from '../../components/PageHeader';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { notifyWorkspacesChanged } from '../../lib/workspace-events';
 import { useSession } from '../session/session-context';
 
@@ -32,7 +33,10 @@ export function WorkspacesPage() {
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [renameBusyId, setRenameBusyId] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<WorkspaceDto | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -94,34 +98,41 @@ export function WorkspacesPage() {
   }
 
   async function onRename(workspace: WorkspaceDto) {
-    setCreateBanner(null);
+    const trimmed = editName.trim();
+    if (!trimmed) {
+      setRenameError('Workspace name is required.');
+      return;
+    }
+    setRenameError(null);
+    setRenameBusyId(workspace.id);
     try {
-      await renameWorkspace(workspace.id, editName.trim());
+      await renameWorkspace(workspace.id, trimmed);
       setEditingId(null);
       notifyWorkspacesChanged();
       refresh();
     } catch (error) {
       if (isSessionExpired(error)) reportExpired();
       else
-        setCreateBanner(
+        setRenameError(
           error instanceof ApiClientError && error.message
             ? error.message
             : 'The workspace could not be renamed.',
         );
+    } finally {
+      setRenameBusyId(null);
     }
   }
 
-  async function onDelete(workspace: WorkspaceDto) {
-    if (confirmDeleteId !== workspace.id) {
-      setConfirmDeleteId(workspace.id);
-      return;
-    }
-    setConfirmDeleteId(null);
+  async function onConfirmDelete() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeleteBusy(true);
     setCreateBanner(null);
     try {
-      await deleteWorkspace(workspace.id);
+      await deleteWorkspace(target.id);
       const selected = window.localStorage.getItem('vouchwire-workspace');
-      if (selected === workspace.id) window.localStorage.removeItem('vouchwire-workspace');
+      if (selected === target.id) window.localStorage.removeItem('vouchwire-workspace');
+      setDeleteTarget(null);
       notifyWorkspacesChanged();
       refresh();
     } catch (error) {
@@ -132,6 +143,9 @@ export function WorkspacesPage() {
             ? error.message
             : 'The workspace could not be deleted.',
         );
+      setDeleteTarget(null);
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -185,29 +199,49 @@ export function WorkspacesPage() {
                   </p>
                   {editingId === workspace.id ? (
                     <form
-                      className="vw-inline-form"
+                      className="vw-form"
+                      noValidate
                       onSubmit={(event) => {
                         event.preventDefault();
                         void onRename(workspace);
                       }}
                     >
-                      <label htmlFor={`rename-${workspace.id}`}>New name</label>
-                      <input
-                        id={`rename-${workspace.id}`}
-                        value={editName}
-                        onChange={(event) => setEditName(event.target.value)}
-                        required
-                      />
-                      <button type="submit" className="vw-button">
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        className="vw-button vw-button--secondary"
-                        onClick={() => setEditingId(null)}
-                      >
-                        Cancel
-                      </button>
+                      <div className="vw-inline-form">
+                        <label htmlFor={`rename-${workspace.id}`}>New name</label>
+                        <input
+                          id={`rename-${workspace.id}`}
+                          value={editName}
+                          onChange={(event) => setEditName(event.target.value)}
+                          aria-invalid={renameError ? true : undefined}
+                          aria-describedby={
+                            renameError ? `rename-error-${workspace.id}` : undefined
+                          }
+                          required
+                        />
+                        <button
+                          type="submit"
+                          className="vw-button"
+                          disabled={renameBusyId === workspace.id}
+                        >
+                          {renameBusyId === workspace.id ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          className="vw-button vw-button--secondary"
+                          disabled={renameBusyId === workspace.id}
+                          onClick={() => {
+                            setEditingId(null);
+                            setRenameError(null);
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      {renameError ? (
+                        <p className="vw-field-error" id={`rename-error-${workspace.id}`}>
+                          {renameError}
+                        </p>
+                      ) : null}
                     </form>
                   ) : (
                     <div className="vw-ws-actions">
@@ -224,36 +258,18 @@ export function WorkspacesPage() {
                         onClick={() => {
                           setEditingId(workspace.id);
                           setEditName(workspace.name);
+                          setRenameError(null);
                         }}
                       >
                         Rename
                       </button>
-                      {confirmDeleteId === workspace.id ? (
-                        <span className="vw-confirm">
-                          <button
-                            type="button"
-                            className="vw-button vw-button--danger"
-                            onClick={() => void onDelete(workspace)}
-                          >
-                            Confirm delete
-                          </button>
-                          <button
-                            type="button"
-                            className="vw-button vw-button--secondary"
-                            onClick={() => setConfirmDeleteId(null)}
-                          >
-                            Keep
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="vw-button vw-button--danger"
-                          onClick={() => void onDelete(workspace)}
-                        >
-                          Delete
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="vw-button vw-button--danger"
+                        onClick={() => setDeleteTarget(workspace)}
+                      >
+                        Delete
+                      </button>
                     </div>
                   )}
                 </li>
@@ -313,6 +329,15 @@ export function WorkspacesPage() {
           </form>
         </aside>
       </div>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={deleteTarget ? `Delete workspace “${deleteTarget.name}”?` : 'Delete workspace'}
+        description="Deleting a workspace removes its tenant shell when no delivery or event history exists. This cannot be undone."
+        confirmLabel="Delete workspace"
+        busy={deleteBusy}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void onConfirmDelete()}
+      />
     </div>
   );
 }
