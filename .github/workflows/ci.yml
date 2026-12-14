@@ -28,6 +28,8 @@ jobs:
           cache: maven
       - name: Verify backend
         run: mvn -B -ntp -f backend/pom.xml clean verify
+      - name: Install core artifacts for standalone demo seeder
+        run: mvn -B -ntp -f backend/pom.xml -pl core -am -DskipTests install
       - name: Verify demo seeder
         run: mvn -B -ntp -f demo/seeder/pom.xml verify
 
