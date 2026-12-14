@@ -60,7 +60,7 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow="WEBHOOK RELIABILITY / EVENT OPERATIONS"
         title="Clarity for every delivery"
-        description="NEXORA gives teams the evidence to know what happened, the context to understand what went wrong, and the confidence to recover well."
+        description="Vouchwire gives teams the evidence to know what happened, the context to understand what went wrong, and the confidence to recover well."
         marker="01"
         actions={
           <>

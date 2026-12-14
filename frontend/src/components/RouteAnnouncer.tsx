@@ -9,7 +9,7 @@ export function RouteAnnouncer() {
 
   useEffect(() => {
     const name = routeTitle(location.pathname);
-    document.title = `${name} · NEXORA`;
+    document.title = `${name} · Vouchwire`;
     if (announcementRef.current) announcementRef.current.textContent = `${name} loaded`;
     document.getElementById('page-title')?.focus({ preventScroll: true });
   }, [location.pathname]);

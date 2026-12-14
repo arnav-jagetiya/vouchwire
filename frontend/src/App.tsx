@@ -39,11 +39,17 @@ const SettingsPage = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="route-fallback" role="status">
-      <span className="loading-bar" />
-      <h1 className="route-fallback-title">
-        Loading workspace<span className="sr-only">Please wait</span>
-      </h1>
+    <div className="page route-fallback-page" role="status" aria-label="Loading view">
+      <div className="route-fallback">
+        <span className="loading-bar" aria-hidden="true" />
+        <h1 id="page-title" className="route-fallback-title">
+          Loading workspace<span className="sr-only">Please wait</span>
+        </h1>
+      </div>
+      <div className="panel console-skeleton" aria-hidden="true">
+        <div className="skeleton-bar" />
+        <div className="skeleton-bar skeleton-bar--lg" />
+      </div>
     </div>
   );
 }

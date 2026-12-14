@@ -1,6 +1,6 @@
 spring:
   application:
-    name: nexora-api
+    name: vouchwire-api
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
@@ -23,11 +23,11 @@ spring:
       max-file-size: 1MB
       max-request-size: 1MB
 
-nexora:
+vouchwire:
   auth:
     # Browser sessions are HttpOnly cookies carrying opaque database-bound tokens.
     # cookie-secure must stay true outside local development (see application-local.yml).
-    cookie-name: nexora_session
+    cookie-name: vouchwire_session
     cookie-secure: ${AUTH_COOKIE_SECURE:true}
     session-idle-minutes: ${AUTH_SESSION_IDLE_MINUTES:30}
     session-absolute-hours: ${AUTH_SESSION_ABSOLUTE_HOURS:12}

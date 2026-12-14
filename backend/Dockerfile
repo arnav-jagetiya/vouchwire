@@ -17,7 +17,7 @@ FROM eclipse-temurin:21-jre-alpine
 RUN apk add --no-cache curl
 WORKDIR /app
 ARG APP_MODULE=api
-COPY --from=build /workspace/${APP_MODULE}/target/*.jar /app/nexora.jar
+COPY --from=build /workspace/${APP_MODULE}/target/*.jar /app/vouchwire.jar
 USER 10001:10001
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/nexora.jar"]
+ENTRYPOINT ["java", "-jar", "/app/vouchwire.jar"]

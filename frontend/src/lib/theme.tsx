@@ -3,8 +3,8 @@ import type { PropsWithChildren } from 'react';
 import { ThemeContext } from './theme-context';
 import type { Palette, ResolvedTheme, ThemePreference } from './theme-context';
 
-const THEME_STORAGE_KEY = 'nexora-theme';
-const PALETTE_STORAGE_KEY = 'nexora-palette';
+const THEME_STORAGE_KEY = 'vouchwire-theme';
+const PALETTE_STORAGE_KEY = 'vouchwire-palette';
 
 const groundCanvas: Record<Palette, Record<ResolvedTheme, string>> = {
   abyssal: { dark: '#080a16', light: '#f6f7fc' },

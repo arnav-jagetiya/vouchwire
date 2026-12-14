@@ -16,6 +16,7 @@ import {
   type WorkspaceMemberDto,
   type WorkspaceRole,
 } from '../../lib/api';
+import { PageHeader } from '../../components/PageHeader';
 import { useSession } from '../session/session-context';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -53,7 +54,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
 
   useEffect(() => {
     if (!workspaceId) return;
-    window.localStorage.setItem('nexora-workspace', workspaceId);
+    window.localStorage.setItem('vouchwire-workspace', workspaceId);
     const controller = new AbortController();
     Promise.all([
       listApplications(workspaceId, controller.signal),
@@ -108,7 +109,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
         if (Object.keys(mapped).length > 0) setAppErrors(mapped);
         else setActionBanner(error.message || 'The application could not be registered.');
       } else {
-        setActionBanner('NEXORA could not be reached. Please try again.');
+        setActionBanner('Vouchwire could not be reached. Please try again.');
       }
     } finally {
       setCreating(false);
@@ -212,280 +213,331 @@ export function WorkspacePage({ user }: { user: UserDto }) {
 
   if (pageState.kind === 'loading') {
     return (
-      <>
-        <h1 id="page-title">Workspace</h1>
-        <p className="nex-note" role="status">
-          Loading workspace…
-        </p>
-      </>
+      <div className="page page-workspace">
+        <PageHeader
+          eyebrow="WORKSPACE TENANT"
+          title="Workspace"
+          description="Loading applications, memberships, and role boundaries…"
+          marker="02"
+        />
+        <div className="panel console-skeleton" role="status" aria-label="Loading workspace">
+          <div className="skeleton-bar" />
+          <div className="skeleton-bar skeleton-bar--lg" />
+        </div>
+      </div>
     );
   }
 
   if (pageState.kind === 'not-found') {
     return (
-      <>
-        <h1 id="page-title">Workspace</h1>
-        <div className="nex-empty-state">
+      <div className="page page-workspace">
+        <PageHeader
+          eyebrow="WORKSPACE TENANT"
+          title="Workspace"
+          description="This workspace either does not exist or belongs to another tenant you cannot access."
+          marker="02"
+          actions={
+            <Link className="button button-outline" to="/workspaces">
+              All workspaces
+            </Link>
+          }
+        />
+        <div className="panel vw-empty-state">
           <h2>Workspace not found</h2>
-          <p>It either does not exist or belongs to another tenant you cannot access.</p>
-          <Link to="/workspaces">Back to all workspaces</Link>
+          <p>Select another workspace from your directory to continue.</p>
+          <Link className="button button-primary" to="/workspaces">
+            Back to all workspaces
+          </Link>
         </div>
-      </>
+      </div>
     );
   }
 
   if (pageState.kind === 'error') {
     return (
-      <>
-        <h1 id="page-title">Workspace</h1>
-        <div className="nex-banner nex-banner--error" role="alert">
+      <div className="page page-workspace">
+        <PageHeader
+          eyebrow="WORKSPACE TENANT"
+          title="Workspace"
+          description="Could not load workspace details."
+          marker="02"
+        />
+        <div className="vw-banner vw-banner--error" role="alert">
           <p>
             {pageState.message}
             {pageState.correlationId ? (
-              <span className="nex-correlation"> Reference: {pageState.correlationId}</span>
+              <span className="vw-correlation"> Reference: {pageState.correlationId}</span>
             ) : null}
           </p>
-          <button type="button" className="nex-button" onClick={refresh}>
+          <button type="button" className="vw-button" onClick={refresh}>
             Try again
           </button>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
-      <h1 id="page-title">Workspace</h1>
-      <p className="nex-lede">
-        Your role here: <strong>{myRole ?? 'none (membership pending)'}</strong>{' '}
-        <Link to="/workspaces">All workspaces</Link>
-      </p>
+    <div className="page page-workspace">
+      <PageHeader
+        eyebrow="WORKSPACE TENANT"
+        title="Workspace"
+        description={`Your role here: ${myRole ?? 'none (membership pending)'}. Applications, API keys, and endpoints are isolated inside this workspace.`}
+        marker="02"
+        actions={
+          <Link className="button button-outline" to="/workspaces">
+            All workspaces
+          </Link>
+        }
+      />
 
       {actionBanner ? (
-        <div className="nex-banner nex-banner--error" role="alert">
+        <div className="vw-banner vw-banner--error" role="alert">
           <p>{actionBanner}</p>
         </div>
       ) : null}
 
-      <section className="nex-section" aria-labelledby="apps-heading">
-        <h2 id="apps-heading">Applications</h2>
-        {pageState.applications.length === 0 ? (
-          <p className="nex-note">No applications registered in this workspace yet.</p>
-        ) : (
-          <ul className="nex-app-list">
-            {pageState.applications.map((application) => (
-              <li key={application.id} className="nex-app-row">
-                {editingAppId === application.id ? (
-                  <form
-                    className="nex-inline-form"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void onSaveEdit(application);
-                    }}
-                  >
-                    <label htmlFor={`app-name-${application.id}`}>Name</label>
-                    <input
-                      id={`app-name-${application.id}`}
-                      value={editName}
-                      onChange={(event) => setEditName(event.target.value)}
-                      required
-                    />
-                    <label htmlFor={`app-slug-${application.id}`}>Slug</label>
-                    <input
-                      id={`app-slug-${application.id}`}
-                      value={editSlug}
-                      onChange={(event) => setEditSlug(event.target.value)}
-                      pattern={SLUG_PATTERN.source}
-                      required
-                    />
-                    <button type="submit" className="nex-button">
-                      Save
-                    </button>
+      <div className="console-grid">
+        <div className="console-main-stack">
+          <section className="panel vw-panel" aria-labelledby="apps-heading">
+            <div className="panel-head-inline">
+              <h2 id="apps-heading">Applications</h2>
+              <span className="meta-pill tabular-nums">
+                {pageState.applications.length} registered
+              </span>
+            </div>
+            {pageState.applications.length === 0 ? (
+              <p className="vw-note">No applications registered in this workspace yet.</p>
+            ) : (
+              <ul className="vw-app-list">
+                {pageState.applications.map((application) => (
+                  <li key={application.id} className="vw-app-row">
+                    {editingAppId === application.id ? (
+                      <form
+                        className="vw-inline-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void onSaveEdit(application);
+                        }}
+                      >
+                        <label htmlFor={`app-name-${application.id}`}>Name</label>
+                        <input
+                          id={`app-name-${application.id}`}
+                          value={editName}
+                          onChange={(event) => setEditName(event.target.value)}
+                          required
+                        />
+                        <label htmlFor={`app-slug-${application.id}`}>Slug</label>
+                        <input
+                          id={`app-slug-${application.id}`}
+                          value={editSlug}
+                          onChange={(event) => setEditSlug(event.target.value)}
+                          pattern={SLUG_PATTERN.source}
+                          required
+                        />
+                        <button type="submit" className="vw-button">
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          className="vw-button vw-button--secondary"
+                          onClick={() => setEditingAppId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <span className="vw-app-name">
+                          <Link
+                            className="text-link"
+                            to={`/workspaces/${workspaceId}/applications/${application.id}`}
+                          >
+                            {application.name}
+                          </Link>{' '}
+                          <code>{application.slug}</code>{' '}
+                          <span
+                            className={application.enabled ? 'vw-badge vw-badge--on' : 'vw-badge'}
+                          >
+                            {application.enabled ? 'enabled' : 'disabled'}
+                          </span>
+                        </span>
+                        <span className="vw-app-actions">
+                          <Link
+                            className="vw-button vw-button--secondary"
+                            to={`/workspaces/${workspaceId}/applications/${application.id}`}
+                          >
+                            Open console
+                          </Link>
+                          <Link
+                            className="vw-button vw-button--secondary"
+                            to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}`}
+                          >
+                            Inspect
+                          </Link>
+                          {canManage ? (
+                            <>
+                              <button
+                                type="button"
+                                className="vw-button vw-button--secondary"
+                                onClick={() => void onToggleEnabled(application)}
+                              >
+                                {application.enabled ? 'Disable' : 'Enable'}
+                              </button>
+                              <button
+                                type="button"
+                                className="vw-button vw-button--secondary"
+                                onClick={() => {
+                                  setEditingAppId(application.id);
+                                  setEditName(application.name);
+                                  setEditSlug(application.slug);
+                                }}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="vw-button vw-button--danger"
+                                onClick={() => void onDeleteApplication(application)}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          ) : null}
+                        </span>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel vw-panel" aria-labelledby="members-heading">
+            <div className="panel-head-inline">
+              <h2 id="members-heading">Members</h2>
+              <span className="meta-pill tabular-nums">{pageState.members.length} members</span>
+            </div>
+            <ul className="vw-member-list">
+              {pageState.members.map((member) => (
+                <li key={member.userId} className="vw-member-row">
+                  <span>
+                    {member.displayName} (@{member.username}) — <strong>{member.role}</strong>
+                  </span>
+                  {myRole === 'OWNER' && member.userId !== user.id ? (
                     <button
                       type="button"
-                      className="nex-button nex-button--secondary"
-                      onClick={() => setEditingAppId(null)}
+                      className="vw-button vw-button--danger"
+                      onClick={() => void onRevokeMember(member)}
                     >
-                      Cancel
+                      Remove
                     </button>
-                  </form>
-                ) : (
-                  <>
-                    <span className="nex-app-name">
-                      <Link
-                        className="text-link"
-                        to={`/workspaces/${workspaceId}/applications/${application.id}`}
-                      >
-                        {application.name}
-                      </Link>{' '}
-                      <code>{application.slug}</code>{' '}
-                      <span
-                        className={application.enabled ? 'nex-badge nex-badge--on' : 'nex-badge'}
-                      >
-                        {application.enabled ? 'enabled' : 'disabled'}
-                      </span>
-                    </span>
-                    <span className="nex-app-actions">
-                      <Link
-                        className="nex-button nex-button--secondary"
-                        to={`/workspaces/${workspaceId}/applications/${application.id}`}
-                      >
-                        Open console
-                      </Link>
-                      <Link
-                        className="nex-button nex-button--secondary"
-                        to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}`}
-                      >
-                        Inspect
-                      </Link>
-                      {canManage ? (
-                        <>
-                          <button
-                            type="button"
-                            className="nex-button nex-button--secondary"
-                            onClick={() => void onToggleEnabled(application)}
-                          >
-                            {application.enabled ? 'Disable' : 'Enable'}
-                          </button>
-                          <button
-                            type="button"
-                            className="nex-button nex-button--secondary"
-                            onClick={() => {
-                              setEditingAppId(application.id);
-                              setEditName(application.name);
-                              setEditSlug(application.slug);
-                            }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="nex-button nex-button--danger"
-                            onClick={() => void onDeleteApplication(application)}
-                          >
-                            Delete
-                          </button>
-                        </>
-                      ) : null}
-                    </span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
 
-        {canManage ? (
-          <form className="nex-form" onSubmit={onCreateApplication} aria-busy={creating} noValidate>
-            <h3>Register an application</h3>
-            <div className="nex-field">
-              <label htmlFor="new-app-name">Name</label>
-              <input
-                id="new-app-name"
-                value={appName}
-                onChange={(event) => setAppName(event.target.value)}
-                aria-invalid={appErrors.name ? true : undefined}
-                aria-describedby={appErrors.name ? 'new-app-name-error' : undefined}
-                required
-              />
-              {appErrors.name ? (
-                <p className="nex-field-error" id="new-app-name-error">
-                  {appErrors.name}
-                </p>
-              ) : null}
-            </div>
-            <div className="nex-field">
-              <label htmlFor="new-app-slug">Slug</label>
-              <input
-                id="new-app-slug"
-                value={appSlug}
-                onChange={(event) => setAppSlug(event.target.value)}
-                pattern={SLUG_PATTERN.source}
-                aria-invalid={appErrors.slug ? true : undefined}
-                aria-describedby={appErrors.slug ? 'new-app-slug-error' : 'new-app-slug-help'}
-                required
-              />
-              {appErrors.slug ? (
-                <p className="nex-field-error" id="new-app-slug-error">
-                  {appErrors.slug}
-                </p>
-              ) : (
-                <p className="nex-field-help" id="new-app-slug-help">
-                  Lowercase letters, digits and single dashes.
-                </p>
-              )}
-            </div>
-            <button type="submit" className="nex-button" disabled={creating}>
-              {creating ? 'Registering…' : 'Register application'}
-            </button>
-          </form>
-        ) : (
-          <p className="nex-note">
-            Only owners and maintainers can register or modify applications.
-          </p>
-        )}
-      </section>
-
-      <section className="nex-section" aria-labelledby="members-heading">
-        <h2 id="members-heading">Members</h2>
-        <ul className="nex-member-list">
-          {pageState.members.map((member) => (
-            <li key={member.userId} className="nex-member-row">
-              <span>
-                {member.displayName} (@{member.username}) — <strong>{member.role}</strong>
-              </span>
-              {myRole === 'OWNER' && member.userId !== user.id ? (
-                <button
-                  type="button"
-                  className="nex-button nex-button--danger"
-                  onClick={() => void onRevokeMember(member)}
-                >
-                  Remove
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-
-        {myRole === 'OWNER' ? (
-          <form className="nex-form" onSubmit={onGrantMember} noValidate>
-            <h3>Add a member</h3>
-            {memberBanner ? (
-              <div className="nex-banner nex-banner--error" role="alert">
-                <p>{memberBanner}</p>
+        <aside
+          className="panel console-side-form vw-workspace-side"
+          aria-label="Tenant administration"
+        >
+          {canManage ? (
+            <form
+              className="vw-form"
+              onSubmit={onCreateApplication}
+              aria-busy={creating}
+              noValidate
+            >
+              <h3>Register an application</h3>
+              <div className="vw-field">
+                <label htmlFor="new-app-name">Name</label>
+                <input
+                  id="new-app-name"
+                  value={appName}
+                  onChange={(event) => setAppName(event.target.value)}
+                  aria-invalid={appErrors.name ? true : undefined}
+                  aria-describedby={appErrors.name ? 'new-app-name-error' : undefined}
+                  required
+                />
+                {appErrors.name ? (
+                  <p className="vw-field-error" id="new-app-name-error">
+                    {appErrors.name}
+                  </p>
+                ) : null}
               </div>
-            ) : null}
-            <div className="nex-field">
-              <label htmlFor="member-username">Username</label>
-              <input
-                id="member-username"
-                value={memberUsername}
-                onChange={(event) => setMemberUsername(event.target.value)}
-                required
-              />
+              <div className="vw-field">
+                <label htmlFor="new-app-slug">Slug</label>
+                <input
+                  id="new-app-slug"
+                  value={appSlug}
+                  onChange={(event) => setAppSlug(event.target.value)}
+                  pattern={SLUG_PATTERN.source}
+                  aria-invalid={appErrors.slug ? true : undefined}
+                  aria-describedby={appErrors.slug ? 'new-app-slug-error' : 'new-app-slug-help'}
+                  required
+                />
+                {appErrors.slug ? (
+                  <p className="vw-field-error" id="new-app-slug-error">
+                    {appErrors.slug}
+                  </p>
+                ) : (
+                  <p className="vw-field-help" id="new-app-slug-help">
+                    Lowercase letters, digits and single dashes.
+                  </p>
+                )}
+              </div>
+              <button type="submit" className="vw-button" disabled={creating}>
+                {creating ? 'Registering…' : 'Register application'}
+              </button>
+            </form>
+          ) : (
+            <p className="vw-note">
+              Only owners and maintainers can register or modify applications.
+            </p>
+          )}
+
+          {myRole === 'OWNER' ? (
+            <form className="vw-form vw-side-divider" onSubmit={onGrantMember} noValidate>
+              <h3>Add a member</h3>
+              {memberBanner ? (
+                <div className="vw-banner vw-banner--error" role="alert">
+                  <p>{memberBanner}</p>
+                </div>
+              ) : null}
+              <div className="vw-field">
+                <label htmlFor="member-username">Username</label>
+                <input
+                  id="member-username"
+                  value={memberUsername}
+                  onChange={(event) => setMemberUsername(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="vw-field">
+                <label htmlFor="member-role">Role</label>
+                <select
+                  id="member-role"
+                  value={memberRole}
+                  onChange={(event) => setMemberRole(event.target.value as WorkspaceRole)}
+                >
+                  <option value="OWNER">Owner</option>
+                  <option value="MAINTAINER">Maintainer</option>
+                  <option value="VIEWER">Viewer</option>
+                </select>
+              </div>
+              <button type="submit" className="vw-button">
+                Add member
+              </button>
+            </form>
+          ) : memberBanner ? (
+            <div className="vw-banner vw-banner--error" role="alert">
+              <p>{memberBanner}</p>
             </div>
-            <div className="nex-field">
-              <label htmlFor="member-role">Role</label>
-              <select
-                id="member-role"
-                value={memberRole}
-                onChange={(event) => setMemberRole(event.target.value as WorkspaceRole)}
-              >
-                <option value="OWNER">Owner</option>
-                <option value="MAINTAINER">Maintainer</option>
-                <option value="VIEWER">Viewer</option>
-              </select>
-            </div>
-            <button type="submit" className="nex-button">
-              Add member
-            </button>
-          </form>
-        ) : memberBanner ? (
-          <div className="nex-banner nex-banner--error" role="alert">
-            <p>{memberBanner}</p>
-          </div>
-        ) : null}
-      </section>
-    </>
+          ) : null}
+        </aside>
+      </div>
+    </div>
   );
 }

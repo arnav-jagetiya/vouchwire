@@ -1,6 +1,6 @@
-# NEXORA engineering lessons and anti-patterns register
+# Vouchwire (formerly NEXORA) engineering lessons and anti-patterns register
 
-Entries preserve the canonical distinction between observed evidence, inferred risk, and recommendation. References identify working-tree evidence because Batch 1 has no commits.
+Entries preserve the canonical distinction between observed evidence, inferred risk, and recommendation. References identify working-tree/commit evidence across project milestones.
 
 ## Documented historical incidents / verified evidence
 
@@ -8,6 +8,8 @@ Entries preserve the canonical distinction between observed evidence, inferred r
 | --- | --- | --- | --- |
 | NX-LES-001 | 2026-12-09; uncommitted working tree | Provisional governance was drafted before the canonical Playbook archive was accessible. It was not claimed as Playbook-compliant and was reconciled only after all canonical source was read. | Block canonical governance/implementation until the supplied README, VERSION, modules, assets, and templates can actually be read. |
 | NX-LES-002 | 2026-12-09; attachment/filesystem inspection | An attachment link initially had no corresponding ZIP on disk. Filesystem and blob checks established the upload was inaccessible; no source content was inferred. | Verify archive bytes and entry inventory before claiming source inspection. |
+| NX-LES-003 | 2026-12-14; B3 package & config rebrand | An initial automated replacement intended for `.nexora` property/path identifiers matched PostgreSQL `FROM nexora.delivery` SQL table references (`nexora.delivery` -> `vouchwire.delivery`) because both shared a `.delivery` boundary. | Run post-refactor SQL schema boundary checks (`FROM|INTO|UPDATE|JOIN|TRUNCATE|TABLE|REFERENCES`) separately under Option A schema preservation, and update schema references only in targeted Java/XML tests. |
+| NX-LES-004 | 2026-12-14; B3 live Axe walkthrough | `scrollable-region-focusable` (`axe-core`) triggered on `<pre className="payload-pre">` in `InspectorPage` once real truncated payloads overflowed the `420px` height box during live demo inspection (missed when small E2E fixtures fit without scrollbars). | Keep `tabIndex={0}`, `role="region"`, and `aria-label` on scrollable code/payload frames, and run Axe scans on populated overflowing fixtures. |
 
 ## Inferred risks
 
@@ -39,6 +41,6 @@ Per the PO directive, the remediation pass fixed every High/Medium-High/Medium a
 | NX-DEF-006 | No route-level error boundary (D-14; `App.tsx`) | **Resolved in B2:** `ErrorBoundary.tsx` wraps protected routes in `App.tsx`, rendering an accessible `role="alert"` fallback with retry and safe Overview return link without leaking component internals. | Verified by `ErrorBoundaryAndModal.test.tsx`. |
 | NX-DEF-007 | XSRF cookie `Secure`-flag asymmetry (§4 residual) | **Open (deferred to pre-external deployment):** `CookieCsrfTokenRepository` derives `Secure` from `request.isSecure()`; under TLS termination without forwarded-header trust it would omit `Secure`. Non-secret double-submit token; local HTTP today. | First externally reachable deployment: `setCookieCustomizer` applying configured flag after proxy-header hardening. |
 | NX-DEF-008 | Breadcrumbs mislabel non-nav routes (§6; `AppShell.tsx`, `routes.ts`) | **Resolved in B1 checkpoint `a280a2e` & extended in B2:** `routeBreadcrumb()` / `routeTitle()` in `routes.ts` handle `/workspaces/*` and `/workspaces/:workspaceId/applications/:applicationId` (`Applications / Console`). | Verified by `AppShell.test.tsx` and `api.test.ts`. |
-| NX-DEF-009 | `localStorage` workspace id survives sign-out (§6; `SessionContext.tsx`) | **Resolved in B2:** `signOut()` and `reportExpired()` explicitly clear `window.localStorage.removeItem('nexora-workspace')`. | Verified by `SessionContext.tsx` review + E2E multi-account isolation flows. |
+| NX-DEF-009 | `localStorage` workspace id survives sign-out (§6; `SessionContext.tsx`) | **Resolved in B2 & updated in B3:** `signOut()` and `reportExpired()` explicitly clear `window.localStorage.removeItem('vouchwire-workspace')` (migrated from `nexora-workspace` in B3). | Verified by `SessionContext.tsx` review + E2E multi-account isolation flows. |
 | NX-DEF-010 | Dead `skipLinkTarget` prop (§6; `App.tsx`) | **Resolved in B1 checkpoint `a280a2e`:** Unused `skipLinkTarget` prop removed cleanly from `App.tsx` / `AppShell`. | Verified by strict `tsc -b` + `AppShell.test.tsx`. |
 | NX-DEF-011 | No client-side request timeout (§6; `frontend/src/lib/api.ts`) | **Resolved in B2:** `apiFetch` and `fetchReadiness` enforce a `15_000 ms` `AbortController` deadline, surfacing canonical `408 REQUEST_TIMEOUT` (`ApiClientError`) so forms/UI clear busy states cleanly. | Verified by `api.test.ts` (`aborts hung requests with REQUEST_TIMEOUT (NX-DEF-011)`). |

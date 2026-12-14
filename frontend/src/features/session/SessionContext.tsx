@@ -33,7 +33,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           message:
             error instanceof ApiClientError && error.message
               ? error.message
-              : 'NEXORA could not be reached.',
+              : 'Vouchwire could not be reached.',
         });
       });
     return () => controller.abort();
@@ -63,12 +63,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     }
-    window.localStorage.removeItem('nexora-workspace');
+    window.localStorage.removeItem('vouchwire-workspace');
     setState({ kind: 'anonymous', expired: false });
   }, []);
 
   const reportExpired = useCallback(() => {
-    window.localStorage.removeItem('nexora-workspace');
+    window.localStorage.removeItem('vouchwire-workspace');
     setState({ kind: 'anonymous', expired: true });
   }, []);
 
@@ -91,16 +91,16 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   if (state.kind === 'loading') {
     return (
-      <p className="nex-note" role="status">
+      <p className="vw-note" role="status">
         Checking your session…
       </p>
     );
   }
   if (state.kind === 'unreachable') {
     return (
-      <div className="nex-banner nex-banner--error" role="alert">
+      <div className="vw-banner vw-banner--error" role="alert">
         <p>{state.message}</p>
-        <button type="button" className="nex-button" onClick={retry}>
+        <button type="button" className="vw-button" onClick={retry}>
           Try again
         </button>
       </div>
@@ -122,14 +122,14 @@ export function SessionBar({ children }: { children?: ReactNode }) {
   const { user } = state;
 
   return (
-    <div className="nex-session-bar">
-      <span className="nex-session-user">
+    <div className="vw-session-bar">
+      <span className="vw-session-user">
         Signed in as <strong>{user.displayName}</strong> (@{user.username})
       </span>
       {children}
       <button
         type="button"
-        className="nex-button nex-button--secondary"
+        className="vw-button vw-button--secondary"
         onClick={() => {
           void signOut().then(() => navigate('/login'));
         }}

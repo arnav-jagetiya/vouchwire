@@ -20,7 +20,7 @@ export function routeBreadcrumb(pathname: string): RouteBreadcrumb {
   if (/^\/workspaces\/[^/]+$/.test(pathname)) {
     return { section: 'Workspaces', current: 'Workspace' };
   }
-  return { section: 'NEXORA', current: 'Not found' };
+  return { section: 'Vouchwire', current: 'Not found' };
 }
 
 const routeTitles: Record<string, string> = {

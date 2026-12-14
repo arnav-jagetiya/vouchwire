@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to NEXORA are recorded here. Unreleased work is not a release claim.
+All notable changes to Vouchwire (formerly NEXORA prior to B3) are recorded here. Unreleased work is not a release claim.
 
 ## [Unreleased]
 
@@ -14,8 +14,9 @@ All notable changes to NEXORA are recorded here. Unreleased work is not a releas
 - Post-audit remediation: workspace-owner invariant enforced by deferred constraint trigger (`V3`), transactional lock-first role changes, constant-time login handling, sliding-window rate limiting + JSON payload cap, unprivileged nginx frontend container.
 - B0.1–B0.2 foundation & ingestion (`V4`–`V6`): HttpOnly cookie sessions, API keys (`nxk_live_`), encrypted HTTPS endpoints, Standard Webhooks signing secrets, idempotent ingestion (`POST /api/v1/events`), and transactional delivery fanout.
 - B0.3 reliable delivery engine (`V7`): atomic `SKIP LOCKED` lease claiming, claim-version fencing, lease reaper (`ABANDONED` + `LATE_SEND` coexistence), immutable `event.retry_horizon_at` enforcement, graceful worker shutdown, and safe default `enabled=false`.
-- B0.4 secure outbound transport (`V8`, `ADR-0006`): shared `nexora-core`, IANA allocation/special-purpose fail-closed SSRF policy, Netty async DNS pinning, Apache HttpClient 5.5.1 dispatch, `Content-Type` preservation, `32 KB` / `256 KB` payload limits, and fenced `HTTP_410` / `SECURITY` endpoint disabling.
-- B2 Event Operations Console & Delivery Inspector (`V9`, `ADR-0007`): shared `BoundedNettyDnsResolver` in `nexora-core`, keyset-paginated events/deliveries/audits, `64 KiB` safe payload preview, single-lineage (`D0 -> D1 -> D2`) & bounded batch replay, signing-secret retirement with last-active guard, `SECURITY` endpoint revalidation on reactivation, deferred hardening (`NX-DEF-001, 002, 004, 005, 006, 009, 011`), flagship Delivery Inspector UI + SVG lineage graph, and full Application Console UI.
+- B0.4 secure outbound transport (`V8`, `ADR-0006`): shared `nexora-core` (renamed `vouchwire-core` in B3), IANA allocation/special-purpose fail-closed SSRF policy, Netty async DNS pinning, Apache HttpClient 5.5.1 dispatch, `Content-Type` preservation, `32 KB` / `256 KB` payload limits, and fenced `HTTP_410` / `SECURITY` endpoint disabling.
+- B2 Event Operations Console & Delivery Inspector (`V9`, `ADR-0007`): shared `BoundedNettyDnsResolver` in core, keyset-paginated events/deliveries/audits, `64 KiB` safe payload preview, single-lineage (`D0 -> D1 -> D2`) & bounded batch replay, signing-secret retirement with last-active guard, `SECURITY` endpoint revalidation on reactivation, deferred hardening (`NX-DEF-001, 002, 004, 005, 006, 009, 011`), flagship Delivery Inspector UI + SVG lineage graph, and full Application Console UI.
+- B3 Vouchwire Rebrand, Visual Refinement & Isolated Demo (`V10`, `ADR-0008`): public rebrand to **Vouchwire** (`Every event accounted for. Every delivery understood.`), `dev.vouchwire.*` packages & `vouchwire-*` artifacts, `V10` Option A prefix widening (`vwk_live_` alongside `nxk_live_`) preserving `nexora` PostgreSQL schema and `V1`–`V9` checksums, all 8 visual audit fixes + Axe scroll-region fix, and an isolated local demonstration environment (`demo/` with *Meridian Commerce Sandbox* and isolated TLS mock receiver).
 
 ### Not included
 

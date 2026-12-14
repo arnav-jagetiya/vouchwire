@@ -8,7 +8,7 @@ management:
     health:
       show-details: always
 
-nexora:
+vouchwire:
   auth:
     # Local development runs over plain http://localhost; browsers only accept Secure
     # cookies on https origins. Never carry this override into shared environments.

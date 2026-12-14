@@ -1,0 +1,164 @@
+name: vouchwire-demo
+
+services:
+  postgres-demo:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DEMO_POSTGRES_DB:-vouchwire_demo}
+      POSTGRES_USER: ${DEMO_POSTGRES_USER:-vouchwire_demo}
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env.demo}
+    ports:
+      - "127.0.0.1:${DEMO_POSTGRES_PORT:-15433}:5432"
+    volumes:
+      - postgres-demo-data:/var/lib/postgresql/data
+    networks:
+      - demo-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  demo-receiver:
+    build:
+      context: ./demo/receiver
+      dockerfile: Dockerfile
+    environment:
+      DEMO_CERT_DIR: /certs
+      DEMO_RECEIVER_HTTPS_PORT: "443"
+      DEMO_RECEIVER_HEALTH_PORT: "8080"
+    volumes:
+      - demo-certs:/certs
+    networks:
+      demo-internal:
+        aliases:
+          - demo-receiver
+          - receiver.vouchwire.test
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: ./demo/Dockerfile
+    environment:
+      DEMO_ROLE: api
+      VOUCHWIRE_DEMO_ENABLED: ${VOUCHWIRE_DEMO_ENABLED:?Set VOUCHWIRE_DEMO_ENABLED=true}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?Set DEMO_USER_PASSWORD (min 12 chars) in .env.demo}
+      VOUCHWIRE_DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?Set DEMO_USER_PASSWORD}
+      vouchwire.demo.enabled: ${VOUCHWIRE_DEMO_ENABLED}
+      vouchwire.demo.user-password: ${DEMO_USER_PASSWORD}
+      vouchwire.demo.receiver-container-host: demo-receiver
+      DATABASE_URL: jdbc:postgresql://postgres-demo:5432/${DEMO_POSTGRES_DB:-vouchwire_demo}
+      DATABASE_USERNAME: ${DEMO_POSTGRES_USER:-vouchwire_demo}
+      DATABASE_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env.demo}
+      B0_SECRET_ENCRYPTION_KEY: ${DEMO_SECRET_ENCRYPTION_KEY:?Set DEMO_SECRET_ENCRYPTION_KEY (base64 32 bytes) in .env.demo}
+      SERVER_PORT: "8080"
+      SPRING_PROFILES_ACTIVE: local
+    ports:
+      - "127.0.0.1:${DEMO_API_PORT:-18081}:8080"
+    networks:
+      - demo-internal
+      - demo-edge
+    depends_on:
+      postgres-demo:
+        condition: service_healthy
+      demo-receiver:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "--show-error",
+          "http://localhost:8080/actuator/health/readiness",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
+    restart: unless-stopped
+
+  demo-seeder:
+    build:
+      context: .
+      dockerfile: ./demo/Dockerfile
+    environment:
+      DEMO_ROLE: seeder
+      VOUCHWIRE_DEMO_ENABLED: ${VOUCHWIRE_DEMO_ENABLED:?Set VOUCHWIRE_DEMO_ENABLED=true}
+      vouchwire.demo.enabled: ${VOUCHWIRE_DEMO_ENABLED}
+      vouchwire.demo.user-password: ${DEMO_USER_PASSWORD:?Set DEMO_USER_PASSWORD}
+      DEMO_RESET: ${DEMO_RESET:-false}
+      DATABASE_URL: jdbc:postgresql://postgres-demo:5432/${DEMO_POSTGRES_DB:-vouchwire_demo}
+      DATABASE_USERNAME: ${DEMO_POSTGRES_USER:-vouchwire_demo}
+      DATABASE_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env.demo}
+      B0_SECRET_ENCRYPTION_KEY: ${DEMO_SECRET_ENCRYPTION_KEY:?Set DEMO_SECRET_ENCRYPTION_KEY}
+    networks:
+      - demo-internal
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: "no"
+
+  delivery-worker:
+    build:
+      context: .
+      dockerfile: ./demo/Dockerfile
+    environment:
+      DEMO_ROLE: worker
+      VOUCHWIRE_DEMO_ENABLED: ${VOUCHWIRE_DEMO_ENABLED:?Set VOUCHWIRE_DEMO_ENABLED=true}
+      vouchwire.demo.enabled: ${VOUCHWIRE_DEMO_ENABLED}
+      vouchwire.demo.user-password: ${DEMO_USER_PASSWORD:?Set DEMO_USER_PASSWORD}
+      vouchwire.demo.receiver-container-host: demo-receiver
+      vouchwire.demo.receiver-cert-path: /certs/receiver-cert.pem
+      DATABASE_URL: jdbc:postgresql://postgres-demo:5432/${DEMO_POSTGRES_DB:-vouchwire_demo}
+      DATABASE_USERNAME: ${DEMO_POSTGRES_USER:-vouchwire_demo}
+      DATABASE_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env.demo}
+      B0_SECRET_ENCRYPTION_KEY: ${DEMO_SECRET_ENCRYPTION_KEY:?Set DEMO_SECRET_ENCRYPTION_KEY}
+      DELIVERY_WORKER_ENABLED: "true"
+      DELIVERY_WORKER_POLL_INTERVAL: 250ms
+      DELIVERY_WORKER_REAP_INTERVAL: 2s
+      DELIVERY_RETRY_BASE_DELAY: 5s
+      DELIVERY_RETRY_CAP: 1m
+      SPRING_PROFILES_ACTIVE: local
+    volumes:
+      - demo-certs:/certs:ro
+    networks:
+      - demo-internal
+    depends_on:
+      demo-seeder:
+        condition: service_completed_successfully
+      demo-receiver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:${DEMO_WEB_PORT:-5175}:8080"
+    networks:
+      - demo-edge
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  # No outbound internet route: all demo webhook dispatches stay confined to demo-internal.
+  demo-internal:
+    internal: true
+  demo-edge:
+
+volumes:
+  postgres-demo-data:
+  demo-certs:

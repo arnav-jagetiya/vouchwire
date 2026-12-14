@@ -1,0 +1,84 @@
+spring:
+  application:
+    name: vouchwire-demo-api
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 5
+        socketTimeout: 10
+  flyway:
+    locations: classpath:db/migration
+    schemas: nexora
+    default-schema: nexora
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1MB
+
+vouchwire:
+  auth:
+    cookie-name: vouchwire_session
+    cookie-secure: false
+    session-idle-minutes: 30
+    session-absolute-hours: 12
+    bcrypt-strength: 12
+  rate-limit:
+    enabled: true
+    ip-max-requests: 200
+    ip-window-seconds: 60
+    account-max-requests: 50
+    account-window-seconds: 300
+    json-max-bytes: 32768
+  b0:
+    ingestion:
+      max-payload-bytes: 262144
+      retry-horizon-seconds: 86400
+      rate-limit-per-application: 100
+      rate-limit-per-workspace: 500
+    endpoints:
+      max-per-workspace: 50
+    secrets:
+      encryption-key: ${B0_SECRET_ENCRYPTION_KEY:}
+  demo:
+    enabled: ${VOUCHWIRE_DEMO_ENABLED:false}
+    user-password: ${DEMO_USER_PASSWORD:}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: none
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 1MB
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+
+logging:
+  level:
+    root: info

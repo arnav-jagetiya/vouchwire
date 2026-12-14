@@ -135,7 +135,7 @@ export default function InspectorPage() {
 
   const [workspaces, setWorkspaces] = useState<WorkspaceDto[] | null>(null);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>(
-    () => paramWorkspaceId || window.localStorage.getItem('nexora-workspace') || '',
+    () => paramWorkspaceId || window.localStorage.getItem('vouchwire-workspace') || '',
   );
   const [selectedAppId, setSelectedAppId] = useState<string>(paramAppId);
 
@@ -169,7 +169,7 @@ export default function InspectorPage() {
     text: string;
   } | null>(null);
   const [errorCategoryDraft, setErrorCategoryDraft] = useState(paramErrorCategory);
-  const [copiedKey, setCopiedKey] = useState<'id' | 'payload' | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'id' | 'payload' | 'url' | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   const userId = sessionState.kind === 'authenticated' ? sessionState.user.id : null;
@@ -208,7 +208,7 @@ export default function InspectorPage() {
 
   useEffect(() => {
     if (selectedWorkspaceId) {
-      window.localStorage.setItem('nexora-workspace', selectedWorkspaceId);
+      window.localStorage.setItem('vouchwire-workspace', selectedWorkspaceId);
     }
   }, [selectedWorkspaceId]);
 
@@ -500,7 +500,7 @@ export default function InspectorPage() {
     }
   }
 
-  async function copyText(key: 'id' | 'payload', text: string) {
+  async function copyText(key: 'id' | 'payload' | 'url', text: string) {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
@@ -578,7 +578,7 @@ export default function InspectorPage() {
                       setSelectedAppId('');
                       setSelectedDeliveryId('');
                       setCursorStack([null]);
-                      window.localStorage.setItem('nexora-workspace', nextWs);
+                      window.localStorage.setItem('vouchwire-workspace', nextWs);
                       updateUrlParams({
                         workspaceId: nextWs,
                         applicationId: null,
@@ -753,7 +753,7 @@ export default function InspectorPage() {
                     <div className="skeleton-bar" />
                   </div>
                 ) : listError ? (
-                  <div className="nex-banner nex-banner--error" role="alert">
+                  <div className="vw-banner vw-banner--error" role="alert">
                     <p>{listError}</p>
                   </div>
                 ) : !selectedAppId ? (
@@ -880,7 +880,7 @@ export default function InspectorPage() {
                     <div className="skeleton-bar" />
                   </div>
                 ) : detailError ? (
-                  <div className="nex-banner nex-banner--error" role="alert">
+                  <div className="vw-banner vw-banner--error" role="alert">
                     <h2 id="detail-title">Could not load delivery</h2>
                     <p>{detailError}</p>
                   </div>
@@ -926,7 +926,7 @@ export default function InspectorPage() {
 
                     {actionBanner ? (
                       <div
-                        className={`nex-banner ${actionBanner.kind === 'error' ? 'nex-banner--error' : 'nex-banner--success'}`}
+                        className={`vw-banner ${actionBanner.kind === 'error' ? 'vw-banner--error' : 'vw-banner--success'}`}
                         role={actionBanner.kind === 'error' ? 'alert' : 'status'}
                       >
                         <p>{actionBanner.text}</p>
@@ -953,9 +953,26 @@ export default function InspectorPage() {
                       <dl className="story-meta-grid tabular-nums">
                         <div>
                           <dt>Endpoint</dt>
-                          <dd>
-                            {detail.delivery.endpointName} ·{' '}
-                            <code>{detail.delivery.endpointUrl}</code>
+                          <dd className="story-url-row">
+                            <span>
+                              {detail.delivery.endpointName} ·{' '}
+                              <code className="endpoint-url">{detail.delivery.endpointUrl}</code>
+                            </span>
+                            <button
+                              type="button"
+                              className="button button-small button-outline"
+                              onClick={() => void copyText('url', detail.delivery.endpointUrl)}
+                            >
+                              {copiedKey === 'url' ? (
+                                <>
+                                  <Check size={12} aria-hidden="true" /> Copied URL
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} aria-hidden="true" /> Copy URL
+                                </>
+                              )}
+                            </button>
                           </dd>
                         </div>
                         <div>
@@ -1006,7 +1023,12 @@ export default function InspectorPage() {
                             Binary or non-UTF-8 payload omitted from text preview for safety.
                           </p>
                         ) : (
-                          <pre className="payload-pre">
+                          <pre
+                            className="payload-pre"
+                            tabIndex={0}
+                            role="region"
+                            aria-label="Event payload preview"
+                          >
                             <code>{detail.payload.text ?? ''}</code>
                           </pre>
                         )}
@@ -1023,7 +1045,7 @@ export default function InspectorPage() {
                       </div>
 
                       {detail.attempts.length === 0 ? (
-                        <p className="nex-note">
+                        <p className="vw-note">
                           No worker attempts recorded yet. Waiting for initial claim.
                         </p>
                       ) : (
@@ -1072,7 +1094,7 @@ export default function InspectorPage() {
                       </div>
 
                       {detail.delivery.terminalReason ? (
-                        <p className="nex-note">
+                        <p className="vw-note">
                           Terminal reason: <code>{detail.delivery.terminalReason}</code>
                         </p>
                       ) : null}
@@ -1135,7 +1157,7 @@ export default function InspectorPage() {
                           ) : null}
 
                           {detail.delivery.status === 'IN_FLIGHT' ? (
-                            <span className="nex-note">
+                            <span className="vw-note">
                               <Activity size={14} aria-hidden="true" /> Worker holds lease until{' '}
                               {formatTime(detail.delivery.leaseExpiresAt)}.
                             </span>
@@ -1170,7 +1192,7 @@ export default function InspectorPage() {
                                 {actionBusy ? 'Queueing replay…' : 'Replay delivery'}
                               </button>
                             ) : (
-                              <span className="nex-note">
+                              <span className="vw-note">
                                 <AlertTriangle size={14} aria-hidden="true" />{' '}
                                 {horizonExpired
                                   ? 'Immutable event retry horizon expired — replay is blocked.'

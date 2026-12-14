@@ -1,7 +1,7 @@
-/* Authentication and session lifecycle styles. Targets the nex- classes
+/* Authentication and session lifecycle styles. Targets the vw- classes
    rendered by AuthPage and SessionBar; uses only live design tokens. */
 
-main.nex-auth-card {
+main.vw-auth-card {
   width: min(420px, calc(100% - 2.5rem));
   display: flex;
   flex-direction: column;
@@ -14,31 +14,31 @@ main.nex-auth-card {
   box-shadow: var(--shadow-panel);
 }
 
-main.nex-auth-card h1 {
+main.vw-auth-card h1 {
   font-size: var(--text-xl);
 }
 
-.nex-auth-lede {
+.vw-auth-lede {
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
 
-.nex-auth-switch {
+.vw-auth-switch {
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
-.nex-auth-switch a {
+.vw-auth-switch a {
   color: var(--teal);
   font-weight: 700;
 }
 
-.nex-auth-switch a:hover {
+.vw-auth-switch a:hover {
   color: var(--text);
 }
 
-.nex-session-bar {
+.vw-session-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -49,12 +49,12 @@ main.nex-auth-card h1 {
   background: var(--canvas-raised);
 }
 
-.nex-session-user {
+.vw-session-user {
   margin-right: auto;
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
 
-.nex-session-user strong {
+.vw-session-user strong {
   color: var(--text);
 }

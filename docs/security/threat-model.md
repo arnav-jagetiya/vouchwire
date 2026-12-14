@@ -1,6 +1,6 @@
 # Threat model and security boundaries
 
-**Scope:** Local Development platform through `B0.1`–`B0.4` + `B1` + `B2`, with mandatory gates before any production deployment.  
+**Scope:** Local Development platform through `B0.1`–`B0.4` + `B1` + `B2` + `B3` (Vouchwire rebrand, Console polish, and isolated demo runtime), with mandatory gates before any production deployment.  
 **Tier:** Tier 3. This document does not claim production readiness.
 
 ## Assets and trust boundaries
@@ -31,7 +31,7 @@ The verification report must distinguish implemented/tested controls from these 
 
 ## SSRF gate for every later outbound implementation
 
-In **B0.4**, the application-layer controls of the SSRF gate are implemented in shared `nexora-core` and `delivery-worker`, with worker delivery still disabled by default (`nexora.delivery.worker.enabled=false`) and fail-fast on missing `B0_SECRET_ENCRYPTION_KEY`:
+In **B0.4**, the application-layer controls of the SSRF gate are implemented in shared `vouchwire-core` (`nexora-core` prior to B3) and `delivery-worker`, with worker delivery still disabled by default (`vouchwire.delivery.worker.enabled=false`) and fail-fast on missing `B0_SECRET_ENCRYPTION_KEY`:
 
 - **Implemented & tested in B0.4:**
   - `DestinationUrlPolicy` parses URLs strictly, enforces `https://` and port `443` only, rejects embedded credentials, fragments, backslashes, control characters, `.localhost`/`.local`/`.internal` labels, single-label hostnames, ambiguous numeric IPv4 forms, and IPv4-mapped `::ffff:` literals.
@@ -55,7 +55,15 @@ No tenant-owned resource may ship without:
 
 Browser cookie sessions require `HttpOnly`, `Secure`, appropriate `SameSite`, expiration, revocation, CSRF/origin defenses, and explicit CORS allowlists. Machine credentials require independent issuance, scope, storage, expiry, and revocation. Passwords require adaptive hashing.
 
-As of B2 (`NX-DEF-004` + [ADR-0005](../architecture/adr/ADR-0005-httpOnly-cookie-server-side-sessions.md)), browser cookie sessions use opaque `SecureRandom` tokens stored only as SHA-256 digests in `nexora.user_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` enabled outside `local` profile), sliding idle + absolute expiry, bounded concurrent sessions (`<= 10` per user evicting oldest + expired session cleanup), hard-delete revocation on logout/membership removal, CSRF double-submit, and BCrypt password hashing. Application-scoped machine credentials (`nxk_live_` ingestion API keys) are stored separately as keyed cryptographic digests with explicit rotation, revocation, and one-time reveal. Open deferred hardening: `NX-DEF-007` (explicit `Secure` flag customizer for `XSRF-TOKEN` behind external TLS offload) and `NX-DEF-003` (throttled `last_seen_at` updates under high sustained traffic).
+As of B2 (`NX-DEF-004` + [ADR-0005](../architecture/adr/ADR-0005-httpOnly-cookie-server-side-sessions.md)) and updated for Vouchwire in B3 ([ADR-0008](../architecture/adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md)), browser cookie sessions use opaque `SecureRandom` tokens stored only as SHA-256 digests in `nexora.user_session` (`vouchwire_session` cookie, `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` enabled outside `local` profile), sliding idle + absolute expiry, bounded concurrent sessions (`<= 10` per user evicting oldest + expired session cleanup), hard-delete revocation on logout/membership removal, CSRF double-submit, and BCrypt password hashing. Application-scoped machine credentials (`vwk_live_*` ingestion API keys, with pre-1.0 `nxk_live_*` auth compatibility per `V10`) are stored separately as keyed cryptographic digests with explicit rotation, revocation, and one-time reveal. Open deferred hardening: `NX-DEF-007` (explicit `Secure` flag customizer for `XSRF-TOKEN` behind external TLS offload) and `NX-DEF-003` (throttled `last_seen_at` updates under high sustained traffic).
+
+## Isolated demo environment security boundary (B3)
+
+The optional `demo/` workspace (`compose.demo.yaml`, `demo/seeder`, `demo/runtime`, `demo/receiver`) runs **exclusively outside production artifacts** (`backend/Dockerfile` compiles only `core`, `api`, `delivery-worker` and leaves `demo/` excluded from `.jar` builds):
+
+- **Environment & credential gating:** `DemoEnvironmentGuard` requires `VOUCHWIRE_DEMO_ENABLED=true`, explicit non-empty demo user passwords, and rejects any JDBC host/database not marked `vouchwire_demo` (`local`/`demo` Spring profile).
+- **Network isolation:** `compose.demo.yaml` routes worker egress exclusively inside `demo-internal` (`internal: true`) to `demo-receiver`; `DemoWorkerConfiguration` pins only `receiver.vouchwire.test` while retaining full `DestinationUrlPolicy`, `IpAddressPolicy`, and `NettyBoundedDnsResolver` SSRF enforcement for every other host/IP (verified live by blocked `https://127.0.0.1/` reactivation returning `400 ENDPOINT_URL_BLOCKED`).
+- **RBAC preservation:** Demo personas (`demo_owner`, `demo_maintainer`, `demo_viewer`, `isolated_owner`) use standard server-side session cookies, CSRF tokens, and RBAC checks without any demo auth bypass.
 
 ## Operations & recovery controls (B2)
 

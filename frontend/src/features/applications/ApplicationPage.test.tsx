@@ -74,9 +74,21 @@ describe('ApplicationPage', () => {
     vi.spyOn(api, 'listEndpoints').mockResolvedValue([SECURITY_DISABLED_ENDPOINT]);
     vi.spyOn(api, 'listApiKeys').mockResolvedValue([]);
     vi.spyOn(api, 'listAuditEvents').mockResolvedValue({
-      items: [],
-      nextCursor: null,
-      hasMore: false,
+      items: [
+        {
+          id: 'aud-1',
+          actorKind: 'USER',
+          actorId: 'u-1',
+          actorUsername: 'alice',
+          action: 'endpoint.created',
+          targetType: 'endpoint',
+          targetId: 'ep-1',
+          metadata: {},
+          createdAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+      nextCursor: 'cur-2',
+      hasMore: true,
     });
   });
 
@@ -112,9 +124,11 @@ describe('ApplicationPage', () => {
     );
     expect(screen.getByRole('button', { name: /Revalidate & Activate/i })).toBeInTheDocument();
 
+    expect(screen.getByRole('tab', { name: 'Audit Log (1+)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Secrets & subs' }));
     const retireBtn = await screen.findByRole('button', { name: 'Retire' });
     expect(retireBtn).toBeDisabled();
+    expect(screen.getByText('Rotate first to retire')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Rotate secret' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());

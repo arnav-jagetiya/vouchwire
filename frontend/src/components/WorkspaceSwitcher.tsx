@@ -1,21 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { listWorkspaces, type WorkspaceDto } from '../lib/api';
+import { WORKSPACES_CHANGED_EVENT } from '../lib/workspace-events';
 
 export function WorkspaceSwitcher() {
   const [workspaces, setWorkspaces] = useState<WorkspaceDto[] | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    listWorkspaces(controller.signal)
+  const loadWorkspaces = useCallback((signal?: AbortSignal) => {
+    listWorkspaces(signal)
       .then(setWorkspaces)
       .catch(() => {
-        if (!controller.signal.aborted) setWorkspaces([]);
+        if (!signal?.aborted) setWorkspaces([]);
       });
-    return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadWorkspaces(controller.signal);
+
+    function handleChanged() {
+      loadWorkspaces();
+    }
+
+    window.addEventListener(WORKSPACES_CHANGED_EVENT, handleChanged);
+    return () => {
+      controller.abort();
+      window.removeEventListener(WORKSPACES_CHANGED_EVENT, handleChanged);
+    };
+  }, [loadWorkspaces]);
 
   const activeId = /^\/workspaces\/([^/]+)/.exec(location.pathname)?.[1] ?? '';
 

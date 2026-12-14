@@ -1,8 +1,8 @@
 /**
- * class-audit.mjs — NEXORA stylesheet drift diagnostic.
+ * class-audit.mjs — Vouchwire stylesheet drift diagnostic.
  * Extracts className tokens from the TypeScript/JavaScript files under
  * frontend/src and reports tokens with no matching selector in
- * tokens.css, global.css or auth.css.
+ * tokens.css, global.css, auth.css or operations.css.
  * Read-only; run from the repository root: node scripts/class-audit.mjs
  */
 import fs from "node:fs";
@@ -42,9 +42,11 @@ for (const f of walk("frontend/src")) {
 }
 
 const css = [
-  "frontend/src/styles/global.css",
-  "frontend/src/styles/tokens.css",
-  "frontend/src/styles/auth.css",
+  'frontend/src/styles/global.css',
+  'frontend/src/styles/tokens.css',
+  'frontend/src/styles/auth.css',
+  'frontend/src/styles/shell.css',
+  'frontend/src/styles/operations.css',
 ]
   .map((f) => fs.readFileSync(f, "utf8"))
   .join("\n");

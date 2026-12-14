@@ -1,11 +1,11 @@
-name: nexora
+name: vouchwire
 
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-nexora}
-      POSTGRES_USER: ${POSTGRES_USER:-nexora}
+      POSTGRES_DB: ${POSTGRES_DB:-vouchwire}
+      POSTGRES_USER: ${POSTGRES_USER:-vouchwire}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env for local development}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
@@ -26,8 +26,8 @@ services:
       args:
         APP_MODULE: api
     environment:
-      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nexora}
-      DATABASE_USERNAME: ${POSTGRES_USER:-nexora}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vouchwire}
+      DATABASE_USERNAME: ${POSTGRES_USER:-vouchwire}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env for local development}
       SERVER_PORT: 8080
       SPRING_PROFILES_ACTIVE: local
@@ -59,8 +59,8 @@ services:
       args:
         APP_MODULE: delivery-worker
     environment:
-      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nexora}
-      DATABASE_USERNAME: ${POSTGRES_USER:-nexora}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vouchwire}
+      DATABASE_USERNAME: ${POSTGRES_USER:-vouchwire}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env for local development}
       SPRING_PROFILES_ACTIVE: local
     depends_on:

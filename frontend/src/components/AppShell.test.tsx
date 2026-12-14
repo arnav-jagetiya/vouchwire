@@ -48,7 +48,7 @@ describe('AppShell', () => {
         </AppShell>
       </MemoryRouter>,
     );
-    await waitFor(() => expect(document.title).toBe('Workspace · NEXORA'));
+    await waitFor(() => expect(document.title).toBe('Workspace · Vouchwire'));
   });
 
   it('opens and closes the mobile navigation with Escape and restores focus', async () => {
@@ -85,6 +85,6 @@ describe('AppShell', () => {
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('Architecture loaded'),
     );
-    expect(document.title).toBe('Architecture · NEXORA');
+    expect(document.title).toBe('Architecture · Vouchwire');
   });
 });

@@ -27,22 +27,22 @@ export class ErrorBoundary extends Component<Props, State> {
   override render() {
     if (this.state.hasError) {
       return (
-        <section className="nex-section" role="alert">
+        <section className="vw-section" role="alert">
           <h1 id="page-title">Something unexpected happened</h1>
-          <p className="nex-note">
+          <p className="vw-note">
             This view could not finish rendering cleanly. Reload the view or return to the overview.
           </p>
-          <div className="nex-app-actions">
+          <div className="vw-app-actions">
             <button
               type="button"
-              className="nex-button"
+              className="vw-button"
               onClick={() => this.setState({ hasError: false })}
             >
               Retry view
             </button>
             <Link
               to="/"
-              className="nex-button nex-button--secondary"
+              className="vw-button vw-button--secondary"
               onClick={() => this.setState({ hasError: false })}
             >
               Back to Overview

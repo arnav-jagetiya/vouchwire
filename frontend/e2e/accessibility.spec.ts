@@ -5,7 +5,9 @@ import { registerAccount, uniqueTag } from './helpers';
 test.describe('foundation accessibility', () => {
   test('login and register pages are accessible to anonymous visitors', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in to NEXORA' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sign in to Vouchwire' }),
+    ).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
 
@@ -29,7 +31,7 @@ test.describe('foundation accessibility', () => {
     for (const route of Object.keys(routeHeadings)) {
       await page.goto(route);
       await expect(
-        page.getByRole('complementary').getByRole('link', { name: 'NEXORA overview' }),
+        page.getByRole('complementary').getByRole('link', { name: 'Vouchwire overview' }),
       ).toBeVisible();
       await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
       await expect(page.getByRole('main')).toBeVisible();

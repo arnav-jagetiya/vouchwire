@@ -31,7 +31,7 @@ describe('ThemeProvider', () => {
     renderWithTheme(<ThemeProbe />);
     await user.click(screen.getByRole('button', { name: 'Dark' }));
     expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
-    expect(window.localStorage.getItem('nexora-theme')).toBe('dark');
+    expect(window.localStorage.getItem('vouchwire-theme')).toBe('dark');
     expect(document.documentElement.style.colorScheme).toBe('dark');
   });
 
@@ -61,7 +61,7 @@ describe('ThemeProvider', () => {
   });
 
   it('recovers from an invalid stored value', () => {
-    window.localStorage.setItem('nexora-theme', 'unexpected');
+    window.localStorage.setItem('vouchwire-theme', 'unexpected');
     renderWithTheme(<ThemeProbe />);
     expect(screen.getByTestId('preference')).toHaveTextContent('system');
   });

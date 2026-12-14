@@ -64,14 +64,14 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
       <RouteAnnouncer />
       <aside className={`sidebar ${navigationOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
-          <Link to="/" className="brand" aria-label="NEXORA overview">
+          <Link to="/" className="brand" aria-label="Vouchwire overview">
             <span className="brand-symbol" aria-hidden="true">
               <span />
               <span />
               <span />
             </span>
             <span className="brand-word">
-              nexora<span className="brand-dot">®</span>
+              vouchwire<span className="brand-dot">®</span>
             </span>
           </Link>
           <span className="brand-caption">EVENT OPERATIONS</span>
@@ -162,12 +162,12 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
           {children}
         </main>
         <footer className="site-footer">
-          <span>© 2026 NEXORA</span>
+          <span>© 2026 Vouchwire</span>
           <span>
             Know what happened. Understand what went wrong.{' '}
             <strong>Recover with confidence.</strong>
           </span>
-          <span className="footer-index">SPECTRAL FUSION / 001</span>
+          <span className="footer-index">AURORA INSTRUMENT / 001</span>
         </footer>
       </div>
       <Suspense fallback={null}>

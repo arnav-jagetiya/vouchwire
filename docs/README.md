@@ -1,6 +1,6 @@
-# NEXORA documentation
+# Vouchwire documentation
 
-Project documents implement Engineering Playbook v1.1.0 requirements without duplicating the Playbook's general standards.
+Project documents implement Engineering Playbook v1.1.0 requirements without duplicating the Playbook's general standards. Historical NEXORA references are preserved in prior commit history, `ADR-0001`–`ADR-0007`, and the internal `nexora` PostgreSQL schema per [ADR-0008](architecture/adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md).
 
 | Document | Purpose |
 | --- | --- |
@@ -10,6 +10,8 @@ Project documents implement Engineering Playbook v1.1.0 requirements without dup
 | [ADRs](architecture/adr/README.md) | Canonical decision records with alternatives, trade-offs, evidence, and revisit triggers. |
 | [Threat model](security/threat-model.md) | Tenant, SSRF, credential, proxy, secret, and deployment security gates. |
 | [Getting started](development/getting-started.md) | Configuration, startup, shutdown, verification, and troubleshooting. |
+| [Isolated demo environment](development/demo-guide.md) | Guarded *Meridian Commerce Sandbox*, demo accounts, scenarios, and reset controls. |
+| [GitHub repository rename checklist](development/github-repository-rename-checklist.md) | Pre-authorized checklist for renaming `arnav-jagetiya/nexora`. |
 | [Performance budgets](quality/performance-budget.md) | Contextual targets and mandatory measurement context; not fabricated results. |
 | [Verification record](quality/verification.md) | Exact commands, results, failures, skipped checks, and unverified areas. |
 

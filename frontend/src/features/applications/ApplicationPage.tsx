@@ -187,7 +187,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
 
   useEffect(() => {
     if (!workspaceId || !applicationId) return;
-    window.localStorage.setItem('nexora-workspace', workspaceId);
+    window.localStorage.setItem('vouchwire-workspace', workspaceId);
     const controller = new AbortController();
     setLoading(true);
     setNotFound(false);
@@ -313,7 +313,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
         label: 'Standard Webhooks Secret',
         secretValue: created.signingSecret,
         warning:
-          'Copy this signing secret now. NEXORA stores only an encrypted copy for outbound signing and will not show this plaintext again.',
+          'Copy this signing secret now. Vouchwire stores only an encrypted copy for outbound signing and will not show this plaintext again.',
       });
       triggerReload();
     } catch (error) {
@@ -527,7 +527,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
         headers: {
           Authorization: `Bearer ${ingestBearerKey.trim()}`,
           'Idempotency-Key': ingestIdempotencyKey.trim(),
-          'X-Nexora-Event-Type': ingestEventType.trim(),
+          'X-Vouchwire-Event-Type': ingestEventType.trim(),
           'Content-Type': ingestContentType.trim() || 'application/json',
         },
         body: ingestPayload,
@@ -594,7 +594,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     return (
       <div className="page">
         <h1 id="page-title">Application not found</h1>
-        <div className="nex-empty-state">
+        <div className="vw-empty-state">
           <h2>Application unavailable</h2>
           <p>
             This application either does not exist or belongs to another workspace you cannot
@@ -612,9 +612,9 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     return (
       <div className="page">
         <h1 id="page-title">Application Console</h1>
-        <div className="nex-banner nex-banner--error" role="alert">
+        <div className="vw-banner vw-banner--error" role="alert">
           <p>{pageError}</p>
-          <button type="button" className="nex-button" onClick={triggerReload}>
+          <button type="button" className="vw-button" onClick={triggerReload}>
             Retry
           </button>
         </div>
@@ -653,7 +653,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
 
       {banner ? (
         <div
-          className={`nex-banner ${banner.kind === 'error' ? 'nex-banner--error' : 'nex-banner--success'}`}
+          className={`vw-banner ${banner.kind === 'error' ? 'vw-banner--error' : 'vw-banner--success'}`}
           role={banner.kind === 'error' ? 'alert' : 'status'}
         >
           <p>{banner.text}</p>
@@ -689,7 +689,8 @@ export function ApplicationPage({ user }: { user: UserDto }) {
           onClick={() => setTab('audit')}
         >
           <Activity size={15} aria-hidden="true" />
-          Audit Log ({auditItems.length})
+          Audit Log ({auditItems.length}
+          {auditHasMore ? '+' : ''})
         </button>
         {canManageEndpoints ? (
           <button
@@ -793,7 +794,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                                 ) : null}
                                 <button
                                   type="button"
-                                  className="nex-button nex-button--danger"
+                                  className="vw-button vw-button--danger"
                                   onClick={() => void onDeleteEndpoint(ep)}
                                 >
                                   <Trash2 size={13} aria-hidden="true" /> Delete
@@ -813,18 +814,18 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                         {isExpanded ? (
                           <div className="endpoint-drawer">
                             {extras?.loading ? (
-                              <p className="nex-note" role="status">
+                              <p className="vw-note" role="status">
                                 Loading subscriptions and signing secret metadata…
                               </p>
                             ) : extras?.error ? (
-                              <p className="nex-field-error" role="alert">
+                              <p className="vw-field-error" role="alert">
                                 {extras.error}
                               </p>
                             ) : (
                               <div className="endpoint-drawer-grid">
                                 <div>
                                   <h3 className="drawer-subtitle">Event Subscriptions</h3>
-                                  <p className="nex-field-help">
+                                  <p className="vw-field-help">
                                     Empty subscriptions receive all application event types
                                     (wildcard by absence).
                                   </p>
@@ -854,7 +855,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
 
                                   {canManageEndpoints && !ep.deleted ? (
                                     <form
-                                      className="nex-inline-form"
+                                      className="vw-inline-form"
                                       onSubmit={(e) => void onAddSubscription(ep.id, e)}
                                     >
                                       <label htmlFor={`sub-type-${ep.id}`} className="sr-only">
@@ -891,7 +892,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                                       </button>
                                     ) : null}
                                   </div>
-                                  <p className="nex-field-help">
+                                  <p className="vw-field-help">
                                     Active secrets co-sign deliveries during key rotation overlap.
                                     At least one active secret must remain.
                                   </p>
@@ -919,21 +920,34 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                                             </span>
                                           </div>
                                           {canManageEndpoints && sec.active ? (
-                                            <button
-                                              type="button"
-                                              className="button button-small button-outline"
-                                              disabled={isLastActive}
-                                              title={
-                                                isLastActive
-                                                  ? 'Rotate to add a new secret before retiring the last active one.'
-                                                  : 'Retire this signing secret'
-                                              }
-                                              onClick={() =>
-                                                void onRetireEndpointSecret(ep, sec.id)
-                                              }
-                                            >
-                                              Retire
-                                            </button>
+                                            <div className="secret-action-group">
+                                              <button
+                                                type="button"
+                                                className="button button-small button-outline"
+                                                disabled={isLastActive}
+                                                aria-describedby={
+                                                  isLastActive ? `retire-hint-${sec.id}` : undefined
+                                                }
+                                                title={
+                                                  isLastActive
+                                                    ? 'Rotate to add a new secret before retiring the last active one.'
+                                                    : 'Retire this signing secret'
+                                                }
+                                                onClick={() =>
+                                                  void onRetireEndpointSecret(ep, sec.id)
+                                                }
+                                              >
+                                                Retire
+                                              </button>
+                                              {isLastActive ? (
+                                                <span
+                                                  id={`retire-hint-${sec.id}`}
+                                                  className="secret-last-active-hint"
+                                                >
+                                                  Rotate first to retire
+                                                </span>
+                                              ) : null}
+                                            </div>
                                           ) : null}
                                         </li>
                                       );
@@ -955,8 +969,8 @@ export function ApplicationPage({ user }: { user: UserDto }) {
           <section className="panel console-side-form" aria-label="Register endpoint">
             <h2 className="panel-title">Register Endpoint</h2>
             {canManageEndpoints ? (
-              <form className="nex-form" onSubmit={onCreateEndpoint} aria-busy={epCreating}>
-                <div className="nex-field">
+              <form className="vw-form" onSubmit={onCreateEndpoint} aria-busy={epCreating}>
+                <div className="vw-field">
                   <label htmlFor="ep-name">Endpoint name</label>
                   <input
                     id="ep-name"
@@ -967,17 +981,17 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                     minLength={3}
                   />
                 </div>
-                <div className="nex-field">
+                <div className="vw-field">
                   <label htmlFor="ep-url">Destination URL (HTTPS only)</label>
                   <input
                     id="ep-url"
                     type="url"
                     value={epUrl}
                     onChange={(e) => setEpUrl(e.target.value)}
-                    placeholder="https://webhooks.example.com/nexora"
+                    placeholder="https://hooks.merchant.example/events"
                     required
                   />
-                  <p className="nex-field-help">
+                  <p className="vw-field-help">
                     Public port 443 HTTPS destinations only. Private, loopback, and metadata IPs are
                     rejected.
                   </p>
@@ -987,7 +1001,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                 </button>
               </form>
             ) : (
-              <p className="nex-note">
+              <p className="vw-note">
                 Read-only access ({myRole}): only workspace MAINTAINER or OWNER accounts can
                 register or modify webhook endpoints.
               </p>
@@ -1004,7 +1018,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                 <KeyRound size={24} aria-hidden="true" />
                 <h2>No ingestion API keys yet</h2>
                 <p>
-                  Issue an application-scoped bearer key (<code>nxk_live_…</code>) to authenticate{' '}
+                  Issue an application-scoped bearer key (<code>vwk_live_…</code>) to authenticate{' '}
                   <code>POST /api/v1/events</code> requests.
                 </p>
               </div>
@@ -1055,7 +1069,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                               </button>
                               <button
                                 type="button"
-                                className="nex-button nex-button--danger"
+                                className="vw-button vw-button--danger"
                                 onClick={() => void onRevokeApiKey(key)}
                               >
                                 Revoke
@@ -1074,8 +1088,8 @@ export function ApplicationPage({ user }: { user: UserDto }) {
           <section className="panel console-side-form" aria-label="Create API key">
             <h2 className="panel-title">Create API Key</h2>
             {canManageKeys ? (
-              <form className="nex-form" onSubmit={onCreateApiKey} aria-busy={keyCreating}>
-                <div className="nex-field">
+              <form className="vw-form" onSubmit={onCreateApiKey} aria-busy={keyCreating}>
+                <div className="vw-field">
                   <label htmlFor="api-key-name">Key label</label>
                   <input
                     id="api-key-name"
@@ -1091,7 +1105,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                 </button>
               </form>
             ) : (
-              <p className="nex-note">
+              <p className="vw-note">
                 API key issuance, rotation, and revocation require workspace <strong>OWNER</strong>{' '}
                 permission.
               </p>
@@ -1105,7 +1119,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
           <div className="audit-toolbar">
             <div>
               <h2>Workspace Audit History</h2>
-              <p className="nex-field-help">
+              <p className="vw-field-help">
                 Append-only record of operator mutations and automated <code>SYSTEM</code> security
                 or 410 disables.
               </p>
@@ -1124,7 +1138,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
           </div>
 
           {auditItems.length === 0 ? (
-            <p className="nex-note">No matching audit events recorded yet.</p>
+            <p className="vw-note">No matching audit events recorded yet.</p>
           ) : (
             <ul className="audit-list">
               {auditItems.map((entry) => (
@@ -1178,15 +1192,15 @@ export function ApplicationPage({ user }: { user: UserDto }) {
       {canManageEndpoints && tab === 'send' ? (
         <section className="panel send-panel" role="tabpanel" aria-label="Send Event">
           <h2>Send Event via Ingestion API</h2>
-          <p className="nex-field-help">
+          <p className="vw-field-help">
             Dispatches an authenticated bearer request directly to <code>POST /api/v1/events</code>{' '}
             so you can inspect live fanout and recovery in the Delivery Inspector.
           </p>
 
-          <form className="nex-form send-form" onSubmit={onIngestTestEvent} aria-busy={ingestBusy}>
+          <form className="vw-form send-form" onSubmit={onIngestTestEvent} aria-busy={ingestBusy}>
             <div className="send-row">
-              <div className="nex-field">
-                <label htmlFor="ingest-key">Bearer API Key (nxk_live_…)</label>
+              <div className="vw-field">
+                <label htmlFor="ingest-key">Bearer API Key (vwk_live_…)</label>
                 <input
                   id="ingest-key"
                   type="password"
@@ -1196,7 +1210,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                   required
                 />
               </div>
-              <div className="nex-field">
+              <div className="vw-field">
                 <label htmlFor="ingest-idem">Idempotency-Key</label>
                 <input
                   id="ingest-idem"
@@ -1208,8 +1222,8 @@ export function ApplicationPage({ user }: { user: UserDto }) {
             </div>
 
             <div className="send-row">
-              <div className="nex-field">
-                <label htmlFor="ingest-type">X-Nexora-Event-Type</label>
+              <div className="vw-field">
+                <label htmlFor="ingest-type">X-Vouchwire-Event-Type</label>
                 <input
                   id="ingest-type"
                   value={ingestEventType}
@@ -1217,7 +1231,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                   required
                 />
               </div>
-              <div className="nex-field">
+              <div className="vw-field">
                 <label htmlFor="ingest-ct">Content-Type</label>
                 <input
                   id="ingest-ct"
@@ -1228,7 +1242,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
               </div>
             </div>
 
-            <div className="nex-field">
+            <div className="vw-field">
               <label htmlFor="ingest-body">Payload</label>
               <textarea
                 id="ingest-body"

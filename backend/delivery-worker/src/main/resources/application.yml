@@ -1,6 +1,6 @@
 spring:
   application:
-    name: nexora-delivery-worker
+    name: vouchwire-delivery-worker
   main:
     web-application-type: none
     banner-mode: "off"
@@ -22,7 +22,7 @@ spring:
     schemas: nexora
     default-schema: nexora
 
-nexora:
+vouchwire:
   b0:
     secrets:
       encryption-key: ${B0_SECRET_ENCRYPTION_KEY:}

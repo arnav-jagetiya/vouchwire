@@ -24,7 +24,9 @@ export function PageHeader({
         </p>
         <h1 id="page-title" tabIndex={-1}>
           {title}
-          <span className="title-period">.</span>
+          <span className="title-period" aria-hidden="true">
+            .
+          </span>
         </h1>
         <p className="page-description">{description}</p>
         {actions ? <div className="page-actions">{actions}</div> : null}

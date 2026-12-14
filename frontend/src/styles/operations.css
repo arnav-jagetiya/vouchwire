@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NEXORA B2 · Application Console, Delivery Inspector & Recovery
+   Vouchwire B3 · Application Console, Delivery Inspector & Recovery
    Uses Aurora Instrument semantic tokens only (WCAG 2.2 AA across all 4 grounds).
    ========================================================================== */
 
@@ -30,7 +30,7 @@
 }
 
 .status-dot--pulse {
-  animation: nexora-pulse 1.8s var(--ease-standard) infinite;
+  animation: vouchwire-pulse 1.8s var(--ease-standard) infinite;
 }
 
 .status-pill--success {
@@ -282,7 +282,7 @@
   align-items: center;
 }
 
-.endpoint-actions .nex-button {
+.endpoint-actions .vw-button {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -412,7 +412,9 @@
 }
 
 .audit-filter-group input {
-  min-width: 240px;
+  width: min(350px, 100%);
+  max-width: 100%;
+  min-width: 0;
   padding: 8px 12px;
   border: 1px solid var(--border-interactive);
   border-radius: var(--radius-sm);
@@ -712,7 +714,7 @@
 }
 
 .stream-row-item {
-  animation: nexora-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vouchwire-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(min(var(--item-index, 0), 12) * 28ms);
 }
 
@@ -897,7 +899,7 @@
 .lineage-connector-path {
   stroke-dasharray: 28;
   stroke-dashoffset: 28;
-  animation: nexora-draw 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vouchwire-draw 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .lineage-node {
@@ -1040,7 +1042,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-inset);
-  animation: nexora-fade-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vouchwire-fade-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(min(var(--item-index, 0), 10) * 32ms);
 }
 
@@ -1098,6 +1100,30 @@
   overflow: hidden;
 }
 
+.secret-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.secret-last-active-hint {
+  color: var(--text-faint);
+  font-size: var(--type-caption);
+}
+
+.toolbar-field--error {
+  min-width: min(240px, 100%);
+}
+
+.story-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .latency-meter > span {
   display: block;
   height: 100%;
@@ -1142,7 +1168,7 @@
   height: 88px;
 }
 
-@keyframes nexora-fade-up {
+@keyframes vouchwire-fade-up {
   from {
     opacity: 0;
     transform: translateY(4px);
@@ -1153,13 +1179,13 @@
   }
 }
 
-@keyframes nexora-draw {
+@keyframes vouchwire-draw {
   to {
     stroke-dashoffset: 0;
   }
 }
 
-@keyframes nexora-pulse {
+@keyframes vouchwire-pulse {
   0%,
   100% {
     opacity: 1;

@@ -11,7 +11,9 @@ export function SettingsPage() {
         <div className="page-header-copy">
           <p className="page-eyebrow">ACCOUNT</p>
           <h1 id="page-title">Settings</h1>
-          <p className="page-subtitle">Appearance and account controls for this workspace.</p>
+          <p className="page-subtitle">
+            Appearance and account controls for this device and session.
+          </p>
         </div>
       </header>
 
@@ -39,7 +41,7 @@ export function SettingsPage() {
         )}
         <button
           type="button"
-          className="nex-button nex-button--secondary"
+          className="vw-button vw-button--secondary"
           onClick={() => {
             void signOut();
           }}

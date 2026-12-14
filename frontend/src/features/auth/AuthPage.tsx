@@ -62,7 +62,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           setBanner(error.message || 'The request could not be completed.');
         }
       } else {
-        setBanner('NEXORA could not be reached. Please try again.');
+        setBanner('Vouchwire could not be reached. Please try again.');
       }
     } finally {
       setBusy(false);
@@ -72,27 +72,27 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const isRegister = mode === 'register';
 
   return (
-    <main className="nex-auth-card" aria-labelledby="page-title">
-      <h1 id="page-title">{isRegister ? 'Create your account' : 'Sign in to NEXORA'}</h1>
-      <p className="nex-auth-lede">
+    <main className="vw-auth-card" aria-labelledby="page-title">
+      <h1 id="page-title">{isRegister ? 'Create your account' : 'Sign in to Vouchwire'}</h1>
+      <p className="vw-auth-lede">
         {isRegister
           ? 'Accounts are personal; workspaces are created after you sign in.'
-          : 'Use your NEXORA account to manage workspaces and applications.'}
+          : 'Use your Vouchwire account to manage workspaces and applications.'}
       </p>
 
       {expired ? (
-        <div className="nex-banner nex-banner--error" role="alert">
+        <div className="vw-banner vw-banner--error" role="alert">
           <p>Your session expired. Please sign in again.</p>
         </div>
       ) : null}
       {banner ? (
-        <div className="nex-banner nex-banner--error" role="alert">
+        <div className="vw-banner vw-banner--error" role="alert">
           <p>{banner}</p>
         </div>
       ) : null}
 
-      <form onSubmit={onSubmit} className="nex-form" aria-busy={busy} noValidate>
-        <div className="nex-field">
+      <form onSubmit={onSubmit} className="vw-form" aria-busy={busy} noValidate>
+        <div className="vw-field">
           <label htmlFor="auth-username">Username</label>
           <input
             id="auth-username"
@@ -111,19 +111,19 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             required
           />
           {isRegister ? (
-            <p className="nex-field-help" id="auth-username-help">
+            <p className="vw-field-help" id="auth-username-help">
               {USERNAME_RULE}
             </p>
           ) : null}
           {fieldErrors.username ? (
-            <p className="nex-field-error" id="auth-username-error">
+            <p className="vw-field-error" id="auth-username-error">
               {fieldErrors.username}
             </p>
           ) : null}
         </div>
 
         {isRegister ? (
-          <div className="nex-field">
+          <div className="vw-field">
             <label htmlFor="auth-display-name">Display name</label>
             <input
               id="auth-display-name"
@@ -136,14 +136,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               aria-describedby={fieldErrors.displayName ? 'auth-display-name-error' : undefined}
             />
             {fieldErrors.displayName ? (
-              <p className="nex-field-error" id="auth-display-name-error">
+              <p className="vw-field-error" id="auth-display-name-error">
                 {fieldErrors.displayName}
               </p>
             ) : null}
           </div>
         ) : null}
 
-        <div className="nex-field">
+        <div className="vw-field">
           <label htmlFor="auth-password">Password</label>
           <input
             id="auth-password"
@@ -157,13 +157,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             required
           />
           {fieldErrors.password ? (
-            <p className="nex-field-error" id="auth-password-error">
+            <p className="vw-field-error" id="auth-password-error">
               {fieldErrors.password}
             </p>
           ) : null}
         </div>
 
-        <button type="submit" className="nex-button" disabled={busy}>
+        <button type="submit" className="vw-button" disabled={busy}>
           {busy
             ? isRegister
               ? 'Creating account…'
@@ -174,14 +174,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         </button>
       </form>
 
-      <p className="nex-auth-switch">
+      <p className="vw-auth-switch">
         {isRegister ? (
           <>
             Already have an account? <Link to="/login">Sign in</Link>
           </>
         ) : (
           <>
-            New to NEXORA? <Link to="/register">Create an account</Link>
+            New to Vouchwire? <Link to="/register">Create an account</Link>
           </>
         )}
       </p>

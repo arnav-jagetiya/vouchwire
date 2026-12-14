@@ -12,8 +12,8 @@ test.describe('aurora instrument appearance', () => {
     test(`applies the ${ground.palette} ${ground.theme} ground`, async ({ page }) => {
       await page.addInitScript(
         ([palette, theme]) => {
-          window.localStorage.setItem('nexora-palette', palette);
-          window.localStorage.setItem('nexora-theme', theme);
+          window.localStorage.setItem('vouchwire-palette', palette);
+          window.localStorage.setItem('vouchwire-theme', theme);
         },
         [ground.palette, ground.theme],
       );

@@ -9,7 +9,8 @@ ADRs follow Engineering Playbook v1.1.0 module 07 and its canonical Architecture
 | [ADR-0003](ADR-0003-versioned-api-and-error-envelope.md) | Accepted | `/api/v1`, strict DTOs, and correlated canonical error envelopes. |
 | [ADR-0004](ADR-0004-spectral-fusion-token-theming.md) | Accepted | Spectral Fusion semantic tokens with System-default Light/Dark themes. |
 | [ADR-0005](ADR-0005-httpOnly-cookie-server-side-sessions.md) | Accepted | HttpOnly cookie-backed server-side sessions in PostgreSQL with CSRF double-submit; machine credentials deferred as a separate credential type. |
-| [ADR-0006](ADR-0006-outbound-delivery-transport-and-ssrf-pinning.md) | Accepted | Outbound delivery via Apache HttpClient 5.5.1, bounded Netty async DNS pinning, authoritative IANA eligibility snapshots, `V8` `content_type`, and shared pure-Java `nexora-core`. |
+| [ADR-0006](ADR-0006-outbound-delivery-transport-and-ssrf-pinning.md) | Accepted | Outbound delivery via Apache HttpClient 5.5.1, bounded Netty async DNS pinning, authoritative IANA eligibility snapshots, `V8` `content_type`, and shared pure-Java `nexora-core` (renamed `vouchwire-core` in B3). |
 | [ADR-0007](ADR-0007-operations-console-replay-lineage-and-shared-ssrf.md) | Accepted | Operations Console, immutable-horizon replay lineage, `V9` keyset indexes, `64 KiB` safe payload preview, and shared `BoundedNettyDnsResolver` across `api` and `delivery-worker`. |
+| [ADR-0008](ADR-0008-vouchwire-rebrand-and-isolated-demo.md) | Accepted | Vouchwire public rebrand, Option A preservation of `nexora` PostgreSQL schema and `V1`–`V9`, pre-1.0 compatibility bridge (`V10`), and isolated demo runtime. |
 
 Each ADR records its tier, owner/reviewer status, context, decision, at least two realistic alternatives, positive and negative consequences, evidence/provenance, and concrete revisit triggers. Independent implementation/design review remains explicitly pending where it has not occurred.

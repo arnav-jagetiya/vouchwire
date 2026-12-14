@@ -40,7 +40,7 @@ test('operations: console lifecycle, secret reveal/rotation, event ingestion, in
   await expect(keyDialog).toBeVisible();
   const apiKeyPlaintext =
     (await keyDialog.locator('code.secret-plaintext').textContent())?.trim() ?? '';
-  expect(apiKeyPlaintext).toMatch(/^nxk_live_/);
+  expect(apiKeyPlaintext).toMatch(/^vwk_live_/);
   await keyDialog.getByRole('button', { name: 'I have saved this value' }).click();
   await expect(keyDialog).toBeHidden();
   await expect(page.getByText('e2e-producer')).toBeVisible();
@@ -82,7 +82,7 @@ test('operations: console lifecycle, secret reveal/rotation, event ingestion, in
   await page.getByRole('tab', { name: /Send Event/i }).click();
   await page.getByLabel(/Bearer API Key/i).fill(apiKeyPlaintext);
   await page.getByLabel('Idempotency-Key').fill(`e2e-idem-${tag}`);
-  await page.getByLabel('X-Nexora-Event-Type').fill('order.created');
+  await page.getByLabel('X-Vouchwire-Event-Type').fill('order.created');
   await page
     .getByLabel('Payload')
     .fill(JSON.stringify({ type: 'order.created', orderId: `ord_${tag}`, amountCents: 4900 }));

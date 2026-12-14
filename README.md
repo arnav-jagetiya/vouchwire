@@ -1,14 +1,14 @@
-# NEXORA
+# Vouchwire
 
-**Know what happened. Understand what went wrong. Recover with confidence.**
+**Every event accounted for. Every delivery understood.**
 
-NEXORA is an outbound-first Webhook Reliability & Event Operations Platform ("Know what happened. Understand what went wrong. Recover with confidence.").
+Vouchwire is an outbound-first Webhook Delivery & Event Reliability platform ("Every event accounted for. Every delivery understood.").
 
 The repository currently implements:
 
-- **Core Platform & Security Foundation (`B0.1`–`B0.2`):** HttpOnly cookie-backed browser sessions with CSRF double-submit, multi-tenant workspaces & RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted signing secrets, application-scoped ingestion API keys, idempotent event ingestion (`POST /api/v1/events`), and transactional delivery fanout.
+- **Core Platform & Security Foundation (`B0.1`–`B0.2`):** HttpOnly cookie-backed browser sessions with CSRF double-submit, multi-tenant workspaces & RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted signing secrets, application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge per `ADR-0008`), idempotent event ingestion (`POST /api/v1/events`), and transactional delivery fanout.
 - **Reliable Delivery Engine & Secure Outbound Transport (`B0.3`–`B0.4`):** PostgreSQL `FOR UPDATE SKIP LOCKED` lease claiming, claim-version fencing, append-only attempt history (`CLAIM_RESULT`, `ABANDONED`, `LATE_SEND`, `SUCCEEDED`, `FAILED`), immutable `event.retry_horizon_at`, bundled IANA two-stage SSRF policy, Netty async DNS pinning, and Apache HttpClient 5.5.1 Standard Webhooks dispatch (worker disabled by default unless explicitly configured with `B0_SECRET_ENCRYPTION_KEY`).
-- **Aurora Instrument Web & Operations Console (`B1` + `B2`):** Light/Dark/System (`Abyssal Aurora` & `Glacier`) accessibility-verified UI, full **Application Console** (API keys, HTTPS endpoints, subscriptions, signing-secret rollover/retirement, send-event helper, audit log), and flagship **Delivery Inspector** (cursor-paginated streams, `64 KiB` safe UTF-8/JSON payload preview, interactive replay-lineage SVG graph, retry-now, single/batch replay, and `SECURITY` endpoint revalidation).
+- **Aurora Instrument Web & Operations Console (`B1` + `B2` + `B3`):** Light/Dark/System (`Abyssal Aurora` & `Glacier`) accessibility-verified UI, full **Application Console** (API keys, HTTPS endpoints, subscriptions, signing-secret rollover/retirement with last-active guard, send-event helper, filtered audit log), flagship **Delivery Inspector** (cursor-paginated streams, `64 KiB` safe UTF-8/JSON payload preview, interactive replay-lineage SVG graph, retry-now, single/batch replay, and `SECURITY` endpoint revalidation), and an **isolated synthetic demo environment** (`compose.demo.yaml`).
 
 No deployment or production-readiness claim is made from local checks; see [Verification](docs/quality/verification.md) and [Threat model](docs/security/threat-model.md) for mandatory deployment gates (including production network egress firewalling).
 
@@ -16,10 +16,10 @@ No deployment or production-readiness claim is made from local checks; see [Veri
 
 - **Core (`backend/core`):** framework-independent security, Standard Webhooks signing, IANA SSRF IP/URL validation, and `BoundedNettyDnsResolver` shared cleanly across both JVM processes.
 - **API (`backend/api`):** Java 21, Spring Boot, Maven; modular monolith serving versioned `/api/v1` REST contracts, cursor-paginated operational views, and recovery operations.
-- **Delivery worker (`backend/delivery-worker`):** independently executable Java 21 Spring Boot process (`web-application-type: none`); `nexora.delivery.worker.enabled=false` by default and fails fast without `B0_SECRET_ENCRYPTION_KEY`.
-- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V9`) owns forward-only schema evolution.
+- **Delivery worker (`backend/delivery-worker`):** independently executable Java 21 Spring Boot process (`web-application-type: none`); `vouchwire.delivery.worker.enabled=false` by default and fails fast without `B0_SECRET_ENCRYPTION_KEY`.
+- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V10`) owns forward-only schema evolution (preserving the internal `nexora` PostgreSQL schema namespace and applied `V1`–`V9` checksums under `ADR-0008` Option A).
 - **Web (`frontend/`):** React, strict TypeScript, Vite, semantic Aurora Instrument tokens, WCAG 2.2 AA checked, unprivileged nginx container with CSP headers and `/api/v1` reverse proxying.
-- **Local environment:** Docker Compose orchestrates PostgreSQL, API, delivery worker, and frontend.
+- **Local environment:** Docker Compose (`compose.yaml`) orchestrates PostgreSQL, API, delivery worker, and frontend; an isolated local showcase (`compose.demo.yaml`, `demo/`) provisions a synthetic *Meridian Commerce Sandbox* and isolated TLS mock receiver.
 
 Read the [architecture overview](docs/architecture/overview.md) and [accepted decisions](docs/architecture/adr/README.md) before changing boundaries.
 
@@ -62,6 +62,8 @@ Executed evidence, including any failures and unresolved checks, is recorded in 
 - [Architecture and engineering invariants](docs/architecture/overview.md)
 - [Architecture Decision Records](docs/architecture/adr/README.md)
 - [Local development](docs/development/getting-started.md)
+- [Isolated demo environment](docs/development/demo-guide.md)
+- [GitHub repository rename checklist](docs/development/github-repository-rename-checklist.md)
 - [Verification record](docs/quality/verification.md)
 
 ## Git approval boundary

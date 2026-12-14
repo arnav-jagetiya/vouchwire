@@ -107,7 +107,7 @@ svg {
   transform: translateY(-180%);
   transition: transform var(--duration-fast) var(--ease-standard);
 }
-.skip-link:focus {
+.skip-link:focus-visible {
   transform: translateY(0);
 }
 .app-shell {
@@ -424,8 +424,10 @@ svg {
   color: var(--text-muted);
 }
 .theme-control select {
-  max-width: 86px;
-  padding: 6px 3px;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 6px 6px;
   border: 0;
   background: transparent;
   color: var(--text-secondary);
@@ -1306,6 +1308,10 @@ svg {
   font-family: var(--font-mono);
   font-size: 5rem;
 }
+.route-fallback-page {
+  display: grid;
+  gap: 18px;
+}
 .route-fallback-title {
   margin: 0;
   font: inherit;
@@ -1396,11 +1402,21 @@ svg {
     display: inline-flex !important;
   }
   .topbar {
-    gap: 15px;
-    padding: 0 22px;
+    gap: 10px;
+    min-height: 58px;
+    padding: 8px 16px;
   }
   .topbar-actions {
-    gap: 10px;
+    gap: 6px;
+  }
+  .vw-session-bar {
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .vw-session-bar .vw-button {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 0.78rem;
   }
   .topbar-actions .status-badge {
     display: none;
@@ -1541,9 +1557,9 @@ svg {
     font-size: 3.5rem;
   }
 }
-/* Spectral Fusion component primitives for the nex- classes rendered by
+/* Spectral Fusion component primitives for the vw- classes rendered by
    AuthPage, WorkspacePage, WorkspacesPage and SessionBar. */
-.nex-button {
+.vw-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1562,55 +1578,55 @@ svg {
     border-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
 }
-.nex-button:hover:not(:disabled) {
+.vw-button:hover:not(:disabled) {
   transform: translateY(-2px);
   background: var(--violet);
 }
-.nex-button:active:not(:disabled) {
+.vw-button:active:not(:disabled) {
   transform: translateY(0);
 }
-.nex-button:disabled {
+.vw-button:disabled {
   opacity: 0.48;
 }
-.nex-button--secondary {
+.vw-button--secondary {
   border-color: var(--line);
   background: transparent;
   box-shadow: none;
   color: var(--text-secondary);
 }
-.nex-button--secondary:hover:not(:disabled) {
+.vw-button--secondary:hover:not(:disabled) {
   border-color: var(--line-strong);
   background: var(--surface-hover);
   color: var(--text);
 }
-.nex-button--danger {
+.vw-button--danger {
   border-color: var(--danger);
   background: transparent;
   box-shadow: none;
   color: var(--danger);
 }
-.nex-button--danger:hover:not(:disabled) {
+.vw-button--danger:hover:not(:disabled) {
   background: var(--danger-soft);
   border-color: var(--danger);
   color: var(--danger);
 }
-.nex-form {
+.vw-form {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
-.nex-field {
+.vw-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
-.nex-field label {
+.vw-field label {
   color: var(--text-secondary);
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.nex-field input,
-.nex-field select {
+.vw-field input,
+.vw-field select {
   width: 100%;
   min-height: 44px;
   padding: 0 var(--space-3);
@@ -1619,27 +1635,27 @@ svg {
   background: var(--surface-inset);
   color: var(--text);
 }
-.nex-field input:hover,
-.nex-field select:hover {
+.vw-field input:hover,
+.vw-field select:hover {
   border-color: var(--line-strong);
 }
-.nex-field-error {
+.vw-field-error {
   margin: 0;
   color: var(--danger);
   font-size: var(--text-sm);
 }
-.nex-field-help {
+.vw-field-help {
   margin: 0;
   color: var(--text-faint);
   font-size: var(--text-xs);
 }
-.nex-inline-form {
+.vw-inline-form {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.nex-banner {
+.vw-banner {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -1647,36 +1663,60 @@ svg {
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
-.nex-banner--error {
+.vw-banner--error {
   border-color: var(--danger);
   background: var(--danger-soft);
   color: var(--danger);
 }
-.nex-banner--error strong {
+.vw-banner--error strong {
   color: var(--danger);
 }
-.nex-correlation {
+.vw-banner--success {
+  border-color: color-mix(in srgb, var(--teal) 50%, var(--line));
+  background: color-mix(in srgb, var(--teal-soft) 75%, transparent);
+  color: var(--teal);
+}
+.vw-panel {
+  display: grid;
+  gap: 16px;
+}
+.panel-head-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vw-workspace-side {
+  display: grid;
+  gap: 20px;
+}
+.vw-side-divider {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.vw-correlation {
   display: block;
   margin-top: 4px;
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 0.72rem;
 }
-.nex-lede {
+.vw-lede {
   max-width: 62ch;
   color: var(--text-secondary);
 }
-.nex-note {
+.vw-note {
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.nex-section {
+.vw-section {
   margin-top: var(--space-8);
 }
-.nex-section > h2 {
+.vw-section > h2 {
   margin-bottom: var(--space-4);
 }
-.nex-empty-state {
+.vw-empty-state {
   display: flex;
   align-items: center;
   max-width: 380px;
@@ -1688,16 +1728,16 @@ svg {
   background: var(--canvas-raised);
   text-align: center;
 }
-.nex-empty-state h2 {
+.vw-empty-state h2 {
   margin-top: var(--space-2);
   font-size: 1.2rem;
 }
-.nex-empty-state p {
+.vw-empty-state p {
   margin-top: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.nex-create-card {
+.vw-create-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -1707,7 +1747,7 @@ svg {
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.nex-ws-list {
+.vw-ws-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: var(--space-4);
@@ -1715,7 +1755,7 @@ svg {
   padding: 0;
   list-style: none;
 }
-.nex-ws-card {
+.vw-ws-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -1725,54 +1765,55 @@ svg {
   background: var(--surface);
   transition: border-color var(--duration-fast) var(--ease-standard);
 }
-.nex-ws-card:hover {
+.vw-ws-card:hover {
   border-color: var(--line-strong);
 }
-.nex-ws-card-head {
+.vw-ws-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 8px var(--space-3);
 }
-.nex-ws-card-head h3 {
+.vw-ws-card-head h3 {
   overflow-wrap: anywhere;
 }
-.nex-ws-card-head a {
+.vw-ws-card-head a {
   color: var(--text);
 }
-.nex-ws-card-head a:hover {
+.vw-ws-card-head a:hover {
   color: var(--violet);
 }
-.nex-ws-meta {
+.vw-ws-meta {
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 0.72rem;
 }
-.nex-ws-actions,
-.nex-app-actions,
-.nex-member-row > * {
+.vw-ws-actions,
+.vw-app-actions,
+.vw-member-row > * {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.nex-confirm {
+.vw-confirm {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.nex-app-list,
-.nex-member-list {
+.vw-app-list,
+.vw-member-list {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.nex-app-row,
-.nex-member-row {
+.vw-app-row,
+.vw-member-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1780,20 +1821,20 @@ svg {
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line);
 }
-.nex-app-list > :first-child,
-.nex-member-list > :first-child {
+.vw-app-list > :first-child,
+.vw-member-list > :first-child {
   padding-top: 0;
 }
-.nex-app-list > :last-child,
-.nex-member-list > :last-child {
+.vw-app-list > :last-child,
+.vw-member-list > :last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
-.nex-app-name {
+.vw-app-name {
   margin-right: auto;
   font-weight: 700;
 }
-.nex-badge {
+.vw-badge {
   padding: 2px var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -1802,7 +1843,7 @@ svg {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.nex-badge--on {
+.vw-badge--on {
   border-color: color-mix(in srgb, var(--success) 55%, transparent);
   background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);

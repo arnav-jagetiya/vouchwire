@@ -1,8 +1,8 @@
 /* global document, window */
 (() => {
   const root = document.documentElement;
-  const storedTheme = window.localStorage.getItem('nexora-theme');
-  const storedPalette = window.localStorage.getItem('nexora-palette');
+  const storedTheme = window.localStorage.getItem('vouchwire-theme');
+  const storedPalette = window.localStorage.getItem('vouchwire-palette');
   const preference =
     storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
       ? storedTheme

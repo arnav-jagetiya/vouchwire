@@ -72,7 +72,9 @@ test('tenants stay isolated between accounts', async ({ browser }) => {
   const pageC = await contextC.newPage();
   await pageC.goto('/workspaces');
   await expect(pageC).toHaveURL(/\/login$/);
-  await expect(pageC.getByRole('heading', { level: 1, name: 'Sign in to NEXORA' })).toBeVisible();
+  await expect(
+    pageC.getByRole('heading', { level: 1, name: 'Sign in to Vouchwire' }),
+  ).toBeVisible();
 
   await contextA.close();
   await contextB.close();

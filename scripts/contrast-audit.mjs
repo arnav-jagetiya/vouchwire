@@ -1,5 +1,5 @@
 /**
- * NEXORA contrast gate — WCAG 2.2 relative luminance.
+ * Vouchwire contrast gate — WCAG 2.2 relative luminance.
  *
  * Source of truth: the approved Aurora Instrument token values (plan v1.0).
  * Every hex is also asserted to exist in frontend/src/styles/tokens.css so the

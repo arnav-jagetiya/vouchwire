@@ -8,7 +8,7 @@ export default function NotFoundPage() {
       <PageHeader
         eyebrow="SIGNAL LOST"
         title="This route is off the map"
-        description="The page you requested does not exist in the NEXORA foundation workspace."
+        description="The page you requested does not exist in your Vouchwire workspace."
         marker="04"
         actions={
           <Link className="button button-primary" to="/">

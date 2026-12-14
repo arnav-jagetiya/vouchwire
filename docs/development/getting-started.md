@@ -17,8 +17,8 @@ Copy `.env.example` to `.env` and set a unique, local-only `POSTGRES_PASSWORD`. 
 
 | Variable            | Purpose                                                   |
 | ------------------- | --------------------------------------------------------- |
-| `POSTGRES_DB`       | Local database name; example default `nexora`             |
-| `POSTGRES_USER`     | Local database user; example default `nexora`             |
+| `POSTGRES_DB`       | Local database name; example default `vouchwire` (PostgreSQL schema remains `nexora` per `ADR-0008`) |
+| `POSTGRES_USER`     | Local database user; example default `vouchwire`          |
 | `POSTGRES_PASSWORD` | Required local-only database password; no committed value |
 | `API_PORT`          | Host API port; example default `8080`                     |
 | `WEB_PORT`          | Host port of the production frontend container; example default `5173` |
@@ -68,7 +68,7 @@ mvn -f backend/pom.xml -pl api -am spring-boot:run
 mvn -f backend/pom.xml -pl delivery-worker -am spring-boot:run
 ```
 
-Use separate terminals. Flyway applies pending migrations during startup. The worker remains alive without opening an HTTP port; event ingestion and delivery remain Batch 3+ scope. Browser-session cookies require HTTPS by default; Compose runs the API with `SPRING_PROFILES_ACTIVE=local`, which relaxes the cookie `Secure` flag for plain-http development.
+Use separate terminals. Flyway applies pending migrations during startup (`V1`–`V10`). Browser-session cookies require HTTPS by default; Compose runs the API with `SPRING_PROFILES_ACTIVE=local`, which relaxes the cookie `Secure` flag for plain-http development. For the synthetic *Meridian Commerce Sandbox*, see [Isolated demo environment](demo-guide.md).
 
 ## Host-based frontend
 
@@ -103,8 +103,8 @@ npm --prefix frontend run test:e2e
 Set `VITE_API_PROXY_TARGET` to the API origin when it differs from `http://localhost:8080` (e.g. `http://localhost:18080` with the local `.env` overrides). Suites: `e2e/core-flow.spec.ts` (lifecycle, tenant isolation, accessible error surfaces) and `e2e/accessibility.spec.ts` (axe-core on public and protected routes, theme control, mobile navigation). Tests create accounts with an `e2e` prefix and unique suffixes; clean them afterwards without touching other data:
 
 ```bash
-docker compose exec -T postgres psql -U nexora -d nexora \
-  -c "DELETE FROM user_account WHERE username LIKE 'e2e%' OR username LIKE 'probe%';"
+docker compose exec -T postgres psql -U "${POSTGRES_USER:-vouchwire}" -d "${POSTGRES_DB:-vouchwire}" \
+  -c "DELETE FROM nexora.user_account WHERE username LIKE 'e2e%' OR username LIKE 'probe%';"
 ```
 
 Formatting fixes:

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.5.7</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>dev.vouchwire.demo</groupId>
+  <artifactId>vouchwire-demo-runtime</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <name>Vouchwire Demo Runtime</name>
+  <description>Isolated Docker-only runtime launcher binding Vouchwire API/Worker to demo-receiver inside demo-net</description>
+
+  <properties>
+    <java.version>21</java.version>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>dev.vouchwire.demo</groupId>
+      <artifactId>vouchwire-demo-seeder</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.vouchwire</groupId>
+      <artifactId>vouchwire-api</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.vouchwire</groupId>
+      <artifactId>vouchwire-delivery-worker</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <mainClass>dev.vouchwire.demo.runtime.DemoRuntimeEntrypoint</mainClass>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

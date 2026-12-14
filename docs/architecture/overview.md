@@ -2,21 +2,21 @@
 
 **Project tier:** Tier 3  
 **Current environment:** Local Development  
-**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0007](adr/ADR-0007-operations-console-replay-lineage-and-shared-ssrf.md)
+**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md)
 
 ## 1. Conceptual architecture
 
 ### Core capabilities
 
-NEXORA implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and subscription filters, signing-secret rotation/retirement, application-scoped ingestion API keys, idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), and the Aurora Instrument Application Console and Delivery Inspector UI (`B1` + `B2`).
+Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and subscription filters, signing-secret rotation/retirement, application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), the Aurora Instrument Application Console and Delivery Inspector UI (`B1`–`B3`), and an isolated local demonstration environment (`demo/`).
 
 ### Primary workflows
 
 ```mermaid
 flowchart LR
-  B["React SPA (Console & Inspector)"] -->|/api/v1 sessions, ops, admin| A[NEXORA API modular monolith]
-  P_APP[Producer Client] -->|"POST /api/v1/events (Bearer nxk_live_)"| A
-  A -->|JDBC / Flyway V1-V9| P[(PostgreSQL)]
+  B["React SPA (Console & Inspector)"] -->|/api/v1 sessions, ops, admin| A[Vouchwire API modular monolith]
+  P_APP[Producer Client] -->|"POST /api/v1/events (Bearer vwk_live_)"| A
+  A -->|JDBC / Flyway V1-V10| P[(PostgreSQL — schema nexora)]
   W[Independent delivery worker] -->|SKIP LOCKED claims & fenced attempts| P
   W -->|Bounded Netty DNS + IP-pinned HTTPS| E[Customer endpoints]
 ```
@@ -24,10 +24,10 @@ flowchart LR
 ### Authoritative boundaries
 
 - Transport DTOs allowlist and validate untrusted fields (`@JsonIgnoreProperties(ignoreUnknown = false)` where required) before application services.
-- Authenticated context supplies tenant identity server-side (`User` cookie session or `nxk_live_` key digest); every authoritative query/mutation carries explicit workspace and application predicates.
+- Authenticated context supplies tenant identity server-side (`User` cookie session `vouchwire_session` or `vwk_live_`/`nxk_live_` key digest); every authoritative query/mutation carries explicit workspace and application predicates.
 - PostgreSQL constraints, deferred owner triggers (`V3`), composite tenant foreign keys (`V4`–`V6`), and append-only `delivery_attempt` / `audit_event` protections own integrity, idempotency, and single-lineage replay concurrency (`uq_delivery_replay_child`).
 - Delivery is at-least-once; retry continues the existing delivery within immutable `event.retry_horizon_at`; replay creates a chained child delivery inheriting the same `event.retry_horizon_at`.
-- Endpoint registration, `DISABLED -> ACTIVE` reactivation, and worker dispatch share the single `BoundedNettyDnsResolver` + IANA two-stage `IpAddressPolicy` in `nexora-core`.
+- Endpoint registration, `DISABLED -> ACTIVE` reactivation, and worker dispatch share the single `BoundedNettyDnsResolver` + IANA two-stage `IpAddressPolicy` in `vouchwire-core`.
 
 ## 2. Logical architecture
 
@@ -78,16 +78,17 @@ Bounded collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/
 | --- | --- |
 | Governance and metadata | Root manifests, `README.md`, `CHANGELOG.md`, `VERSION`, `LICENSE`, environment/editor configuration |
 | Core source | `backend/core`, `backend/api`, `backend/delivery-worker`, `frontend/src` |
+| Isolated demo (non-prod) | `demo/seeder`, `demo/runtime`, `demo/receiver`, `compose.demo.yaml` |
 | Supporting assets and templates | `docs/`, `assets/` registers, design tokens and media |
 | Verification and operations | Colocated tests, `.github/workflows/`, `compose.yaml`, Dockerfiles, verification docs |
 
 ### Runtime topology
 
 - **API:** Spring Boot on port 8080; Actuator liveness and database-backed readiness.
-- **Worker:** separate non-web Java process; executes bounded delivery concurrency, lease reaper, and outbound HTTP dispatch when `nexora.delivery.worker.enabled=true` and `B0_SECRET_ENCRYPTION_KEY` is provided (defaults to disabled `false` for safety).
-- **PostgreSQL:** authoritative store; Flyway migrations `V1`–`V9` are forward-only and tested on real PostgreSQL.
+- **Worker:** separate non-web Java process; executes bounded delivery concurrency, lease reaper, and outbound HTTP dispatch when `vouchwire.delivery.worker.enabled=true` and `B0_SECRET_ENCRYPTION_KEY` is provided (defaults to disabled `false` for safety).
+- **PostgreSQL:** authoritative store; retains the internal `nexora` PostgreSQL schema namespace across forward-only Flyway migrations `V1`–`V10` per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), tested on real PostgreSQL.
 - **Web:** production assets are served by an unprivileged nginx container with security headers and `/api/v1` reverse proxying; development uses the Vite dev server (Compose profile `dev`) with `/api` and `/actuator` proxying, and production assets are checked with a Vite build.
-- **Compose:** one local network, a persistent PostgreSQL volume, non-root application containers, and health dependencies.
+- **Compose:** one local network, a persistent PostgreSQL volume, non-root application containers, and health dependencies. (Demo stack `compose.demo.yaml` runs strictly isolated with an `internal: true` egress network and zero demo classes in production images.)
 
 ### Environment differences
 
@@ -95,8 +96,8 @@ Local Development may expose detailed health only under an explicitly selected l
 
 ## 4. Data and migrations
 
-PostgreSQL uses the `nexora` schema namespace across forward-only Flyway migrations `V1`–`V9` (schema, core platform/RBAC/sessions, deferred owner trigger, API keys/endpoints/secrets/audit, event ingestion & attempt history, replay uniqueness & composite idempotency FK, V7 abandoned/late-send coexistence, `V8` event `content_type`, and `V9` keyset/session indexes). Applied migrations are never edited.
+PostgreSQL retains the internal `nexora` schema namespace across forward-only Flyway migrations `V1`–`V10` (`V1`–`V9` preserved unmodified with identical checksums per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), plus `V10` widening `ck_api_key_prefix` for `vwk_live_` alongside `nxk_live_`). Applied migrations are never edited.
 
 ## 5. Current deployment and scale boundaries
 
-Application-level authentication, RBAC, AES-GCM secret encryption, `nxk_live_` keys, SSRF/IANA validation, bounded DNS pinning, reliable claiming, and operational recovery are implemented and verified locally. Network-level egress firewalling (`NetworkPolicy`/VPC), external TLS reverse-proxy trusted headers/`NX-DEF-007`, `NX-DEF-003` throttled session touches, and multi-replica rate-limit coordination remain mandatory pre-production deployment gates; see [Threat model and security boundaries](../security/threat-model.md).
+Application-level authentication, RBAC, AES-GCM secret encryption, `vwk_live_` keys, SSRF/IANA validation, bounded DNS pinning, reliable claiming, and operational recovery are implemented and verified locally. Network-level egress firewalling (`NetworkPolicy`/VPC), external TLS reverse-proxy trusted headers/`NX-DEF-007`, `NX-DEF-003` throttled session touches, and multi-replica rate-limit coordination remain mandatory pre-production deployment gates; see [Threat model and security boundaries](../security/threat-model.md).
