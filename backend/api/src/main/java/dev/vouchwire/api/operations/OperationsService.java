@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -153,6 +155,13 @@ public class OperationsService {
   public record DeliveryCountsView(
       int total, int pending, int inFlight, int succeeded, int failed) {}
 
+  /**
+   * Deliveries created during a single UTC hour, classified by their current lifecycle status.
+   * Excludes attempt-history outcomes such as {@code ABANDONED}.
+   */
+  public record HourlyDeliveryBucketView(
+      Instant bucketStart, int pending, int inFlight, int succeeded, int failed) {}
+
   public record AttentionDeliveryView(
       UUID id,
       UUID applicationId,
@@ -180,7 +189,8 @@ public class OperationsService {
       int disabledManualEndpoints,
       int eventsLast24h,
       DeliveryCountsView deliveriesLast24h,
-      List<AttentionDeliveryView> attentionDeliveries) {}
+      List<AttentionDeliveryView> attentionDeliveries,
+      List<HourlyDeliveryBucketView> hourlyBuckets24h) {}
 
   public record ApplicationSummaryView(
       UUID applicationId,
@@ -189,10 +199,24 @@ public class OperationsService {
       int disabledEndpoints,
       int eventsLast24h,
       Instant lastEventAt,
-      DeliveryCountsView deliveriesLast24h) {}
+      DeliveryCountsView deliveriesLast24h,
+      List<HourlyDeliveryBucketView> hourlyBuckets24h) {}
 
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public WorkspaceSummaryView workspaceSummary(AuthenticatedUser actor, UUID workspaceId) {
+    return computeWorkspaceSummary(actor, workspaceId, null);
+  }
+
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  WorkspaceSummaryView workspaceSummaryAt(
+      AuthenticatedUser actor, UUID workspaceId, Instant capturedAtOverride) {
+    return computeWorkspaceSummary(actor, workspaceId, capturedAtOverride);
+  }
+
+  private WorkspaceSummaryView computeWorkspaceSummary(
+      AuthenticatedUser actor, UUID workspaceId, Instant capturedAtOverride) {
     workspaceService.requireRole(actor, workspaceId, Role.VIEWER);
+    Timestamp capturedTs = resolveCapturedTimestamp(capturedAtOverride);
 
     record AppCounts(int total, int active) {}
     AppCounts appCounts =
@@ -236,10 +260,13 @@ public class OperationsService {
             SELECT count(*)::int
               FROM nexora.event
              WHERE workspace_id = ?
-               AND received_at >= now() - interval '24 hours'
+               AND received_at >= (?::timestamptz - interval '24 hours')
+               AND received_at <= ?::timestamptz
             """,
             Integer.class,
-            workspaceId);
+            workspaceId,
+            capturedTs,
+            capturedTs);
 
     DeliveryCountsView deliveries24h =
         jdbc.queryForObject(
@@ -251,7 +278,8 @@ public class OperationsService {
                    count(*) FILTER (WHERE status = 'FAILED')::int AS failed
               FROM nexora.delivery
              WHERE workspace_id = ?
-               AND created_at >= now() - interval '24 hours'
+               AND created_at >= (?::timestamptz - interval '24 hours')
+               AND created_at <= ?::timestamptz
             """,
             (rs, i) ->
                 new DeliveryCountsView(
@@ -260,7 +288,12 @@ public class OperationsService {
                     rs.getInt("in_flight"),
                     rs.getInt("succeeded"),
                     rs.getInt("failed")),
-            workspaceId);
+            workspaceId,
+            capturedTs,
+            capturedTs);
+
+    List<HourlyDeliveryBucketView> hourlyBuckets24h =
+        queryHourlyBuckets24h(workspaceId, null, capturedTs);
 
     List<AttentionDeliveryView> attention =
         jdbc.query(
@@ -311,13 +344,27 @@ public class OperationsService {
         epCounts.disabledManual(),
         eventsLast24h == null ? 0 : eventsLast24h,
         deliveries24h,
-        attention);
+        attention,
+        hourlyBuckets24h);
   }
 
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public ApplicationSummaryView applicationSummary(
       AuthenticatedUser actor, UUID workspaceId, UUID applicationId) {
+    return computeApplicationSummary(actor, workspaceId, applicationId, null);
+  }
+
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  ApplicationSummaryView applicationSummaryAt(
+      AuthenticatedUser actor, UUID workspaceId, UUID applicationId, Instant capturedAtOverride) {
+    return computeApplicationSummary(actor, workspaceId, applicationId, capturedAtOverride);
+  }
+
+  private ApplicationSummaryView computeApplicationSummary(
+      AuthenticatedUser actor, UUID workspaceId, UUID applicationId, Instant capturedAtOverride) {
     workspaceService.requireRole(actor, workspaceId, Role.VIEWER);
     requireApplication(workspaceId, applicationId);
+    Timestamp capturedTs = resolveCapturedTimestamp(capturedAtOverride);
 
     record EpCounts(int active, int paused, int disabled) {}
     EpCounts epCounts =
@@ -338,14 +385,20 @@ public class OperationsService {
     EventStats eventStats =
         jdbc.queryForObject(
             """
-            SELECT count(*) FILTER (WHERE received_at >= now() - interval '24 hours')::int AS count_24h,
-                   max(received_at) AS last_event_at
+            SELECT count(*) FILTER (
+                     WHERE received_at >= (?::timestamptz - interval '24 hours')
+                       AND received_at <= ?::timestamptz
+                   )::int AS count_24h,
+                   max(received_at) FILTER (WHERE received_at <= ?::timestamptz) AS last_event_at
               FROM nexora.event
              WHERE workspace_id = ? AND application_id = ?
             """,
             (rs, i) ->
                 new EventStats(
                     rs.getInt("count_24h"), instantOrNull(rs.getTimestamp("last_event_at"))),
+            capturedTs,
+            capturedTs,
+            capturedTs,
             workspaceId,
             applicationId);
 
@@ -360,7 +413,8 @@ public class OperationsService {
               FROM nexora.delivery
              WHERE workspace_id = ?
                AND application_id = ?
-               AND created_at >= now() - interval '24 hours'
+               AND created_at >= (?::timestamptz - interval '24 hours')
+               AND created_at <= ?::timestamptz
             """,
             (rs, i) ->
                 new DeliveryCountsView(
@@ -370,7 +424,12 @@ public class OperationsService {
                     rs.getInt("succeeded"),
                     rs.getInt("failed")),
             workspaceId,
-            applicationId);
+            applicationId,
+            capturedTs,
+            capturedTs);
+
+    List<HourlyDeliveryBucketView> hourlyBuckets24h =
+        queryHourlyBuckets24h(workspaceId, applicationId, capturedTs);
 
     return new ApplicationSummaryView(
         applicationId,
@@ -379,7 +438,74 @@ public class OperationsService {
         epCounts.disabled(),
         eventStats.count24h(),
         eventStats.lastEventAt(),
-        deliveries24h);
+        deliveries24h,
+        hourlyBuckets24h);
+  }
+
+  private Timestamp resolveCapturedTimestamp(Instant overrideInstant) {
+    if (overrideInstant != null) {
+      return Timestamp.from(overrideInstant);
+    }
+    return jdbc.queryForObject("SELECT now()", Timestamp.class);
+  }
+
+  private List<HourlyDeliveryBucketView> queryHourlyBuckets24h(
+      UUID workspaceId, UUID applicationId, Timestamp capturedTs) {
+    Timestamp windowStartTs =
+        Timestamp.from(
+            capturedTs.toInstant().truncatedTo(ChronoUnit.HOURS).minus(23, ChronoUnit.HOURS));
+    String appFilter = applicationId != null ? "AND d.application_id = ?\n" : "";
+    String sql =
+        """
+        WITH buckets AS (
+            SELECT date_trunc('hour', ?::timestamptz, 'UTC') - (gs.n * interval '1 hour')
+                     AS bucket_start
+              FROM generate_series(23, 0, -1) AS gs(n)
+        ),
+        agg AS (
+            SELECT date_trunc('hour', d.created_at, 'UTC') AS bucket_start,
+                   count(*) FILTER (WHERE d.status = 'PENDING')::int AS pending,
+                   count(*) FILTER (WHERE d.status = 'IN_FLIGHT')::int AS in_flight,
+                   count(*) FILTER (WHERE d.status = 'SUCCEEDED')::int AS succeeded,
+                   count(*) FILTER (WHERE d.status = 'FAILED')::int AS failed
+              FROM nexora.delivery d
+             WHERE d.workspace_id = ?
+        """
+            + appFilter
+            + """
+               AND d.created_at >= ?::timestamptz
+               AND d.created_at <= ?::timestamptz
+             GROUP BY 1
+        )
+        SELECT b.bucket_start,
+               COALESCE(a.pending, 0) AS pending,
+               COALESCE(a.in_flight, 0) AS in_flight,
+               COALESCE(a.succeeded, 0) AS succeeded,
+               COALESCE(a.failed, 0) AS failed
+          FROM buckets b
+          LEFT JOIN agg a ON a.bucket_start = b.bucket_start
+         ORDER BY b.bucket_start ASC
+        """;
+
+    List<Object> params = new ArrayList<>(5);
+    params.add(capturedTs);
+    params.add(workspaceId);
+    if (applicationId != null) {
+      params.add(applicationId);
+    }
+    params.add(windowStartTs);
+    params.add(capturedTs);
+
+    return jdbc.query(
+        sql,
+        (rs, i) ->
+            new HourlyDeliveryBucketView(
+                rs.getTimestamp("bucket_start").toInstant(),
+                rs.getInt("pending"),
+                rs.getInt("in_flight"),
+                rs.getInt("succeeded"),
+                rs.getInt("failed")),
+        params.toArray());
   }
 
   public KeysetCursor.PageResponse<EventSummaryView> listEvents(

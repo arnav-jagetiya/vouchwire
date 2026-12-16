@@ -653,8 +653,9 @@ public class DemoSeederService {
         500,
         142,
         "HTTP_500");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 14),
+    insertClaimAndOutcome(
+        31,
+        14,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         d0,
@@ -684,8 +685,9 @@ public class DemoSeederService {
         502,
         98,
         "HTTP_502");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 15),
+    insertClaimAndOutcome(
+        32,
+        15,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         d1,
@@ -715,8 +717,9 @@ public class DemoSeederService {
         200,
         33,
         null);
-    insertAttempt(
-        DemoSeedIds.uuid(30, 16),
+    insertClaimAndOutcome(
+        33,
+        16,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         d2,
@@ -763,8 +766,9 @@ public class DemoSeederService {
         504,
         10000,
         "RESPONSE_TIMEOUT");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 17),
+    insertClaimAndOutcome(
+        34,
+        17,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         delHorizon,
@@ -810,8 +814,9 @@ public class DemoSeederService {
         503,
         120,
         "HTTP_503");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 18),
+    insertClaimAndOutcome(
+        35,
+        18,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         delRetryNow,
@@ -870,8 +875,9 @@ public class DemoSeederService {
         503,
         210,
         "HTTP_503");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 19),
+    insertClaimAndOutcome(
+        36,
+        19,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         delBatch1,
@@ -901,8 +907,9 @@ public class DemoSeederService {
         503,
         180,
         "HTTP_503");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 20),
+    insertClaimAndOutcome(
+        37,
+        20,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         delBatch2,
@@ -948,8 +955,9 @@ public class DemoSeederService {
         410,
         29,
         "HTTP_410");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 21),
+    insertClaimAndOutcome(
+        38,
+        21,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         del410,
@@ -995,8 +1003,9 @@ public class DemoSeederService {
         null,
         3,
         "SSRF_BLOCKED");
-    insertAttempt(
-        DemoSeedIds.uuid(30, 22),
+    insertClaimAndOutcome(
+        39,
+        22,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         delSsrf,
@@ -1042,8 +1051,9 @@ public class DemoSeederService {
         200,
         92,
         null);
-    insertAttempt(
-        DemoSeedIds.uuid(30, 23),
+    insertClaimAndOutcome(
+        40,
+        23,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_IDENTITY,
         delTrunc,
@@ -1092,8 +1102,9 @@ public class DemoSeederService {
         200,
         40,
         null);
-    insertAttempt(
-        DemoSeedIds.uuid(30, 24),
+    insertClaimAndOutcome(
+        41,
+        24,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_IDENTITY,
         delBinary,
@@ -1138,8 +1149,9 @@ public class DemoSeederService {
         200,
         31,
         null);
-    insertAttempt(
-        DemoSeedIds.uuid(30, 25),
+    insertClaimAndOutcome(
+        42,
+        25,
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_IDENTITY,
         delPurged,
@@ -1496,6 +1508,48 @@ public class DemoSeederService {
         lastErrorCategory,
         Timestamp.from(claimedAt != null ? claimedAt : Instant.now()),
         Timestamp.from(claimedAt != null ? claimedAt : Instant.now()));
+  }
+
+  private void insertClaimAndOutcome(
+      int claimSeq,
+      int outcomeSeq,
+      UUID workspaceId,
+      UUID applicationId,
+      UUID deliveryId,
+      int attemptNumber,
+      int claimVersion,
+      Instant claimedAt,
+      Instant finishedAt,
+      String outcome,
+      Integer statusCode,
+      Integer latencyMs,
+      String errorCategory) {
+    insertAttempt(
+        DemoSeedIds.uuid(30, claimSeq),
+        workspaceId,
+        applicationId,
+        deliveryId,
+        attemptNumber,
+        claimVersion,
+        claimedAt,
+        claimedAt,
+        "CLAIM_RESULT",
+        null,
+        null,
+        null);
+    insertAttempt(
+        DemoSeedIds.uuid(30, outcomeSeq),
+        workspaceId,
+        applicationId,
+        deliveryId,
+        attemptNumber,
+        claimVersion,
+        claimedAt,
+        finishedAt,
+        outcome,
+        statusCode,
+        latencyMs,
+        errorCategory);
   }
 
   private void insertAttempt(
