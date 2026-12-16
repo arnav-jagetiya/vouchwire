@@ -52,7 +52,7 @@ export default function ArchitecturePage() {
       <PageHeader
         eyebrow="THE SYSTEM UNDER THE SURFACE"
         title="Designed for trust"
-        description="The visual language is only the beginning. Vouchwire’s foundation makes boundaries visible—from a browser preference to a database-backed readiness probe."
+        description="Vouchwire’s foundation makes boundaries visible—from a browser preference to a database-backed readiness probe."
         marker="03"
         actions={
           <a

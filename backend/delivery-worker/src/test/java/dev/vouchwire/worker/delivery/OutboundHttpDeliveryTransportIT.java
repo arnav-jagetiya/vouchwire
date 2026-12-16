@@ -618,6 +618,208 @@ class OutboundHttpDeliveryTransportIT {
     assertThat(systemAuditCount(d429.endpointId())).isZero();
   }
 
+  @Test
+  void rotatesAndRetiresSecretsWithDistinctKeyVersionsAndLegacyRows() throws Exception {
+    primaryReceiver.setHandler(req -> HttpReply.simple(200, "ok"));
+
+    String s1 = signer.generateSecret();
+    String s2 = signer.generateSecret();
+    String s3 = signer.generateSecret();
+    String s4 = signer.generateSecret();
+    String legacySecret = signer.generateSecret();
+    byte[] payload = "{\"event\":\"secret.lifecycle\"}".getBytes(StandardCharsets.UTF_8);
+
+    // Stage 1: Initial secret (key_version=1, encryption_key_version=1).
+    SeededDelivery initial =
+        seed(
+            "https://customer.test/webhook",
+            "application/json",
+            "secret.stage1",
+            payload,
+            List.of(new SecretSpec(s1, false)));
+    UUID ownerId =
+        jdbc.queryForObject(
+            "SELECT created_by FROM nexora.endpoint WHERE id = ?",
+            UUID.class,
+            initial.endpointId());
+    UUID s1Id =
+        jdbc.queryForObject(
+            "SELECT id FROM nexora.endpoint_secret WHERE endpoint_id = ? AND key_version = 1",
+            UUID.class,
+            initial.endpointId());
+
+    ClaimedDelivery c1 = claimService.claim(initial.deliveryId()).orElseThrow();
+    DeliveryResult r1 = executor.execute(c1);
+    assertThat(r1.success()).isTrue();
+    assertThat(finaliser.finalise(c1, r1)).isEqualTo(DeliveryFinaliser.Result.APPLIED);
+
+    CapturedRequest req1 = primaryReceiver.capturedRequests().get(0);
+    String sig1a =
+        signer
+            .sign(
+                signer.decodeSecret(s1),
+                payload,
+                req1.headers().get("webhook-id"),
+                Long.parseLong(req1.headers().get("webhook-timestamp")))
+            .headerValue();
+    assertThat(req1.headers().get("webhook-signature")).isEqualTo(sig1a);
+
+    // Stage 2: Rotate to key_version=2 (still encrypted with SecretCipher key version 1).
+    Instant t2 = Instant.now().minusSeconds(30);
+    SecretCipher.Sealed sealed2 = secretCipher.seal(s2.getBytes(StandardCharsets.UTF_8));
+    jdbc.update(
+        "INSERT INTO nexora.endpoint_secret"
+            + " (workspace_id, application_id, endpoint_id, key_version, encryption_key_version, nonce, ciphertext, created_by, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        initial.workspaceId(),
+        initial.applicationId(),
+        initial.endpointId(),
+        2,
+        sealed2.keyVersion(),
+        sealed2.nonce(),
+        sealed2.ciphertext(),
+        ownerId,
+        Timestamp.from(t2));
+
+    UUID ev2 = seedEvent(initial.workspaceId(), initial.applicationId(), "secret.stage2", false);
+    UUID del2 =
+        seedDeliveryRow(
+            initial.workspaceId(), initial.applicationId(), ev2, initial.endpointId(), 8);
+    ClaimedDelivery c2 = claimService.claim(del2).orElseThrow();
+    DeliveryResult r2 = executor.execute(c2);
+    assertThat(r2.success()).isTrue();
+    assertThat(finaliser.finalise(c2, r2)).isEqualTo(DeliveryFinaliser.Result.APPLIED);
+
+    CapturedRequest req2 = primaryReceiver.capturedRequests().get(1);
+    long ts2 = Long.parseLong(req2.headers().get("webhook-timestamp"));
+    String msg2 = req2.headers().get("webhook-id");
+    String sig1b = signer.sign(signer.decodeSecret(s1), req2.body(), msg2, ts2).headerValue();
+    String sig2a = signer.sign(signer.decodeSecret(s2), req2.body(), msg2, ts2).headerValue();
+    assertThat(req2.headers().get("webhook-signature")).isEqualTo(sig1b + " " + sig2a);
+
+    // Stage 3: Retire s1 -> only s2 signs.
+    jdbc.update(
+        "UPDATE nexora.endpoint_secret SET retired_at = ? WHERE id = ?",
+        Timestamp.from(Instant.now().minusSeconds(20)),
+        s1Id);
+
+    UUID ev3 = seedEvent(initial.workspaceId(), initial.applicationId(), "secret.stage3", false);
+    UUID del3 =
+        seedDeliveryRow(
+            initial.workspaceId(), initial.applicationId(), ev3, initial.endpointId(), 8);
+    ClaimedDelivery c3 = claimService.claim(del3).orElseThrow();
+    DeliveryResult r3 = executor.execute(c3);
+    assertThat(r3.success()).isTrue();
+    assertThat(finaliser.finalise(c3, r3)).isEqualTo(DeliveryFinaliser.Result.APPLIED);
+
+    CapturedRequest req3 = primaryReceiver.capturedRequests().get(2);
+    long ts3 = Long.parseLong(req3.headers().get("webhook-timestamp"));
+    String msg3 = req3.headers().get("webhook-id");
+    String sig2b = signer.sign(signer.decodeSecret(s2), req3.body(), msg3, ts3).headerValue();
+    String sig1Retired = signer.sign(signer.decodeSecret(s1), req3.body(), msg3, ts3).headerValue();
+    assertThat(req3.headers().get("webhook-signature")).isEqualTo(sig2b);
+    assertThat(req3.headers().get("webhook-signature")).doesNotContain(sig1Retired);
+
+    // Stage 4: Rotate repeatedly to key_version=3 and key_version=4 (retiring s2), both
+    // encryption_key_version=1.
+    UUID s2Id =
+        jdbc.queryForObject(
+            "SELECT id FROM nexora.endpoint_secret WHERE endpoint_id = ? AND key_version = 2",
+            UUID.class,
+            initial.endpointId());
+    jdbc.update(
+        "UPDATE nexora.endpoint_secret SET retired_at = ? WHERE id = ?",
+        Timestamp.from(Instant.now().minusSeconds(15)),
+        s2Id);
+
+    SecretCipher.Sealed sealed3 = secretCipher.seal(s3.getBytes(StandardCharsets.UTF_8));
+    jdbc.update(
+        "INSERT INTO nexora.endpoint_secret"
+            + " (workspace_id, application_id, endpoint_id, key_version, encryption_key_version, nonce, ciphertext, created_by, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        initial.workspaceId(),
+        initial.applicationId(),
+        initial.endpointId(),
+        3,
+        sealed3.keyVersion(),
+        sealed3.nonce(),
+        sealed3.ciphertext(),
+        ownerId,
+        Timestamp.from(Instant.now().minusSeconds(10)));
+
+    SecretCipher.Sealed sealed4 = secretCipher.seal(s4.getBytes(StandardCharsets.UTF_8));
+    jdbc.update(
+        "INSERT INTO nexora.endpoint_secret"
+            + " (workspace_id, application_id, endpoint_id, key_version, encryption_key_version, nonce, ciphertext, created_by, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        initial.workspaceId(),
+        initial.applicationId(),
+        initial.endpointId(),
+        4,
+        sealed4.keyVersion(),
+        sealed4.nonce(),
+        sealed4.ciphertext(),
+        ownerId,
+        Timestamp.from(Instant.now().minusSeconds(5)));
+
+    UUID ev4 = seedEvent(initial.workspaceId(), initial.applicationId(), "secret.stage4", false);
+    UUID del4 =
+        seedDeliveryRow(
+            initial.workspaceId(), initial.applicationId(), ev4, initial.endpointId(), 8);
+    ClaimedDelivery c4 = claimService.claim(del4).orElseThrow();
+    DeliveryResult r4 = executor.execute(c4);
+    assertThat(r4.success()).isTrue();
+    assertThat(finaliser.finalise(c4, r4)).isEqualTo(DeliveryFinaliser.Result.APPLIED);
+
+    CapturedRequest req4 = primaryReceiver.capturedRequests().get(3);
+    long ts4 = Long.parseLong(req4.headers().get("webhook-timestamp"));
+    String msg4 = req4.headers().get("webhook-id");
+    String sig3 = signer.sign(signer.decodeSecret(s3), req4.body(), msg4, ts4).headerValue();
+    String sig4 = signer.sign(signer.decodeSecret(s4), req4.body(), msg4, ts4).headerValue();
+    assertThat(req4.headers().get("webhook-signature")).isEqualTo(sig3 + " " + sig4);
+
+    // Stage 5: Historical pre-V12 row (key_version=8, encryption_key_version omitted -> DEFAULT 1)
+    // remains readable.
+    jdbc.update(
+        "UPDATE nexora.endpoint_secret SET retired_at = ? WHERE endpoint_id = ? AND retired_at IS NULL",
+        Timestamp.from(Instant.now().minusSeconds(2)),
+        initial.endpointId());
+    SecretCipher.Sealed sealedLegacy =
+        secretCipher.seal(legacySecret.getBytes(StandardCharsets.UTF_8));
+    jdbc.update(
+        "INSERT INTO nexora.endpoint_secret"
+            + " (workspace_id, application_id, endpoint_id, key_version, nonce, ciphertext, created_by, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        initial.workspaceId(),
+        initial.applicationId(),
+        initial.endpointId(),
+        8,
+        sealedLegacy.nonce(),
+        sealedLegacy.ciphertext(),
+        ownerId,
+        Timestamp.from(Instant.now().minusSeconds(1)));
+
+    UUID ev5 = seedEvent(initial.workspaceId(), initial.applicationId(), "secret.legacy", false);
+    UUID del5 =
+        seedDeliveryRow(
+            initial.workspaceId(), initial.applicationId(), ev5, initial.endpointId(), 8);
+    ClaimedDelivery c5 = claimService.claim(del5).orElseThrow();
+    DeliveryResult r5 = executor.execute(c5);
+    assertThat(r5.success()).isTrue();
+    assertThat(finaliser.finalise(c5, r5)).isEqualTo(DeliveryFinaliser.Result.APPLIED);
+
+    CapturedRequest req5 = primaryReceiver.capturedRequests().get(4);
+    String sigLegacy =
+        signer
+            .sign(
+                signer.decodeSecret(legacySecret),
+                req5.body(),
+                req5.headers().get("webhook-id"),
+                Long.parseLong(req5.headers().get("webhook-timestamp")))
+            .headerValue();
+    assertThat(req5.headers().get("webhook-signature")).isEqualTo(sigLegacy);
+  }
+
   private record SecretSpec(String plaintext, boolean retired) {}
 
   private record SeededDelivery(

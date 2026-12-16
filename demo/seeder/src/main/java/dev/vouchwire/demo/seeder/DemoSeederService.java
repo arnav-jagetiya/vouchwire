@@ -228,7 +228,7 @@ public class DemoSeederService {
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         DemoSeedIds.EP_BILLING_PRIMARY,
-        1,
+        2,
         now.minus(14, ChronoUnit.DAYS),
         null,
         DemoSeedIds.USER_OWNER,
@@ -238,7 +238,7 @@ public class DemoSeederService {
         DemoSeedIds.WS_MERIDIAN,
         DemoSeedIds.APP_BILLING,
         DemoSeedIds.EP_BILLING_PRIMARY,
-        1,
+        3,
         now.minus(2, ChronoUnit.DAYS),
         null,
         DemoSeedIds.USER_OWNER,
@@ -1356,15 +1356,16 @@ public class DemoSeederService {
     jdbc.update(
         """
         INSERT INTO nexora.endpoint_secret
-          (id, workspace_id, application_id, endpoint_id, key_version, nonce, ciphertext,
-           created_by, created_at, retired_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (id, workspace_id, application_id, endpoint_id, key_version, encryption_key_version,
+           nonce, ciphertext, created_by, created_at, retired_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         id,
         workspaceId,
         applicationId,
         endpointId,
         version,
+        sealed.keyVersion(),
         sealed.nonce(),
         sealed.ciphertext(),
         createdBy,

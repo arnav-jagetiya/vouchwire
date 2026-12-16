@@ -71,22 +71,28 @@ class DemoSeederIntegrationIT {
             Integer.class);
     assertThat(apiKeyPrefixMatches).isEqualTo(2);
 
-    // Decrypt every seeded endpoint secret row to ensure SecretCipher key_version and ciphertext validity
+    // Decrypt every seeded endpoint secret row using encryption_key_version while validating sequence key_version
     var secretRows =
         jdbc.queryForList(
-            "SELECT key_version, nonce, ciphertext FROM nexora.endpoint_secret");
+            "SELECT endpoint_id, key_version, encryption_key_version, nonce, ciphertext"
+                + " FROM nexora.endpoint_secret");
     assertThat(secretRows).hasSize(10);
     StandardWebhookSigner signer = new StandardWebhookSigner();
+    java.util.List<Integer> primaryVersions = new java.util.ArrayList<>();
     for (var row : secretRows) {
+      int encVersion = ((Number) row.get("encryption_key_version")).intValue();
+      int seqVersion = ((Number) row.get("key_version")).intValue();
+      assertThat(encVersion).isEqualTo(1);
+      if (DemoSeedIds.EP_BILLING_PRIMARY.equals(row.get("endpoint_id"))) {
+        primaryVersions.add(seqVersion);
+      }
       byte[] plain =
-          cipher.open(
-              (byte[]) row.get("nonce"),
-              (byte[]) row.get("ciphertext"),
-              ((Number) row.get("key_version")).intValue());
+          cipher.open((byte[]) row.get("nonce"), (byte[]) row.get("ciphertext"), encVersion);
       String secret = new String(plain, java.nio.charset.StandardCharsets.UTF_8);
       assertThat(secret).startsWith("whsec_");
       assertThat(signer.decodeSecret(secret)).hasSize(24);
     }
+    assertThat(primaryVersions).containsExactlyInAnyOrder(1, 2, 3);
   }
 
   @Test

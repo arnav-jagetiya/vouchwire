@@ -60,7 +60,7 @@ public class EndpointPingService implements AutoCloseable {
 
   private static final String ACTIVE_SECRETS_SQL =
       """
-      SELECT key_version, nonce, ciphertext
+      SELECT encryption_key_version, nonce, ciphertext
         FROM nexora.endpoint_secret
        WHERE endpoint_id = ?
          AND workspace_id = ?
@@ -173,7 +173,9 @@ public class EndpointPingService implements AutoCloseable {
             ACTIVE_SECRETS_SQL,
             (rs, row) ->
                 new SecretRow(
-                    rs.getInt("key_version"), rs.getBytes("nonce"), rs.getBytes("ciphertext")),
+                    rs.getInt("encryption_key_version"),
+                    rs.getBytes("nonce"),
+                    rs.getBytes("ciphertext")),
             endpointId,
             workspaceId,
             applicationId);

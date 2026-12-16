@@ -307,7 +307,8 @@ public class EndpointService {
   @Transactional
   public String rotateSecret(UUID workspaceId, UUID applicationId, UUID endpointId, UUID actorId) {
     requireWriter(workspaceId, actorId);
-    EndpointView current = get(workspaceId, applicationId, endpointId, actorId);
+    requireApplication(workspaceId, applicationId);
+    EndpointView current = lockEndpoint(workspaceId, applicationId, endpointId);
     if (current.deleted()) {
       throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
     }
@@ -545,12 +546,14 @@ public class EndpointService {
             Integer.class,
             endpointId);
     jdbc.update(
-        "INSERT INTO nexora.endpoint_secret (workspace_id, application_id, endpoint_id, key_version, nonce, ciphertext, created_by)"
-            + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO nexora.endpoint_secret"
+            + " (workspace_id, application_id, endpoint_id, key_version, encryption_key_version, nonce, ciphertext, created_by)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         workspaceId,
         applicationId,
         endpointId,
         nextVersion,
+        sealed.keyVersion(),
         sealed.nonce(),
         sealed.ciphertext(),
         actorId);

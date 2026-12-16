@@ -1,6 +1,6 @@
 # Vouchwire Isolated Demo Environment Guide
 
-The demo environment exercises the real Vouchwire API, PostgreSQL schema (`V1`–`V10`), `DeliveryClaimService`, `StandardWebhookSigner`, `RetryPolicy`, `DeliveryWorkerCoordinator`, `OutboundHttpDeliveryExecutor`, and Aurora Instrument web console on a strictly isolated Docker stack (`compose.demo.yaml`).
+The demo environment exercises the real Vouchwire API, PostgreSQL schema (`V1`–`V12`), `DeliveryClaimService`, `StandardWebhookSigner`, `RetryPolicy`, `DeliveryWorkerCoordinator`, `OutboundHttpDeliveryExecutor`, and Aurora Instrument web console on a strictly isolated Docker stack (`compose.demo.yaml`).
 
 ## Security & Isolation Guarantees
 
@@ -43,7 +43,7 @@ All demo accounts share the explicit `DEMO_USER_PASSWORD` you configured in `.en
 
 Seeded deterministically across **Billing Engine** (`billing-engine`) and **Identity Webhooks** (`identity-webhooks`):
 
-1. **Successful Delivery (`invoice.paid` -> `Billing Primary Receiver`):** `SUCCEEDED` on attempt 1/8 (`HTTP 200`, `38 ms`). Primary endpoint carries two coexisting active rotated secrets (`v1` + `v2`) until retired.
+1. **Successful Delivery (`invoice.paid` -> `Billing Primary Receiver`):** `SUCCEEDED` on attempt 1/8 (`HTTP 200`, `38 ms`). Primary endpoint carries one retired (`v1`) and two coexisting active rotated secrets (`v2` + `v3`) until retired.
 2. **Transient HTTP 503 & 429 Recovery (`subscription.renewed` -> `Flaky Ledger Sync`):** Chronological 3-attempt recovery (`503 -> 429 -> 200 SUCCEEDED`). Also live-tested when events route to `https://receiver.vouchwire.test/hooks/flaky`.
 3. **Lease Expiry, Abandoned Lease & Fenced `LATE_SEND` (`invoice.payment_failed`):** Claim `v1` (`CLAIM_RESULT`, `ABANDONED`, `LATE_SEND` HTTP 504 ignored after reaper fence) + Claim `v2` (`SUCCEEDED`), demonstrating `V7` coexistence.
 4. **Multi-Step Replay Lineage (`payout.settled`: `D0 -> D1 -> D2`):** `D0` (`FAILED HTTP 500`) -> `D1` (`FAILED HTTP 502`) -> `D2` (`SUCCEEDED HTTP 200`). Interactive `ReplayLineageGraph` nodes navigate directly across the lineage.

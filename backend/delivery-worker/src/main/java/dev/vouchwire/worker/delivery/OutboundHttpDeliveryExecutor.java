@@ -68,7 +68,7 @@ public final class OutboundHttpDeliveryExecutor implements DeliveryExecutor, Aut
 
   private static final String ACTIVE_SECRETS_QUERY =
       """
-      SELECT key_version, nonce, ciphertext
+      SELECT encryption_key_version, nonce, ciphertext
         FROM nexora.endpoint_secret
        WHERE endpoint_id = ?
          AND workspace_id = ?
@@ -250,7 +250,9 @@ public final class OutboundHttpDeliveryExecutor implements DeliveryExecutor, Aut
             ACTIVE_SECRETS_QUERY,
             (rs, row) ->
                 new SecretRow(
-                    rs.getInt("key_version"), rs.getBytes("nonce"), rs.getBytes("ciphertext")),
+                    rs.getInt("encryption_key_version"),
+                    rs.getBytes("nonce"),
+                    rs.getBytes("ciphertext")),
             delivery.endpointId(),
             delivery.workspaceId(),
             delivery.applicationId());

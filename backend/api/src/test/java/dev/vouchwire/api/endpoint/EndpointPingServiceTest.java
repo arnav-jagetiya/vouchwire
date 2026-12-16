@@ -82,7 +82,7 @@ class EndpointPingServiceTest {
               inv -> {
                 RowMapper<Object> mapper = inv.getArgument(1);
                 java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
-                when(rs.getInt("key_version")).thenReturn(sealed.keyVersion());
+                when(rs.getInt("encryption_key_version")).thenReturn(sealed.keyVersion());
                 when(rs.getBytes("nonce")).thenReturn(sealed.nonce());
                 when(rs.getBytes("ciphertext")).thenReturn(sealed.ciphertext());
                 return List.of(mapper.mapRow(rs, 0));
