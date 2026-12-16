@@ -71,8 +71,12 @@ services:
   frontend:
     # Production-style static image (multi-stage, unprivileged nginx).
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VOUCHWIRE_GIT_SHA: ${VOUCHWIRE_GIT_SHA:-}
+        VOUCHWIRE_GIT_COMMIT_ISO: ${VOUCHWIRE_GIT_COMMIT_ISO:-}
+        VOUCHWIRE_GIT_DIRTY: ${VOUCHWIRE_GIT_DIRTY:-}
     ports:
       - "${WEB_PORT:-5173}:8080"
     depends_on:
@@ -92,8 +96,8 @@ services:
   frontend-dev:
     profiles: ["dev"]
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
       target: dev
     environment:
       VITE_API_PROXY_TARGET: http://api:8080

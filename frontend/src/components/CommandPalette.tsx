@@ -19,6 +19,7 @@ const pages = [
   { path: '/docs/signing', label: 'Docs: Standard Webhooks Signing' },
   { path: '/docs/ssrf-and-egress', label: 'Docs: SSRF & DNS Pinning' },
   { path: '/docs/reliability-and-replay', label: 'Docs: Retry, Leases & Replay Lineage' },
+  { path: '/evidence', label: 'Engineering Evidence Centre' },
   { path: '/architecture', label: 'Architecture' },
   { path: '/settings', label: 'Settings' },
 ];

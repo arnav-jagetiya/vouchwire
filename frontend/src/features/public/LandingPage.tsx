@@ -46,6 +46,12 @@ const DOC_PATHWAYS = [
     title: 'Reliability & Replay',
     summary: 'Immutable retry_horizon_at windows, uq_delivery_replay_source, and fencing.',
   },
+  {
+    to: '/evidence',
+    code: '05 / EVIDENCE',
+    title: 'Engineering Evidence Centre',
+    summary: 'Commit-pinned verification results, Flyway V1–V12 ledger, ADRs, and open gates.',
+  },
 ] as const;
 
 export default function LandingPage() {
@@ -198,6 +204,9 @@ export default function LandingPage() {
           <div className="public-cta-row">
             <Link to="/playground" className="vw-button">
               <RefreshCw size={15} aria-hidden="true" /> Launch Simulator
+            </Link>
+            <Link to="/evidence" className="vw-button vw-button--ghost">
+              Engineering Evidence
             </Link>
             <Link to="/docs/overview" className="vw-button vw-button--ghost">
               Architecture Docs

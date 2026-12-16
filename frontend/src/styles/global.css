@@ -2034,6 +2034,8 @@ svg {
 }
 /* CodeFrame */
 .code-frame {
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--bg-inset);

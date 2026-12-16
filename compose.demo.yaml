@@ -143,8 +143,12 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VOUCHWIRE_GIT_SHA: ${VOUCHWIRE_GIT_SHA:-}
+        VOUCHWIRE_GIT_COMMIT_ISO: ${VOUCHWIRE_GIT_COMMIT_ISO:-}
+        VOUCHWIRE_GIT_DIRTY: ${VOUCHWIRE_GIT_DIRTY:-}
     ports:
       - "127.0.0.1:${DEMO_WEB_PORT:-5175}:8080"
     networks:

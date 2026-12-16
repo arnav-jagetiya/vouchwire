@@ -8,6 +8,7 @@ import './styles/auth.css';
 const LandingPage = lazy(() => import('./features/public/LandingPage'));
 const PlaygroundPage = lazy(() => import('./features/playground/PlaygroundPage'));
 const DocsPage = lazy(() => import('./features/docs/DocsPage'));
+const EvidencePage = lazy(() => import('./features/evidence/EvidencePage'));
 const AppShell = lazy(() =>
   import('./components/AppShell').then((module) => ({ default: module.AppShell })),
 );
@@ -131,6 +132,7 @@ export default function App() {
             <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/docs" element={<DocsPage />} />
             <Route path="/docs/:slug" element={<DocsPage />} />
+            <Route path="/evidence" element={<EvidencePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/*" element={<ProtectedRoutes />} />

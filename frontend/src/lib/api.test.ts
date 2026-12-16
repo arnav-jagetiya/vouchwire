@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, apiFetch, fetchReadiness, signIn } from './api';
+import { ApiClientError, apiFetch, fetchReadiness, getPublicApiBaseUrl, signIn } from './api';
 import { routeBreadcrumb, routeTitle } from './routes';
 
 describe('API client & routes', () => {
@@ -126,5 +126,18 @@ describe('API client & routes', () => {
     await expect(signIn('demo_owner', 'DemoPass!Vouchwire2026')).rejects.toThrow(
       'Sign-in response was not understood.',
     );
+  });
+
+  it('derives public API base URL from active origin or VITE_API_ORIGIN without hardcoded ports', () => {
+    vi.unstubAllEnvs();
+    expect(getPublicApiBaseUrl('http://localhost:5173')).toBe('http://localhost:5173/api/v1');
+    expect(getPublicApiBaseUrl('http://localhost:5175/')).toBe('http://localhost:5175/api/v1');
+    expect(getPublicApiBaseUrl('')).toBe('/api/v1');
+
+    vi.stubEnv('VITE_API_ORIGIN', 'https://api.vouchwire.example/');
+    expect(getPublicApiBaseUrl('http://localhost:5173')).toBe(
+      'https://api.vouchwire.example/api/v1',
+    );
+    vi.unstubAllEnvs();
   });
 });

@@ -117,6 +117,15 @@ export function PublicLayout({ children }: PropsWithChildren) {
               >
                 Docs
               </NavLink>
+              <NavLink
+                to="/evidence"
+                onClick={closeMenu}
+                className={({ isActive }) =>
+                  `public-nav-link${isActive ? ' public-nav-link--active' : ''}`
+                }
+              >
+                Evidence
+              </NavLink>
             </nav>
 
             <div className="public-header-actions">

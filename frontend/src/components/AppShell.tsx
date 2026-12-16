@@ -19,6 +19,7 @@ import {
   Layers,
   Menu,
   Search,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -39,6 +40,7 @@ const navigation = [
   { to: '/workspaces', label: 'Workspaces', icon: Layers, end: false },
   { to: '/playground', label: 'Playground', icon: FlaskConical, end: false },
   { to: '/docs', label: 'Docs', icon: FileText, end: false },
+  { to: '/evidence', label: 'Evidence', icon: ShieldCheck, end: false },
   { to: '/architecture', label: 'Architecture', icon: BookOpen, end: false },
 ];
 
@@ -109,6 +111,9 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
             </p>
             <Link to="/architecture" className="text-link">
               Explore the system <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+            <Link to="/evidence" className="text-link">
+              Evidence centre <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
           </div>
           <div className="sidebar-meta">

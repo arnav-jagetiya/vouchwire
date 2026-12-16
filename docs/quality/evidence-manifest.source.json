@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "repository": "arnav-jagetiya/nexora",
+  "productionPosture": {
+    "status": "NOT_DEPLOYED",
+    "summary": "Local verification and sandboxed Compose stacks do not establish production readiness or authorize go-live.",
+    "openGates": [
+      {
+        "id": "GATE-EGRESS-FW",
+        "title": "Production Network Egress Firewalling",
+        "detail": "Mandatory VPC Security Groups / Kubernetes NetworkPolicy blocking RFC1918, CGNAT, loopback, IMDS (169.254.169.254, fd00:ec2::254), and ULA ranges outside application-layer SSRF checks.",
+        "sourceDoc": "docs/security/threat-model.md"
+      },
+      {
+        "id": "GATE-NX-DEF-007",
+        "title": "External TLS XSRF-TOKEN Customizer (NX-DEF-007)",
+        "detail": "Configure Secure cookie attribute and trusted reverse-proxy allowlists when terminating TLS at an external proxy.",
+        "sourceDoc": "docs/security/threat-model.md"
+      },
+      {
+        "id": "GATE-NX-DEF-003",
+        "title": "Throttled Session-Touch Write Optimization (NX-DEF-003)",
+        "detail": "Throttle last_seen_at writes under high sustained concurrency prior to multi-replica horizontal scaling.",
+        "sourceDoc": "docs/security/threat-model.md"
+      },
+      {
+        "id": "GATE-DISTRIBUTED-LIMITS",
+        "title": "Multi-Replica Rate-Limit & Backup Coordination",
+        "detail": "Add distributed rate-limit storage and tested backup/restore drills (RTO/RPO) before multi-replica production rollout.",
+        "sourceDoc": "docs/security/threat-model.md"
+      },
+      {
+        "id": "GATE-MANUAL-AT",
+        "title": "Interactive Spoken Screen-Reader Walkthrough",
+        "detail": "Manual Windows Narrator or NVDA desktop walkthrough remains open outside the non-interactive UIA_NO_DOC agent sandbox.",
+        "sourceDoc": "docs/quality/verification.md"
+      },
+      {
+        "id": "GATE-HOSTED-CI-HEAD",
+        "title": "Hosted GitHub Actions Run on Current HEAD",
+        "detail": "Every push after CI #11 (f199d630) requires a clean green hosted CI run across backend, frontend, compose, and browser-e2e jobs.",
+        "sourceDoc": ".github/workflows/ci.yml"
+      }
+    ]
+  },
+  "knownLimitations": [
+    {
+      "id": "LIM-PLAYWRIGHT-B2-LOCAL",
+      "area": "E2E & Demo Stack",
+      "statement": "Playwright end-to-end and live Compose visual checks run against local built containers; remote hosted production monitoring does not exist."
+    },
+    {
+      "id": "LIM-DOCKER-PROVENANCE",
+      "area": "Container Metadata",
+      "statement": "Docker images deliberately exclude .git; container builds report explicit VOUCHWIRE_GIT_SHA build-arg provenance when supplied or surface MISSING_GIT_METADATA honestly when omitted."
+    },
+    {
+      "id": "LIM-SINGLE-INSTANCE-LIMITER",
+      "area": "Rate Limiting",
+      "statement": "Sliding-window ingestion and IP rate limits are per-process in-memory buckets suitable for single-node local deployment only."
+    }
+  ],
+  "records": [
+    {
+      "id": "hosted-ci-run-11",
+      "milestone": "Signal Loom II",
+      "title": "Hosted GitHub Actions CI Run #11",
+      "category": "ci",
+      "environment": "hosted-ci",
+      "executionBaseCommit": "f199d630b24d737d7f876806076d5b16383e44ce",
+      "treeStateAtExecution": "CLEAN",
+      "verifiedAt": "2026-12-16T09:50:00Z",
+      "executionEnvironment": "GitHub Actions ubuntu-latest (Java 21, Node 24, Playwright Chromium/WebKit)",
+      "command": ".github/workflows/ci.yml push trigger on f199d630b24d737d7f876806076d5b16383e44ce",
+      "result": "PASS",
+      "sourceDocHeading": "Signal Loom II (Batches 0–4) — Open Architectural Canvas, Mobile Disclosure & Comprehensive Verification (2026-12-16)",
+      "metrics": [
+        { "label": "CI Run", "value": "#11 (49766566644)" },
+        { "label": "Jobs", "value": "Backend, Frontend, Compose, Browser E2E" }
+      ],
+      "qualifications": "Verified clean CI checkout of f199d630 only; does NOT apply to Batch A commit 1b514895 or later changes.",
+      "ciRun": {
+        "runNumber": 11,
+        "runId": "49766566644",
+        "url": "https://github.com/arnav-jagetiya/nexora/actions/runs/49766566644"
+      }
+    },
+    {
+      "id": "signal-loom-ii-e2e-zoom",
+      "milestone": "Product Excellence Pass",
+      "title": "Compose Nginx Playwright E2E, Axe & Genuine 200% Browser Zoom",
+      "category": "e2e",
+      "environment": "local",
+      "executionBaseCommit": "6a2facd235d0f755cb7d5c7a9867a341124d5595",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "committedAsCommit": "f199d630b24d737d7f876806076d5b16383e44ce",
+      "verifiedAt": "2026-12-16T09:03:59Z",
+      "executionEnvironment": "Windows 11; Docker Compose Nginx + live API/Postgres/Worker; Desktop Chrome + Mobile iPhone 13 WebKit; 200% Chrome default_zoom_level",
+      "command": "npx playwright test e2e/operations-flow.spec.ts e2e/core-flow.spec.ts e2e/accessibility.spec.ts e2e/appearance.spec.ts e2e/public-docs-playground.spec.ts",
+      "result": "PASS",
+      "sourceDocHeading": "Product Excellence Pass & Genuine 200% Browser Zoom Closure (2026-12-16)",
+      "metrics": [
+        {
+          "label": "Playwright Passed",
+          "value": "35 / 36 (1 intentional desktop skip)"
+        },
+        { "label": "Axe Violations", "value": "0" },
+        { "label": "200% Zoom Overflow", "value": "0 px across 5 routes" }
+      ],
+      "qualifications": "Executed pre-commit on uncommitted Signal Loom II tree atop 6a2facd2 (later committed as f199d630). 1 intentional skip in accessibility.spec.ts for mobile-only drawer test on desktop project."
+    },
+    {
+      "id": "windows-assistive-tech-probe",
+      "milestone": "Signal Loom II",
+      "title": "Windows UIAutomation / Narrator Host Probe",
+      "category": "accessibility",
+      "environment": "local",
+      "executionBaseCommit": "6a2facd235d0f755cb7d5c7a9867a341124d5595",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "committedAsCommit": "f199d630b24d737d7f876806076d5b16383e44ce",
+      "verifiedAt": "2026-12-16T08:50:00Z",
+      "executionEnvironment": "Windows 11 sandboxed non-interactive desktop session (Narrator.exe + UIAutomationClient)",
+      "command": "UIAutomationClient + Narrator.exe inspection against chrome.exe --force-renderer-accessibility",
+      "result": "BLOCKED_SANDBOX",
+      "sourceDocHeading": "Signal Loom II (Batches 0–4) — Open Architectural Canvas, Mobile Disclosure & Comprehensive Verification (2026-12-16)",
+      "metrics": [{ "label": "Outcome", "value": "Blocked (UIA_NO_DOC)" }],
+      "qualifications": "Executed pre-commit atop 6a2facd2 (later committed as f199d630). Automated Axe + CDP Accessibility.getFullAXTree passed, but manual human-listened spoken TTS walkthrough remains required before production."
+    },
+    {
+      "id": "batch-a-backend-reactor",
+      "milestone": "Batch A",
+      "title": "Full Backend Maven Reactor (Core, API, Delivery Worker)",
+      "category": "backend",
+      "environment": "local",
+      "executionBaseCommit": "f199d630b24d737d7f876806076d5b16383e44ce",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "committedAsCommit": "1b514895ebdeca3cd3b42573a17949c8cd1218a0",
+      "verifiedAt": "2026-12-16T18:05:14+05:30",
+      "executionEnvironment": "Windows 11; Java 21.0.11; Maven 3.9; Testcontainers PostgreSQL 17.12",
+      "command": "mvn -B -ntp -f backend/pom.xml \"-Dmaven.clean.failOnError=false\" clean verify",
+      "result": "PASS",
+      "sourceDocHeading": "Batch A — Endpoint Secret Rotation Correctness & Public Identity Cleanup (2026-12-16)",
+      "metrics": [
+        { "label": "Core Unit", "value": "123 / 123" },
+        { "label": "API Unit + IT", "value": "46 + 59 (105 / 105)" },
+        { "label": "Worker Unit + IT", "value": "54 + 45 (99 / 99)" },
+        { "label": "Total Tests", "value": "327 / 327 (0 failed, 0 skipped)" }
+      ],
+      "qualifications": "Executed pre-commit atop dirty f199d630 working tree (uncommitted Batch A changes later committed as 1b514895 at 18:17:38+05:30). Spotless check passed; Windows maven-clean-plugin AccessDeniedException handled via -Dmaven.clean.failOnError=false."
+    },
+    {
+      "id": "batch-a-demo-seeder",
+      "milestone": "Batch A",
+      "title": "Demo Seeder Verification Against Flyway V1–V12",
+      "category": "demo-seeder",
+      "environment": "local",
+      "executionBaseCommit": "f199d630b24d737d7f876806076d5b16383e44ce",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "committedAsCommit": "1b514895ebdeca3cd3b42573a17949c8cd1218a0",
+      "verifiedAt": "2026-12-16T16:58:04+05:30",
+      "executionEnvironment": "Windows 11; Java 21.0.11; Testcontainers PostgreSQL 17.12",
+      "command": "mvn -B -ntp -f demo/seeder/pom.xml \"-Dmaven.clean.failOnError=false\" clean verify",
+      "result": "PASS",
+      "sourceDocHeading": "Batch A — Endpoint Secret Rotation Correctness & Public Identity Cleanup (2026-12-16)",
+      "metrics": [
+        { "label": "Seeder Tests", "value": "4 unit + 2 IT (6 / 6)" },
+        { "label": "Schema", "value": "Flyway V1–V12 applied cleanly" }
+      ],
+      "qualifications": "Executed pre-commit atop dirty f199d630 working tree (later committed as 1b514895 at 18:17:38+05:30). Verified Meridian secrets decryption (v1 retired, v2+v3 active, encryption_key_version=1)."
+    },
+    {
+      "id": "batch-a-frontend-checks",
+      "milestone": "Batch A",
+      "title": "Frontend Checks, Bundle Budgets, Contrast & Security Audits",
+      "category": "frontend",
+      "environment": "local",
+      "executionBaseCommit": "f199d630b24d737d7f876806076d5b16383e44ce",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "committedAsCommit": "1b514895ebdeca3cd3b42573a17949c8cd1218a0",
+      "verifiedAt": "2026-12-16T16:45:14+05:30",
+      "executionEnvironment": "Windows 11; Node.js 24.16.0; npm 11.13.0",
+      "command": "npm run check && npm run audit && node scripts/contrast-audit.mjs && node scripts/class-audit.mjs",
+      "result": "PASS",
+      "sourceDocHeading": "Batch A — Endpoint Secret Rotation Correctness & Public Identity Cleanup (2026-12-16)",
+      "metrics": [
+        { "label": "Vitest", "value": "14 files / 65 passed" },
+        { "label": "Contrast Gate", "value": "176 / 176 checks (0 failed)" },
+        { "label": "CSS Class Gate", "value": "529 used / 0 missing" },
+        { "label": "JS / CSS Gzip", "value": "88.66 kB JS / 18.68 kB CSS" },
+        { "label": "npm Audit", "value": "0 high/critical vulns" }
+      ],
+      "qualifications": "Executed pre-commit atop dirty f199d630 working tree (later committed as 1b514895 at 18:17:38+05:30). Playwright E2E was not re-run in Batch A (V12 was backend-internal)."
+    },
+    {
+      "id": "batch-b-frontend-and-manifest",
+      "milestone": "Batch B",
+      "title": "Evidence Manifest Generator, Frontend Checks & Design Audits",
+      "category": "frontend",
+      "environment": "local",
+      "executionBaseCommit": "1b514895ebdeca3cd3b42573a17949c8cd1218a0",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-16T16:03:15Z",
+      "executionEnvironment": "Windows 11; Node.js 24.16.0; npm 11.13.0",
+      "command": "node --test scripts/generate-evidence-manifest.test.mjs && npm run check && npm run audit && node scripts/contrast-audit.mjs && node scripts/class-audit.mjs",
+      "result": "PASS",
+      "sourceDocHeading": "Batch B — Engineering Evidence Centre & Demo Onboarding (2026-12-16)",
+      "metrics": [
+        { "label": "Manifest Node Tests", "value": "5 / 5 passed" },
+        { "label": "Vitest", "value": "16 files / 73 passed" },
+        { "label": "Contrast Gate", "value": "176 / 176 checks (0 failed)" },
+        { "label": "CSS Class Gate", "value": "567 used / 0 missing" },
+        { "label": "JS / CSS Gzip", "value": "88.91 kB JS / 18.99 kB CSS" },
+        { "label": "npm Audit", "value": "0 high/critical vulns" }
+      ],
+      "qualifications": "Executed post-edit on uncommitted Batch B delta atop 1b514895. Backend Maven (327/327) and demo-seeder (6/6) suites are reused from pre-commit Batch A verification atop dirty f199d630 (later committed as 1b514895); hosted CI #11 remains pinned exclusively to f199d630."
+    },
+    {
+      "id": "batch-b-compose-and-demo-e2e",
+      "milestone": "Batch B",
+      "title": "Rebuilt Compose Playwright E2E, Live Demo Worker & 200% Chrome Zoom",
+      "category": "e2e",
+      "environment": "local",
+      "executionBaseCommit": "1b514895ebdeca3cd3b42573a17949c8cd1218a0",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-16T16:12:13Z",
+      "executionEnvironment": "Windows 11; Docker Compose Nginx + API + Worker + Postgres + TLS Demo Receiver; Desktop Chrome + Mobile iPhone 13 WebKit; 200% Chrome default_zoom_level",
+      "command": "docker compose up -d --wait + playwright.cmd test e2e/public-docs-playground.spec.ts e2e/operations-flow.spec.ts e2e/accessibility.spec.ts --workers=2; docker compose -f compose.demo.yaml up -d --wait + demo verification",
+      "result": "PASS",
+      "sourceDocHeading": "Batch B — Engineering Evidence Centre & Demo Onboarding (2026-12-16)",
+      "metrics": [
+        {
+          "label": "Compose Playwright (3 specs)",
+          "value": "19 passed, 1 intentional skip, 0 failed"
+        },
+        {
+          "label": "Demo Stack E2E (separate)",
+          "value": "Worker HTTP 200 + RBAC + live /console PASS"
+        },
+        { "label": "Axe Violations (/evidence & /console)", "value": "0" },
+        {
+          "label": "200% Chrome Zoom (Demo)",
+          "value": "0 px overflow (ratio 2.03, dpr 2)"
+        }
+      ],
+      "qualifications": "Executed post-edit on uncommitted Batch B delta atop 1b514895 (`DIRTY_UNCOMMITTED_DELTA`, not a clean committed-checkout run). Compose Playwright (19 passed, 1 intentional desktop skip across public-docs-playground, operations-flow, and accessibility specs) and separate Demo Stack E2E counts are kept strictly uncombined; earlier full 5-spec compose.yaml achieved 35/36 passed (1 skip) prior to final provenance/API-URL polish."
+    }
+  ]
+}

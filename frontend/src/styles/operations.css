@@ -2373,3 +2373,197 @@
     border-color: ButtonText;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * Workflow & Meridian Demo Explorer + First-Webhook Quickstart (Batch B)
+ * -------------------------------------------------------------------------- */
+.explorer-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.explorer-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.explorer-preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline-rule);
+  background: var(--surface-plane);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: border-color var(--duration-micro) var(--ease-instrument);
+}
+
+.explorer-preset-card:hover,
+.explorer-preset-card:focus-visible {
+  border-color: var(--accent);
+}
+
+.explorer-preset-card--primary {
+  border-left: 3px solid var(--signal);
+}
+
+.explorer-preset-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--signal);
+}
+
+.explorer-demo-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.explorer-demo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.explorer-demo-head h3 {
+  margin: 0 0 var(--space-1);
+}
+
+.explorer-badge-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.explorer-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.explorer-scenario-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline-rule);
+  background: var(--surface-plane);
+}
+
+.explorer-scenario-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.explorer-live-events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.send-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.quickstart-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.quickstart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.quickstart-head h2 {
+  margin: var(--space-1) 0 0;
+}
+
+.quickstart-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.quickstart-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.quickstart-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.quickstart-mint-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.quickstart-mint-form input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.quickstart-key-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quickstart-deliveries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline-rule);
+}
+
+@media (max-width: 1100px) {
+  .explorer-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .explorer-preset-grid,
+  .explorer-scenario-grid,
+  .quickstart-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explorer-preset-card {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .explorer-preset-card,
+  .explorer-scenario-card {
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -27,6 +27,7 @@ import {
   deleteEndpoint,
   getApplicationSummary,
   getEventDetail,
+  getPublicApiBaseUrl,
   ingestEvent,
   isForbidden,
   isSessionExpired,
@@ -50,6 +51,7 @@ import {
   type ApplicationDto,
   type ApplicationSummaryDto,
   type AuditEventDto,
+  type DeliverySummaryDto,
   type DisableReason,
   type EndpointDto,
   type EndpointPingResultDto,
@@ -63,11 +65,14 @@ import { PageHeader } from '../../components/PageHeader';
 import { RevealSecretModal } from '../../components/RevealSecretModal';
 import { HourlyBucketsVisualization } from '../../components/telemetry/HourlyBucketsVisualization';
 import { AccessibleTabs, type AccessibleTabItem } from '../../components/ui/AccessibleTabs';
+import { CodeFrame } from '../../components/ui/CodeFrame';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { HairlineDivider } from '../../components/ui/HairlineDivider';
 import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
 import { MetricReadout } from '../../components/ui/MetricReadout';
 import { SignalStatus, type SignalStatusKind } from '../../components/ui/SignalStatus';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import { useSession } from '../session/session-context';
 import { SecretOverlapTimeline } from './SecretOverlapTimeline';
 
@@ -127,13 +132,42 @@ export function ApplicationPage({ user }: { user: UserDto }) {
   }>();
   const { reportExpired } = useSession();
 
-  const [tab, setTab] = useState<ConsoleTab>('endpoints');
+  const [myRole, setMyRole] = useState<WorkspaceRole | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialParamTab = searchParams.get('tab');
+  const resolvedInitialTab: ConsoleTab =
+    initialParamTab === 'events' ||
+    initialParamTab === 'keys' ||
+    initialParamTab === 'audit' ||
+    initialParamTab === 'send'
+      ? initialParamTab
+      : 'endpoints';
+  const [tabState, setTabState] = useState<ConsoleTab>(resolvedInitialTab);
+  const canManageEndpoints = myRole === 'OWNER' || myRole === 'MAINTAINER';
+  const tab: ConsoleTab = tabState === 'send' && myRole === 'VIEWER' ? 'endpoints' : tabState;
+  const selectTab = useCallback(
+    (next: ConsoleTab) => {
+      setTabState(next);
+      setSearchParams(
+        (prev) => {
+          const updated = new URLSearchParams(prev);
+          if (next === 'endpoints') {
+            updated.delete('tab');
+          } else {
+            updated.set('tab', next);
+          }
+          return updated;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [application, setApplication] = useState<ApplicationDto | null>(null);
   const [appSummary, setAppSummary] = useState<ApplicationSummaryDto | null>(null);
-  const [myRole, setMyRole] = useState<WorkspaceRole | null>(null);
 
   const [endpoints, setEndpoints] = useState<EndpointDto[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyDto[]>([]);
@@ -188,6 +222,12 @@ export function ApplicationPage({ user }: { user: UserDto }) {
   // API Key creation state
   const [keyName, setKeyName] = useState('');
   const [keyCreating, setKeyCreating] = useState(false);
+  const [quickstartKeyName, setQuickstartKeyName] = useState('Quickstart producer');
+  const [quickstartSubscriptions, setQuickstartSubscriptions] = useState<{
+    key: string;
+    wildcardEndpoints: number;
+    eventTypes: string[];
+  }>({ key: '', wildcardEndpoints: 0, eventTypes: [] });
 
   // Test Event ingestion form (client-side bearer call to public POST /api/v1/events)
   const [ingestBearerKey, setIngestBearerKey] = useState('');
@@ -200,13 +240,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     '{\n  "type": "order.created",\n  "orderId": "ord_1001"\n}',
   );
   const [ingestBusy, setIngestBusy] = useState(false);
+  const [refreshOutcomeBusy, setRefreshOutcomeBusy] = useState(false);
   const [lastIngested, setLastIngested] = useState<{
     eventId: string;
     duplicate: boolean;
     firstDeliveryId: string | null;
+    deliveries: DeliverySummaryDto[];
   } | null>(null);
 
-  const canManageEndpoints = myRole === 'OWNER' || myRole === 'MAINTAINER';
   const canManageKeys = myRole === 'OWNER';
 
   const triggerReload = useCallback(() => setReloadSeq((n) => n + 1), []);
@@ -230,6 +271,16 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     },
     [reportExpired],
   );
+
+  // Clear ephemeral bearer credentials, pending secret dialogs, and quickstart state whenever the
+  // active workspace/application changes without a full reload.
+  useEffect(() => {
+    setIngestBearerKey('');
+    setReveal(null);
+    setLastIngested(null);
+    setQuickstartKeyName('Quickstart producer');
+    setQuickstartSubscriptions({ key: '', wildcardEndpoints: 0, eventTypes: [] });
+  }, [workspaceId, applicationId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedAuditFilter(auditActionFilter.trim()), 250);
@@ -345,6 +396,53 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     eventsDeliveredOnly,
     handleApiError,
   ]);
+
+  // Discover active endpoints' subscribed event types when Send Event quickstart is active.
+  const activeEndpointIdsKey = endpoints
+    .filter((ep) => !ep.deleted && ep.status === 'ACTIVE')
+    .map((ep) => ep.id)
+    .join(',');
+
+  useEffect(() => {
+    if (tab !== 'send' || !workspaceId || !applicationId || !activeEndpointIdsKey) {
+      return undefined;
+    }
+    const activeIds = activeEndpointIdsKey.split(',').slice(0, 8);
+    const controller = new AbortController();
+    Promise.all(
+      activeIds.map(async (epId) => {
+        try {
+          return await listSubscriptions(workspaceId, applicationId, epId, controller.signal);
+        } catch {
+          return [] as SubscriptionDto[];
+        }
+      }),
+    )
+      .then((lists) => {
+        if (controller.signal.aborted) return;
+        let wildcards = 0;
+        const typeSet = new Set<string>();
+        for (const subs of lists) {
+          if (subs.length === 0) {
+            wildcards += 1;
+          } else {
+            for (const sub of subs) typeSet.add(sub.eventType);
+          }
+        }
+        setQuickstartSubscriptions({
+          key: activeEndpointIdsKey,
+          wildcardEndpoints: wildcards,
+          eventTypes: Array.from(typeSet).sort(),
+        });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [tab, workspaceId, applicationId, activeEndpointIdsKey]);
+
+  const resolvedQuickstartSubs =
+    quickstartSubscriptions.key === activeEndpointIdsKey && activeEndpointIdsKey
+      ? quickstartSubscriptions
+      : { key: '', wildcardEndpoints: 0, eventTypes: [] };
 
   const loadEndpointExtras = useCallback(
     async (endpointId: string) => {
@@ -602,14 +700,15 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     }
   }
 
-  async function onCreateApiKey(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function createAndRevealApiKey(rawName: string, clearMainInput: boolean) {
     if (!workspaceId || !applicationId) return;
     setKeyCreating(true);
     setBanner(null);
     try {
-      const created = await createApiKey(workspaceId, applicationId, keyName.trim());
-      setKeyName('');
+      const created = await createApiKey(workspaceId, applicationId, rawName.trim());
+      if (clearMainInput) {
+        setKeyName('');
+      }
       setIngestBearerKey(created.plaintextKey);
       setReveal({
         title: `API key: ${created.key.name}`,
@@ -624,6 +723,16 @@ export function ApplicationPage({ user }: { user: UserDto }) {
     } finally {
       setKeyCreating(false);
     }
+  }
+
+  async function onCreateApiKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await createAndRevealApiKey(keyName, true);
+  }
+
+  async function onQuickstartMintKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await createAndRevealApiKey(quickstartKeyName, false);
   }
 
   async function onRotateApiKey(key: ApiKeyDto) {
@@ -703,15 +812,17 @@ export function ApplicationPage({ user }: { user: UserDto }) {
       });
       const { eventId, duplicate } = ingested;
       let firstDeliveryId: string | null = null;
+      let deliveries: DeliverySummaryDto[] = [];
       if (eventId) {
         try {
           const detail = await getEventDetail(workspaceId, applicationId, eventId);
+          deliveries = detail.deliveries;
           firstDeliveryId = detail.deliveries[0]?.id ?? null;
         } catch {
           // Optional enrichment for direct jump link.
         }
       }
-      setLastIngested({ eventId, duplicate, firstDeliveryId });
+      setLastIngested({ eventId, duplicate, firstDeliveryId, deliveries });
       setIngestIdempotencyKey(`ui-${Date.now().toString(36)}`);
       setBanner({
         kind: 'success',
@@ -734,6 +845,28 @@ export function ApplicationPage({ user }: { user: UserDto }) {
       });
     } finally {
       setIngestBusy(false);
+    }
+  }
+
+  async function refreshLastIngestedOutcome() {
+    if (!workspaceId || !applicationId || !lastIngested?.eventId) return;
+    setRefreshOutcomeBusy(true);
+    try {
+      const detail = await getEventDetail(workspaceId, applicationId, lastIngested.eventId);
+      setLastIngested((prev) =>
+        prev
+          ? {
+              ...prev,
+              deliveries: detail.deliveries,
+              firstDeliveryId: detail.deliveries[0]?.id ?? prev.firstDeliveryId,
+            }
+          : prev,
+      );
+      triggerReload();
+    } catch (error) {
+      handleApiError(error, 'Could not refresh delivery status.');
+    } finally {
+      setRefreshOutcomeBusy(false);
     }
   }
 
@@ -874,7 +1007,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
       <AccessibleTabs<ConsoleTab>
         label="Application console sections"
         selectedKey={tab}
-        onSelectionChange={setTab}
+        onSelectionChange={selectTab}
         items={(() => {
           const items: AccessibleTabItem<ConsoleTab>[] = [
             {
@@ -1581,111 +1714,311 @@ export function ApplicationPage({ user }: { user: UserDto }) {
               id: 'send',
               label: 'Send Event',
               content: (
-                <InstrumentSurface
-                  as="section"
-                  tone="plane"
-                  density="standard"
-                  accentEdge
-                  className="send-panel"
-                  ariaLabel="Send Event"
-                >
-                  <h2>Send Event via Ingestion API</h2>
-                  <p className="vw-field-help">
-                    Dispatches an authenticated bearer request directly to{' '}
-                    <code>POST /api/v1/events</code> so you can inspect live fanout and recovery in
-                    the Delivery Inspector.
-                  </p>
-
-                  <form
-                    className="vw-form send-form"
-                    onSubmit={onIngestTestEvent}
-                    aria-busy={ingestBusy}
+                <div className="send-stack">
+                  <InstrumentSurface
+                    as="section"
+                    tone="rail"
+                    density="standard"
+                    accentEdge
+                    className="quickstart-panel"
+                    ariaLabel="First-webhook quickstart"
                   >
-                    <div className="send-row">
-                      <div className="vw-field">
-                        <label htmlFor="ingest-key">Bearer API Key (vwk_live_…)</label>
-                        <input
-                          id="ingest-key"
-                          type="password"
-                          value={ingestBearerKey}
-                          onChange={(e) => setIngestBearerKey(e.target.value)}
-                          placeholder="Paste API key from API Keys tab"
-                          required
-                        />
+                    <div className="quickstart-head">
+                      <div>
+                        <TechnicalLabel tone="signal">FIRST-WEBHOOK ONBOARDING</TechnicalLabel>
+                        <h2>Guided Live Delivery Setup</h2>
                       </div>
-                      <div className="vw-field">
-                        <label htmlFor="ingest-idem">Idempotency-Key</label>
-                        <input
-                          id="ingest-idem"
-                          value={ingestIdempotencyKey}
-                          onChange={(e) => setIngestIdempotencyKey(e.target.value)}
-                          required
-                        />
+                      <StatusBadge tone="info">{`Role: ${myRole ?? 'MEMBER'}`}</StatusBadge>
+                    </div>
+
+                    <div className="quickstart-steps">
+                      <div className="quickstart-step">
+                        <TechnicalLabel tone="faint">
+                          01 / DESTINATION &amp; SUBSCRIPTIONS
+                        </TechnicalLabel>
+                        <p className="vw-field-help">
+                          {endpoints.filter((ep) => !ep.deleted && ep.status === 'ACTIVE').length >
+                          0 ? (
+                            <>
+                              <strong>
+                                {
+                                  endpoints.filter((ep) => !ep.deleted && ep.status === 'ACTIVE')
+                                    .length
+                                }
+                              </strong>{' '}
+                              active endpoint(s) ready.
+                              {resolvedQuickstartSubs.wildcardEndpoints > 0
+                                ? ` ${resolvedQuickstartSubs.wildcardEndpoints} wildcard endpoint(s) accept any event type.`
+                                : ''}
+                            </>
+                          ) : (
+                            <>
+                              No active HTTPS endpoints configured yet.{' '}
+                              <button
+                                type="button"
+                                className="text-link"
+                                onClick={() => selectTab('endpoints')}
+                              >
+                                Configure or activate an endpoint
+                              </button>
+                              .
+                            </>
+                          )}
+                        </p>
+                        {resolvedQuickstartSubs.eventTypes.length > 0 ? (
+                          <div
+                            className="quickstart-chip-row"
+                            aria-label="Subscribed event type presets"
+                          >
+                            {resolvedQuickstartSubs.eventTypes.map((evtType) => (
+                              <button
+                                key={evtType}
+                                type="button"
+                                className={`filter-chip ${ingestEventType === evtType ? 'filter-chip--active' : ''}`}
+                                onClick={() => {
+                                  setIngestEventType(evtType);
+                                  setIngestPayload(
+                                    JSON.stringify(
+                                      {
+                                        type: evtType,
+                                        source: 'console-quickstart',
+                                        referenceId: `ref_${Date.now().toString(36)}`,
+                                      },
+                                      null,
+                                      2,
+                                    ),
+                                  );
+                                }}
+                              >
+                                {evtType}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="quickstart-step">
+                        <TechnicalLabel tone="faint">
+                          02 / EPHEMERAL BEARER CREDENTIAL
+                        </TechnicalLabel>
+                        <p className="vw-field-help">
+                          Vouchwire hashes API keys with SHA-256 and never displays stored keys
+                          again ({apiKeys.filter((k) => k.revokedAt === null).length} active key(s)
+                          issued).
+                        </p>
+                        {ingestBearerKey.trim() ? (
+                          <div className="quickstart-key-ready">
+                            <StatusBadge tone="success">
+                              Key loaded in browser memory only
+                            </StatusBadge>
+                            <button
+                              type="button"
+                              className="button button-small button-outline"
+                              onClick={() => setIngestBearerKey('')}
+                            >
+                              Clear from memory
+                            </button>
+                          </div>
+                        ) : canManageKeys ? (
+                          <form className="quickstart-mint-form" onSubmit={onQuickstartMintKey}>
+                            <label htmlFor="quickstart-key-name" className="sr-only">
+                              Quickstart API key label
+                            </label>
+                            <input
+                              id="quickstart-key-name"
+                              value={quickstartKeyName}
+                              onChange={(e) => setQuickstartKeyName(e.target.value)}
+                              minLength={3}
+                              required
+                            />
+                            <button
+                              type="submit"
+                              className="button button-small button-primary"
+                              disabled={keyCreating}
+                            >
+                              {keyCreating ? 'Issuing…' : 'Mint one-time key & prefill'}
+                            </button>
+                          </form>
+                        ) : (
+                          <p className="vw-note">
+                            Issuing or rotating API keys requires workspace <strong>OWNER</strong>{' '}
+                            permission. Paste an owner-issued <code>vwk_live_…</code> bearer key
+                            below, or use <strong>Test Ping</strong> in the Endpoints tab.
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="send-row">
+                    <HairlineDivider />
+
+                    <CodeFrame
+                      title="Equivalent cURL ingestion command"
+                      language="bash"
+                      code={`curl -X POST ${getPublicApiBaseUrl()}/events \\\n  -H "Content-Type: ${ingestContentType || 'application/json'}" \\\n  -H "Authorization: Bearer $VOUCHWIRE_API_KEY" \\\n  -H "X-Vouchwire-Event-Type: ${ingestEventType || 'order.created'}" \\\n  -H "Idempotency-Key: ${ingestIdempotencyKey}" \\\n  -d '${ingestPayload.replace(/\s+/g, ' ').trim()}'`}
+                    />
+                  </InstrumentSurface>
+
+                  <InstrumentSurface
+                    as="section"
+                    tone="plane"
+                    density="standard"
+                    accentEdge
+                    className="send-panel"
+                    ariaLabel="Send Event"
+                  >
+                    <h2>Send Event via Ingestion API</h2>
+                    <p className="vw-field-help">
+                      Dispatches an authenticated bearer request directly to{' '}
+                      <code>POST /api/v1/events</code> so you can inspect live fanout and recovery
+                      in the Delivery Inspector.
+                    </p>
+
+                    <form
+                      className="vw-form send-form"
+                      onSubmit={onIngestTestEvent}
+                      aria-busy={ingestBusy}
+                    >
+                      <div className="send-row">
+                        <div className="vw-field">
+                          <label htmlFor="ingest-key">Bearer API Key (vwk_live_…)</label>
+                          <input
+                            id="ingest-key"
+                            type="password"
+                            value={ingestBearerKey}
+                            onChange={(e) => setIngestBearerKey(e.target.value)}
+                            placeholder="Paste API key from API Keys tab"
+                            required
+                          />
+                        </div>
+                        <div className="vw-field">
+                          <label htmlFor="ingest-idem">Idempotency-Key</label>
+                          <input
+                            id="ingest-idem"
+                            value={ingestIdempotencyKey}
+                            onChange={(e) => setIngestIdempotencyKey(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="send-row">
+                        <div className="vw-field">
+                          <label htmlFor="ingest-type">X-Vouchwire-Event-Type</label>
+                          <input
+                            id="ingest-type"
+                            value={ingestEventType}
+                            onChange={(e) => setIngestEventType(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="vw-field">
+                          <label htmlFor="ingest-ct">Content-Type</label>
+                          <input
+                            id="ingest-ct"
+                            value={ingestContentType}
+                            onChange={(e) => setIngestContentType(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+
                       <div className="vw-field">
-                        <label htmlFor="ingest-type">X-Vouchwire-Event-Type</label>
-                        <input
-                          id="ingest-type"
-                          value={ingestEventType}
-                          onChange={(e) => setIngestEventType(e.target.value)}
+                        <label htmlFor="ingest-body">Payload</label>
+                        <textarea
+                          id="ingest-body"
+                          className="payload-textarea"
+                          rows={6}
+                          value={ingestPayload}
+                          onChange={(e) => setIngestPayload(e.target.value)}
                           required
                         />
                       </div>
-                      <div className="vw-field">
-                        <label htmlFor="ingest-ct">Content-Type</label>
-                        <input
-                          id="ingest-ct"
-                          value={ingestContentType}
-                          onChange={(e) => setIngestContentType(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
 
-                    <div className="vw-field">
-                      <label htmlFor="ingest-body">Payload</label>
-                      <textarea
-                        id="ingest-body"
-                        className="payload-textarea"
-                        rows={6}
-                        value={ingestPayload}
-                        onChange={(e) => setIngestPayload(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="send-actions">
-                      <button type="submit" className="button button-primary" disabled={ingestBusy}>
-                        <Send size={15} aria-hidden="true" />
-                        {ingestBusy ? 'Ingesting…' : 'Send event'}
-                      </button>
-                      {lastIngested ? (
-                        <Link
-                          className="button button-outline"
-                          to={
-                            lastIngested.firstDeliveryId
-                              ? `/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&deliveryId=${lastIngested.firstDeliveryId}`
-                              : `/inspector?workspaceId=${workspaceId}&applicationId=${application.id}`
-                          }
+                      <div className="send-actions">
+                        <button
+                          type="submit"
+                          className="button button-primary"
+                          disabled={ingestBusy}
                         >
-                          <CheckCircle2 size={15} aria-hidden="true" />
-                          Inspect accepted event
-                        </Link>
-                      ) : null}
-                    </div>
-                  </form>
+                          <Send size={15} aria-hidden="true" />
+                          {ingestBusy ? 'Ingesting…' : 'Send event'}
+                        </button>
+                        {lastIngested ? (
+                          <>
+                            <button
+                              type="button"
+                              className="button button-outline"
+                              disabled={refreshOutcomeBusy}
+                              onClick={() => void refreshLastIngestedOutcome()}
+                            >
+                              <RefreshCw size={14} aria-hidden="true" />
+                              {refreshOutcomeBusy ? 'Refreshing…' : 'Refresh outcome'}
+                            </button>
+                            <Link
+                              className="button button-outline"
+                              to={
+                                lastIngested.firstDeliveryId
+                                  ? `/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&deliveryId=${lastIngested.firstDeliveryId}`
+                                  : `/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&eventId=${lastIngested.eventId}`
+                              }
+                            >
+                              <CheckCircle2 size={15} aria-hidden="true" />
+                              Inspect accepted event
+                            </Link>
+                          </>
+                        ) : null}
+                      </div>
+                    </form>
 
-                  <div className="security-note-strip">
-                    <ShieldCheck size={16} aria-hidden="true" />
-                    <span>
-                      Your API key stays strictly client-side in this browser request and is never
-                      persisted or logged by the SPA.
-                    </span>
-                  </div>
-                </InstrumentSurface>
+                    {lastIngested && lastIngested.deliveries.length > 0 ? (
+                      <div className="quickstart-deliveries" aria-label="Fanned-out deliveries">
+                        <TechnicalLabel tone="faint">
+                          LIVE FANOUT DELIVERIES ({lastIngested.deliveries.length})
+                        </TechnicalLabel>
+                        <ul className="overview-ws-list">
+                          {lastIngested.deliveries.map((del) => (
+                            <li key={del.id} className="overview-ws-item">
+                              <div>
+                                <code>{del.id}</code>{' '}
+                                <span className="vw-ws-meta">
+                                  Attempt {del.attemptCount}/{del.maxAttempts}
+                                  {del.lastStatusCode ? ` · HTTP ${del.lastStatusCode}` : ''}
+                                </span>
+                              </div>
+                              <div className="overview-ws-links">
+                                <StatusBadge
+                                  tone={
+                                    del.status === 'SUCCEEDED'
+                                      ? 'success'
+                                      : del.status === 'FAILED'
+                                        ? 'danger'
+                                        : 'warning'
+                                  }
+                                >
+                                  {del.status}
+                                </StatusBadge>
+                                <Link
+                                  className="button button-small button-outline"
+                                  to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&deliveryId=${del.id}`}
+                                >
+                                  Inspect
+                                </Link>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    <div className="security-note-strip">
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      <span>
+                        Your API key stays strictly client-side in this browser request and is never
+                        persisted to localStorage, sessionStorage, URLs, or SPA logs.
+                      </span>
+                    </div>
+                  </InstrumentSurface>
+                </div>
               ),
             });
           }

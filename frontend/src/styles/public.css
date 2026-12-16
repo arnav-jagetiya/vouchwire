@@ -218,9 +218,11 @@
 .public-main {
   flex: 1;
   width: min(1240px, calc(100% - 2rem));
+  min-width: 0;
   margin: 0 auto;
   padding: clamp(1.75rem, 3.8vw, 3.25rem) 0 clamp(3rem, 5vw, 5rem);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(2.5rem, 4.5vw, 4.25rem);
 }
 
@@ -1515,5 +1517,207 @@
   .hero-scenario-btn--active,
   .ledger-chapter--active {
     border-left: 3px solid Highlight;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Engineering Evidence Centre (/evidence)
+ * -------------------------------------------------------------------------- */
+.evidence-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block: var(--space-4) var(--space-6);
+  min-width: 0;
+}
+
+.evidence-hero code,
+.evidence-compact-list code,
+.evidence-gate-list code,
+.evidence-record-card code {
+  overflow-wrap: anywhere;
+}
+
+.evidence-posture-grid > *,
+.evidence-split-grid > *,
+.evidence-section > *,
+.evidence-record-card,
+.evidence-record-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.evidence-hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 1.16;
+  max-width: 24ch;
+}
+
+.evidence-hero .editorial-display {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+.evidence-provenance-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--status-warning);
+  border-left: 3px solid var(--status-warning);
+  background: var(--status-warning-tint);
+  color: var(--text-primary);
+}
+
+.evidence-provenance-alert p {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+}
+
+.evidence-readout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--hairline-rule);
+}
+
+.evidence-posture-grid,
+.evidence-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-block: var(--space-6);
+}
+
+.evidence-section {
+  margin-block: var(--space-6);
+}
+
+.evidence-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.evidence-compact-list,
+.evidence-gate-list {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+}
+
+.evidence-gate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+}
+
+.evidence-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.evidence-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.evidence-record-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--hairline-rule);
+}
+
+.evidence-record-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.evidence-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.evidence-record-head h3 {
+  margin: var(--space-1) 0 0;
+}
+
+.evidence-meta-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  font-size: var(--type-body-sm);
+}
+
+.evidence-meta-dl dt {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.evidence-meta-dl dd {
+  margin: 0.15rem 0 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.evidence-metrics-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.evidence-metric-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline-rule);
+  background: var(--bg-inset);
+}
+
+.evidence-metric-chip span:last-child {
+  font-family: var(--font-mono);
+  font-size: var(--type-body-sm);
+  color: var(--text-primary);
+}
+
+@media (max-width: 900px) {
+  .evidence-readout-grid,
+  .evidence-posture-grid,
+  .evidence-split-grid,
+  .evidence-meta-dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (forced-colors: active) {
+  .evidence-provenance-alert,
+  .evidence-metric-chip {
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
   }
 }

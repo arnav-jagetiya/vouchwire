@@ -57,6 +57,22 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     ).toBeVisible();
     const docsAxe = await new AxeBuilder({ page }).analyze();
     expect(docsAxe.violations).toEqual([]);
+
+    if (testInfo.project.name === 'mobile') {
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    }
+    await page.getByRole('link', { name: 'Evidence', exact: true }).click();
+    await expect(page).toHaveURL(/\/evidence$/);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: /Every verification claim pinned to its provenance/i,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText('NOT_DEPLOYED').first()).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Flyway migrations' })).toBeVisible();
+    const evidenceAxe = await new AxeBuilder({ page }).analyze();
+    expect(evidenceAxe.violations).toEqual([]);
   });
 
   test('authenticated root redirects cleanly to /console and narrow 375px + 640px have zero horizontal overflow', async ({
@@ -64,12 +80,14 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
   }) => {
     for (const width of [375, 640]) {
       await page.setViewportSize({ width, height: 812 });
-      await page.goto('/');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      );
-      expect(overflow).toBe(false);
+      for (const route of ['/', '/evidence']) {
+        await page.goto(route);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        );
+        expect(overflow).toBe(false);
+      }
     }
 
     await registerAccount(page);

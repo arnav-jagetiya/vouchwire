@@ -156,6 +156,9 @@ export default function ArchitecturePage() {
           </p>
         </div>
         <div className="page-actions">
+          <Link className="button button-quiet" to="/evidence">
+            Evidence centre <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
           <Link className="button button-quiet" to="/docs">
             Technical docs
           </Link>

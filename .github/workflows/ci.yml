@@ -51,6 +51,10 @@ jobs:
       - name: Verify frontend
         run: npm run check
         working-directory: frontend
+      - name: Test evidence manifest generator
+        run: node --test scripts/generate-evidence-manifest.test.mjs
+      - name: Validate evidence manifest
+        run: node scripts/generate-evidence-manifest.mjs
       - name: Audit color contrast
         run: node scripts/contrast-audit.mjs
       - name: Audit CSS classes

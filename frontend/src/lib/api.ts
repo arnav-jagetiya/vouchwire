@@ -217,6 +217,20 @@ export function isAbortError(error: unknown): boolean {
 
 const BASE = '/api/v1';
 
+/**
+ * Resolves the browser-facing API base URL using Vite's optional origin override or the active
+ * same-origin proxy (`nginx.conf` / `vite.config.ts` `/api -> api:8080`).
+ */
+export function getPublicApiBaseUrl(
+  originOverride = typeof window !== 'undefined' ? window.location.origin : '',
+): string {
+  const configuredOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').trim().replace(/\/+$/, '');
+  const sanitizedOverride =
+    originOverride && originOverride !== 'null' ? originOverride.replace(/\/+$/, '') : '';
+  const resolvedOrigin = configuredOrigin || sanitizedOverride;
+  return resolvedOrigin ? `${resolvedOrigin}${BASE}` : BASE;
+}
+
 export type WorkspaceRole = 'OWNER' | 'MAINTAINER' | 'VIEWER';
 
 export interface UserDto {

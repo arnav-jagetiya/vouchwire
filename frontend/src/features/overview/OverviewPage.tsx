@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { ArrowRight, Check, CircleAlert, Clock3, Database, Layers, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
@@ -15,17 +15,31 @@ import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import {
   ApiClientError,
   getWorkspaceSummary,
+  listApplications,
+  listMembers,
   listWorkspaces,
+  type ApplicationDto,
   type WorkspaceDto,
+  type WorkspaceRole,
   type WorkspaceSummaryDto,
 } from '../../lib/api';
+import { SessionContext } from '../session/session-context';
 import { useReadiness } from '../../lib/useReadiness';
+import { ReliabilityExplorer } from './ReliabilityExplorer';
 
 export default function OverviewPage() {
+  const sessionCtx = useContext(SessionContext);
+  const currentUserId =
+    sessionCtx?.state.kind === 'authenticated' ? sessionCtx.state.user.id : null;
   const { state, refresh } = useReadiness();
   const [workspaces, setWorkspaces] = useState<WorkspaceDto[] | null>(null);
   const [workspacesError, setWorkspacesError] = useState<string | null>(null);
   const [selectedWsId, setSelectedWsId] = useState<string>('');
+  const [wsContext, setWsContext] = useState<{
+    workspaceId: string;
+    applications: ApplicationDto[];
+    role: WorkspaceRole | null;
+  } | null>(null);
   const [summaryResult, setSummaryResult] = useState<{
     workspaceId: string;
     data: WorkspaceSummaryDto | null;
@@ -77,6 +91,30 @@ export default function OverviewPage() {
       });
     return () => controller.abort();
   }, [selectedWsId]);
+
+  useEffect(() => {
+    if (!selectedWsId) return undefined;
+    const controller = new AbortController();
+    Promise.all([
+      listApplications(selectedWsId, controller.signal).catch(() => [] as ApplicationDto[]),
+      listMembers(selectedWsId, controller.signal).catch(() => []),
+    ])
+      .then(([apps, members]) => {
+        if (controller.signal.aborted) return;
+        const member = members.find((m) => m.userId === currentUserId) ?? null;
+        setWsContext({
+          workspaceId: selectedWsId,
+          applications: apps,
+          role: member?.role ?? null,
+        });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [selectedWsId, currentUserId]);
+
+  const activeWorkspace = workspaces?.find((item) => item.id === selectedWsId) ?? null;
+  const activeWsApps = wsContext?.workspaceId === selectedWsId ? wsContext.applications : [];
+  const activeWsRole = wsContext?.workspaceId === selectedWsId ? wsContext.role : null;
 
   const activeSummary =
     selectedWsId && summaryResult?.workspaceId === selectedWsId ? summaryResult : null;
@@ -348,6 +386,14 @@ export default function OverviewPage() {
         </InstrumentSurface>
       ) : null}
 
+      {activeWorkspace ? (
+        <ReliabilityExplorer
+          workspace={activeWorkspace}
+          applications={activeWsApps}
+          role={activeWsRole}
+        />
+      ) : null}
+
       {workspaces && workspaces.length > 0 ? (
         <InstrumentSurface
           as="section"
@@ -409,6 +455,9 @@ export default function OverviewPage() {
         </div>
         <div className="overview-foundation-actions">
           <SignalStatus status="neutral" label="Aurora Instrument" compact />
+          <Link className="button button-small button-outline" to="/evidence">
+            Evidence centre <ArrowRight size={14} aria-hidden="true" />
+          </Link>
           <Link
             className="button button-small button-outline"
             to="/architecture"

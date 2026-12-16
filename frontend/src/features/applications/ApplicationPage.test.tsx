@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationPage } from './ApplicationPage';
 import { SessionContext, type SessionValue } from '../session/session-context';
@@ -257,5 +257,252 @@ describe('ApplicationPage', () => {
       'href',
       '/inspector?workspaceId=ws-1&applicationId=app-1&eventId=evt-99',
     );
+  });
+
+  it('supports explicit OWNER-only quickstart key minting, ephemeral memory handling, and RBAC separation', async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+
+    vi.spyOn(api, 'listEndpoints').mockResolvedValue([
+      {
+        ...SECURITY_DISABLED_ENDPOINT,
+        status: 'ACTIVE',
+        disabledReason: null,
+      },
+    ]);
+    vi.spyOn(api, 'listSubscriptions').mockResolvedValue([
+      {
+        id: 'sub-1',
+        eventType: 'invoice.paid',
+        createdAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    vi.spyOn(api, 'listMembers').mockResolvedValue([
+      {
+        userId: 'u-1',
+        username: 'alice',
+        displayName: 'Alice',
+        role: 'OWNER',
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    const createKeySpy = vi.spyOn(api, 'createApiKey').mockResolvedValue({
+      key: {
+        id: 'k-quick',
+        name: 'Quickstart producer',
+        prefix: 'vwk_live_abc',
+        createdAt: '2026-12-16T00:00:00Z',
+        lastUsedAt: null,
+        revokedAt: null,
+        replacedByKeyId: null,
+      },
+      plaintextKey: 'vwk_live_abc.secret_once',
+    });
+    vi.spyOn(api, 'ingestEvent').mockResolvedValue({ eventId: 'evt-live-9', duplicate: false });
+    vi.spyOn(api, 'getEventDetail').mockResolvedValue({
+      id: 'evt-live-9',
+      eventType: 'invoice.paid',
+      contentType: 'application/json',
+      receivedAt: '2026-12-16T00:00:00Z',
+      retryHorizonAt: '2026-12-17T00:00:00Z',
+      payloadSizeBytes: 64,
+      payloadSha256: 'abc',
+      payloadPurged: false,
+      payloadPurgedAt: null,
+      payload: {
+        purged: false,
+        binary: false,
+        truncated: false,
+        prettyJson: true,
+        text: '{}',
+      },
+      deliveries: [
+        {
+          id: 'del-live-9',
+          eventId: 'evt-live-9',
+          eventType: 'invoice.paid',
+          contentType: 'application/json',
+          receivedAt: '2026-12-16T00:00:00Z',
+          retryHorizonAt: '2026-12-17T00:00:00Z',
+          endpointId: 'ep-1',
+          endpointName: 'Internal hook',
+          endpointUrl: 'https://hooks.example.com/orders',
+          endpointStatus: 'ACTIVE',
+          endpointDisabledReason: null,
+          replayOfDeliveryId: null,
+          childReplayDeliveryId: null,
+          status: 'SUCCEEDED',
+          attemptCount: 1,
+          maxAttempts: 8,
+          nextAttemptAt: null,
+          claimedAt: null,
+          leaseExpiresAt: null,
+          lastStatusCode: 200,
+          lastLatencyMs: 24,
+          lastErrorCategory: null,
+          terminalReason: null,
+          createdAt: '2026-12-16T00:00:00Z',
+          updatedAt: '2026-12-16T00:00:01Z',
+        },
+      ],
+    });
+
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/applications/app-1?tab=send']}>
+        <SessionContext.Provider value={makeSession()}>
+          <Routes>
+            <Route
+              path="/workspaces/:workspaceId/applications/:applicationId"
+              element={<ApplicationPage user={TEST_USER} />}
+            />
+          </Routes>
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Mint one-time key & prefill' }),
+      ).toBeInTheDocument(),
+    );
+    // Explicit user action required: API key must NOT be auto-minted on mount
+    expect(createKeySpy).not.toHaveBeenCalled();
+
+    const presetBtn = await screen.findByRole('button', { name: 'invoice.paid' });
+    await user.click(presetBtn);
+    expect(screen.getByLabelText('X-Vouchwire-Event-Type')).toHaveValue('invoice.paid');
+
+    await user.click(screen.getByRole('button', { name: 'Mint one-time key & prefill' }));
+    await waitFor(() =>
+      expect(createKeySpy).toHaveBeenCalledWith('ws-1', 'app-1', 'Quickstart producer'),
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I have saved this value' }));
+
+    expect(screen.getByLabelText(/Bearer API Key/i)).toHaveValue('vwk_live_abc.secret_once');
+    expect(JSON.stringify(window.localStorage)).not.toContain('vwk_live_abc.secret_once');
+    expect(JSON.stringify(window.sessionStorage)).not.toContain('vwk_live_abc.secret_once');
+
+    const curlRegion = screen.getByRole('region', {
+      name: /Equivalent cURL ingestion command code/i,
+    });
+    expect(curlRegion.textContent).toContain(`${window.location.origin}/api/v1/events`);
+    expect(curlRegion.textContent).toContain('$VOUCHWIRE_API_KEY');
+    expect(curlRegion.textContent).not.toContain('localhost:5175');
+    expect(curlRegion.textContent).not.toContain('vwk_live_abc.secret_once');
+
+    await user.click(screen.getByRole('button', { name: 'Send event' }));
+    await waitFor(() => expect(screen.getByText('LIVE FANOUT DELIVERIES (1)')).toBeInTheDocument());
+    expect(screen.getByText(/HTTP 200/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear from memory' }));
+    expect(screen.getByLabelText(/Bearer API Key/i)).toHaveValue('');
+  });
+
+  it('prevents MAINTAINER from minting quickstart keys while allowing event ingestion with an owner-issued key', async () => {
+    vi.spyOn(api, 'listMembers').mockResolvedValue([
+      {
+        userId: 'u-1',
+        username: 'alice',
+        displayName: 'Alice',
+        role: 'MAINTAINER',
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/applications/app-1?tab=send']}>
+        <SessionContext.Provider value={makeSession()}>
+          <Routes>
+            <Route
+              path="/workspaces/:workspaceId/applications/:applicationId"
+              element={<ApplicationPage user={TEST_USER} />}
+            />
+          </Routes>
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Issuing or rotating API keys requires workspace/i),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Mint one-time key & prefill' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('clears ephemeral quickstart credentials and pending secret modal when switching applications without reloading', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'listMembers').mockResolvedValue([
+      {
+        userId: 'u-1',
+        username: 'alice',
+        displayName: 'Alice',
+        role: 'OWNER',
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    vi.spyOn(api, 'listApplications').mockResolvedValue([
+      {
+        id: 'app-1',
+        name: 'Orders API',
+        slug: 'orders-api',
+        enabled: true,
+        createdAt: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 'app-2',
+        name: 'Billing API',
+        slug: 'billing-api',
+        enabled: true,
+        createdAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    vi.spyOn(api, 'createApiKey').mockResolvedValue({
+      key: {
+        id: 'key-switch-1',
+        name: 'Quickstart producer',
+        prefix: 'vwk_live_sw1',
+        createdAt: '2026-12-16T00:00:00Z',
+        lastUsedAt: null,
+        revokedAt: null,
+        replacedByKeyId: null,
+      },
+      plaintextKey: 'vwk_live_sw1.ephemeral_only',
+    });
+
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/applications/app-1?tab=send']}>
+        <SessionContext.Provider value={makeSession()}>
+          <nav aria-label="Switch app test nav">
+            <Link to="/workspaces/ws-1/applications/app-2?tab=send">Switch to app-2</Link>
+          </nav>
+          <Routes>
+            <Route
+              path="/workspaces/:workspaceId/applications/:applicationId"
+              element={<ApplicationPage user={TEST_USER} />}
+            />
+          </Routes>
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Mint one-time key & prefill' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I have saved this value' }));
+    expect(screen.getByLabelText(/Bearer API Key/i)).toHaveValue('vwk_live_sw1.ephemeral_only');
+
+    // Navigate to app-2 in-SPA without clicking Clear from memory or reloading the page.
+    await user.click(screen.getByRole('link', { name: 'Switch to app-2' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Billing API/i })).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Bearer API Key/i)).toHaveValue('');
+    expect(document.body.textContent).not.toContain('vwk_live_sw1.ephemeral_only');
   });
 });

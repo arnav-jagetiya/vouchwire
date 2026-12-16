@@ -11,6 +11,7 @@ const staticRoutes: Record<string, RouteBreadcrumb> = {
   '/workspaces': { section: 'Operations', current: 'Workspaces' },
   '/playground': { section: 'Interactive', current: 'Playground' },
   '/docs': { section: 'Documentation', current: 'Guides' },
+  '/evidence': { section: 'Verification', current: 'Evidence Centre' },
   '/architecture': { section: 'System', current: 'Architecture' },
   '/settings': { section: 'Account', current: 'Settings' },
 };
@@ -40,6 +41,7 @@ const routeTitles: Record<string, string> = {
   '/workspaces': 'Workspaces',
   '/playground': 'Delivery Playground',
   '/docs': 'Documentation',
+  '/evidence': 'Engineering Evidence Centre',
   '/architecture': 'Architecture',
   '/settings': 'Settings',
 };
