@@ -450,6 +450,14 @@ export interface AttentionDeliveryDto {
   updatedAt: string;
 }
 
+export interface HourlyDeliveryBucketDto {
+  bucketStart: string;
+  pending: number;
+  inFlight: number;
+  succeeded: number;
+  failed: number;
+}
+
 export interface WorkspaceSummaryDto {
   workspaceId: string;
   applicationCount: number;
@@ -463,6 +471,7 @@ export interface WorkspaceSummaryDto {
   eventsLast24h: number;
   deliveriesLast24h: DeliveryCountsDto;
   attentionDeliveries: AttentionDeliveryDto[];
+  hourlyBuckets24h: HourlyDeliveryBucketDto[];
 }
 
 export interface ApplicationSummaryDto {
@@ -473,6 +482,7 @@ export interface ApplicationSummaryDto {
   eventsLast24h: number;
   lastEventAt: string | null;
   deliveriesLast24h: DeliveryCountsDto;
+  hourlyBuckets24h: HourlyDeliveryBucketDto[];
 }
 
 export interface EndpointPingResultDto {
@@ -550,12 +560,33 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return encoded ? `?${encoded}` : '';
 }
 
+function extractUserDto(body: unknown, endpoint: string): UserDto {
+  const candidate = isRecord(body) && 'user' in body ? body.user : body;
+  if (
+    !isRecord(candidate) ||
+    typeof candidate.id !== 'string' ||
+    typeof candidate.username !== 'string' ||
+    typeof candidate.displayName !== 'string'
+  ) {
+    throw new ApiClientError(200, null, `${endpoint} response was not understood.`);
+  }
+  return {
+    id: candidate.id,
+    username: candidate.username,
+    displayName: candidate.displayName,
+    createdAt: typeof candidate.createdAt === 'string' ? candidate.createdAt : '',
+  };
+}
+
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<UserDto> {
-  return typed<UserDto>('/auth/me', signal);
+  const body = await typed<unknown>('/auth/me', signal);
+  return extractUserDto(body, 'Session identity');
 }
 
 export async function signIn(username: string, password: string): Promise<UserDto> {
-  return mutation<UserDto>('/auth/login', 'POST', { username, password });
+  // Backend /auth/login returns SessionResponse { user, expiresAt }; unwrap cleanly into UserDto.
+  const body = await mutation<unknown>('/auth/login', 'POST', { username, password });
+  return extractUserDto(body, 'Sign-in');
 }
 
 export async function signUp(
@@ -563,7 +594,12 @@ export async function signUp(
   displayName: string,
   password: string,
 ): Promise<UserDto> {
-  return mutation<UserDto>('/auth/register', 'POST', { username, displayName, password });
+  const body = await mutation<unknown>('/auth/register', 'POST', {
+    username,
+    displayName,
+    password,
+  });
+  return extractUserDto(body, 'Registration');
 }
 
 export async function endSession(): Promise<void> {

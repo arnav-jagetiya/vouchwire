@@ -131,6 +131,7 @@ describe('ApplicationPage', () => {
     const retireBtn = await screen.findByRole('button', { name: 'Retire' });
     expect(retireBtn).toBeDisabled();
     expect(screen.getByText('Rotate first to retire')).toBeInTheDocument();
+    expect(screen.getByText('1 Active (Locked)')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Rotate secret' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
@@ -185,6 +186,15 @@ describe('ApplicationPage', () => {
       eventsLast24h: 14,
       lastEventAt: '2026-12-10T10:00:00Z',
       deliveriesLast24h: { total: 20, pending: 1, inFlight: 0, succeeded: 18, failed: 1 },
+      hourlyBuckets24h: Array.from({ length: 24 }, (_, idx) => ({
+        bucketStart: new Date(Date.parse('2026-12-09T11:00:00Z') + idx * 3_600_000)
+          .toISOString()
+          .replace('.000Z', 'Z'),
+        pending: idx === 23 ? 1 : 0,
+        inFlight: 0,
+        succeeded: idx >= 6 ? 1 : 0,
+        failed: idx === 23 ? 1 : 0,
+      })),
     });
     const pingSpy = vi.spyOn(api, 'pingEndpoint').mockResolvedValue({
       reachable: true,
@@ -218,7 +228,9 @@ describe('ApplicationPage', () => {
 
     renderConsole();
 
-    await waitFor(() => expect(screen.getByText(/Events 24h: 14/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Events (24h)')).toBeInTheDocument());
+    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.getByText('Application 24h Delivery Activity')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Test Ping' }));
     await waitFor(() => expect(pingSpy).toHaveBeenCalledWith('ws-1', 'app-1', 'ep-1'));
     expect(screen.getByText(/Ping HTTP 200 \(32ms\)/i)).toBeInTheDocument();

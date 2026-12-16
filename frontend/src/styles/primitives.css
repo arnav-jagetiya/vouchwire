@@ -1,0 +1,663 @@
+/* Signal Loom — Instrument Design Primitives & Editorial Typography
+ * Consumes Layer 2 semantic tokens from ./tokens.css only.
+ */
+
+.editorial-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  font-synthesis-weight: none;
+}
+
+.editorial-display em {
+  font-style: italic;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* View Transitions choreography (named stages only, respects reduced motion) */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(signal-stage),
+  ::view-transition-new(signal-stage) {
+    animation-duration: var(--duration-state);
+    animation-timing-function: var(--ease-instrument);
+  }
+}
+
+/* Hairline dividers */
+.vw-divider {
+  border: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.vw-divider--horizontal {
+  width: 100%;
+  height: 1px;
+  background: var(--border-hairline);
+}
+
+.vw-divider--vertical {
+  display: inline-block;
+  width: 1px;
+  min-height: 1rem;
+  align-self: stretch;
+  background: var(--border-hairline);
+}
+
+.vw-divider--labeled {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.vw-divider-rule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--border-hairline);
+}
+
+.vw-divider-label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Technical Labels & Monospace Values */
+.vw-tech-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.vw-tech-label--faint {
+  color: var(--text-faint);
+}
+
+.vw-tech-label--secondary {
+  color: var(--text-secondary);
+}
+
+.vw-tech-label--signal {
+  color: var(--signal);
+}
+
+.vw-mono-value {
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.vw-mono-value--tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.vw-mono-value--truncate {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vw-mono-value--primary {
+  color: var(--text-primary);
+}
+
+.vw-mono-value--secondary {
+  color: var(--text-secondary);
+}
+
+.vw-mono-value--faint {
+  color: var(--text-faint);
+}
+
+.vw-mono-value--signal {
+  color: var(--signal);
+}
+
+/* Instrument Surfaces */
+.vw-surface {
+  position: relative;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  transition:
+    border-color var(--duration-micro) var(--ease-instrument),
+    background-color var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-surface--instrument {
+  background: var(--bg-instrument);
+}
+
+.vw-surface--ledger {
+  background: var(--bg-ledger);
+}
+
+.vw-surface--inset {
+  background: var(--bg-inset);
+}
+
+.vw-surface--plane {
+  background: var(--surface-plane);
+  border-color: transparent;
+}
+
+.vw-surface--rail {
+  background: var(--surface-rail);
+  border-color: transparent;
+  border-left: 2px solid var(--hairline-rule);
+}
+
+.vw-surface--unframed {
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.vw-surface--rail.vw-surface--unframed {
+  border-left: 2px solid var(--hairline-rule);
+}
+
+.vw-surface--compact {
+  padding: var(--space-3);
+}
+
+.vw-surface--standard {
+  padding: var(--space-4);
+}
+
+.vw-surface--spacious {
+  padding: var(--space-6, 1.5rem);
+}
+
+.vw-surface--accent-edge {
+  border-top: 2px solid var(--conduit-active);
+}
+
+.vw-surface--rail.vw-surface--accent-edge {
+  border-top-color: transparent;
+  border-left: 2px solid var(--conduit-active);
+}
+
+.vw-surface--interactive:hover {
+  border-color: var(--border-interactive);
+}
+
+/* Instrument Header */
+.vw-inst-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.vw-inst-header-copy {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.vw-inst-header-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: clamp(1.0625rem, 1.4vw, 1.375rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.vw-inst-header-title--editorial {
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 2.2vw, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.vw-inst-header-desc {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  max-width: 68ch;
+}
+
+.vw-inst-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vw-inst-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Metric Readout */
+.vw-metric {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+}
+
+.vw-metric-figure-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.vw-metric-value {
+  font-family: var(--font-mono);
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.vw-metric-value--succeeded {
+  color: var(--status-success);
+}
+
+.vw-metric-value--failed {
+  color: var(--status-danger);
+}
+
+.vw-metric-value--in-flight {
+  color: var(--status-info);
+}
+
+.vw-metric-value--pending {
+  color: var(--status-warning);
+}
+
+.vw-metric-value--signal {
+  color: var(--signal);
+}
+
+.vw-metric-unit {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+}
+
+.vw-metric-delta {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.vw-metric-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+/* Signal Status (icon + text, never color-only) */
+.vw-signal-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.18rem 0.52rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vw-signal-status--compact {
+  padding: 0.12rem 0.4rem;
+}
+
+.vw-signal-status--succeeded {
+  border-color: color-mix(in srgb, var(--status-success) 48%, transparent);
+  background: var(--status-success-tint);
+  color: var(--status-success);
+}
+
+.vw-signal-status--failed {
+  border-color: color-mix(in srgb, var(--status-danger) 48%, transparent);
+  background: var(--status-danger-tint);
+  color: var(--status-danger);
+}
+
+.vw-signal-status--in-flight {
+  border-color: color-mix(in srgb, var(--status-info) 48%, transparent);
+  background: var(--status-info-tint);
+  color: var(--status-info);
+}
+
+.vw-signal-status--pending {
+  border-color: color-mix(in srgb, var(--status-warning) 48%, transparent);
+  background: var(--status-warning-tint);
+  color: var(--status-warning);
+}
+
+.vw-signal-status--abandoned {
+  border-color: var(--border-hairline);
+  background: var(--status-neutral-tint);
+  color: var(--status-neutral);
+}
+
+.vw-signal-status--late {
+  border-color: color-mix(in srgb, var(--status-warning) 52%, transparent);
+  background: var(--status-warning-tint);
+  color: var(--status-warning);
+}
+
+.vw-signal-status--neutral {
+  border-color: var(--border-hairline);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+
+/* Timeline Marker (distinct SVG shapes by event kind) */
+.vw-timeline-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+.vw-timeline-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vw-timeline-marker--origin {
+  color: var(--chart-series-line);
+}
+
+.vw-timeline-marker--claim {
+  color: var(--chart-in-flight);
+}
+
+.vw-timeline-marker--succeeded {
+  color: var(--chart-succeeded);
+}
+
+.vw-timeline-marker--failed {
+  color: var(--chart-failed);
+}
+
+.vw-timeline-marker--abandoned {
+  color: var(--chart-abandoned);
+}
+
+.vw-timeline-marker--late {
+  color: var(--chart-pending);
+}
+
+.vw-timeline-marker--horizon {
+  color: var(--chart-highlight);
+}
+
+.vw-timeline-marker-time {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visualization Frame & Dense Ledger Grid */
+.vw-viz-frame {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-instrument);
+}
+
+.vw-viz-caption {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.vw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vw-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+}
+
+.vw-legend-swatch {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 2px;
+  border: 1px solid currentColor;
+  flex-shrink: 0;
+}
+
+.vw-legend-swatch--succeeded {
+  color: var(--chart-succeeded);
+  background: var(--chart-succeeded);
+}
+
+.vw-legend-swatch--failed {
+  color: var(--chart-failed);
+  background: var(--chart-failed);
+}
+
+.vw-legend-swatch--in-flight {
+  color: var(--chart-in-flight);
+  background: var(--chart-in-flight);
+}
+
+.vw-legend-swatch--pending {
+  color: var(--chart-pending);
+  background: var(--chart-pending);
+}
+
+.vw-legend-swatch--abandoned {
+  color: var(--chart-abandoned);
+  background: var(--chart-abandoned);
+}
+
+.vw-legend-swatch--highlight {
+  color: var(--chart-highlight);
+  background: var(--chart-highlight);
+}
+
+.vw-viz-stage {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-ledger);
+}
+
+.vw-viz-error {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--status-danger) 50%, transparent);
+  border-radius: var(--radius-xs);
+  background: var(--status-danger-tint);
+  color: var(--status-danger);
+  font-size: var(--type-small);
+}
+
+.vw-viz-footer {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.vw-viz-table-toggle {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.38rem 0.72rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-micro) var(--ease-instrument),
+    color var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-viz-table-toggle:hover {
+  border-color: var(--border-interactive);
+  color: var(--text-primary);
+}
+
+.vw-viz-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-ledger);
+}
+
+.vw-data-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-small);
+}
+
+.vw-data-grid caption {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  text-align: left;
+}
+
+.vw-data-grid th,
+.vw-data-grid td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.vw-data-grid th {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--bg-inset);
+}
+
+.vw-data-grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.vw-data-grid .vw-data-grid-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-surface,
+  .vw-viz-table-toggle {
+    transition: none;
+  }
+
+  ::view-transition-old(signal-stage),
+  ::view-transition-new(signal-stage) {
+    animation-duration: 0.001ms;
+  }
+}
+
+@media (forced-colors: active) {
+  .vw-surface,
+  .vw-metric,
+  .vw-signal-status,
+  .vw-viz-frame,
+  .vw-viz-stage,
+  .vw-viz-table-toggle,
+  .vw-viz-table-wrap {
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .vw-surface--unframed,
+  .vw-surface--plane {
+    border: 0;
+    border-top: 1px solid CanvasText;
+    border-bottom: 1px solid CanvasText;
+  }
+
+  .vw-surface--rail {
+    border: 0;
+    border-left: 2px solid CanvasText;
+  }
+
+  .vw-surface--rail.vw-surface--accent-edge {
+    border-left: 2px solid Highlight;
+  }
+
+  .vw-legend-swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (max-width: 640px) {
+  .vw-viz-frame,
+  .vw-surface--standard,
+  .vw-surface--spacious {
+    padding: var(--space-3);
+  }
+}

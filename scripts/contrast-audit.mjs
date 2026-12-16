@@ -51,8 +51,12 @@ const grounds = [
     signalInk: '#04231E',
     border: '#5E6A96',
     focus: '#B8A2FF',
-    status: { success: '#5FD8A0', warning: '#F4C77B', danger: '#FF8FA0', info: '#7FB6F2' },
-    chart: ['#B8A2FF', '#65E5D0', '#5FD8A0', '#F4C77B', '#7FB6F2', '#B4BCDA'],
+    status: { success: '#5FD8A0', warning: '#F4C77B', danger: '#FF8FA0', info: '#7FB6F2', neutral: '#B4BCDA' },
+    chart: ['#B8A2FF', '#65E5D0', '#5FD8A0', '#F4C77B', '#7FB6F2', '#B4BCDA', '#FF8FA0', '#7C86AA'],
+    inset: '#0A0D1C',
+    plane: '#0A0D1C',
+    rail: '#0D1020',
+    conduitMuted: '#5E6A96',
   },
   {
     name: 'Glacier / dark',
@@ -65,8 +69,12 @@ const grounds = [
     signalInk: '#101A33',
     border: '#4A7285',
     focus: '#7CD8F7',
-    status: { success: '#5FD8A0', warning: '#F0C97E', danger: '#FF8FA0', info: '#6D9BD6' },
-    chart: ['#7CD8F7', '#9EB8FF', '#5FD8A0', '#F0C97E', '#6D9BD6', '#AECAD9'],
+    status: { success: '#5FD8A0', warning: '#F0C97E', danger: '#FF8FA0', info: '#6D9BD6', neutral: '#AECAD9' },
+    chart: ['#7CD8F7', '#9EB8FF', '#5FD8A0', '#F0C97E', '#6D9BD6', '#AECAD9', '#FF8FA0', '#7B95A8'],
+    inset: '#081521',
+    plane: '#081521',
+    rail: '#0A1A26',
+    conduitMuted: '#4A7285',
   },
   {
     name: 'Abyssal Aurora / light',
@@ -79,8 +87,12 @@ const grounds = [
     signalInk: '#FFFFFF',
     border: '#7D8BA8',
     focus: '#5B3FB8',
-    status: { success: '#0F7A55', warning: '#8C5812', danger: '#B3263A', info: '#245C9E' },
-    chart: ['#5B3FB8', '#067069', '#0F7A55', '#8C5812', '#245C9E', '#4A5270'],
+    status: { success: '#0F7A55', warning: '#8C5812', danger: '#B3263A', info: '#245C9E', neutral: '#4A5270' },
+    chart: ['#5B3FB8', '#067069', '#0F7A55', '#8C5812', '#245C9E', '#4A5270', '#B3263A', '#656D8C'],
+    inset: '#EEF1F9',
+    plane: '#F9FAFF',
+    rail: '#F6F7FC',
+    conduitMuted: '#7D8BA8',
   },
   {
     name: 'Glacier / light',
@@ -93,8 +105,12 @@ const grounds = [
     signalInk: '#FFFFFF',
     border: '#7D8BA8',
     focus: '#0B5B7A',
-    status: { success: '#0F7A55', warning: '#8C5812', danger: '#B3263A', info: '#33557F' },
-    chart: ['#0B5B7A', '#2F5FA8', '#0F7A55', '#8C5812', '#B3263A', '#41596A'],
+    status: { success: '#0F7A55', warning: '#8C5812', danger: '#B3263A', info: '#33557F', neutral: '#41596A' },
+    chart: ['#0B5B7A', '#2F5FA8', '#0F7A55', '#8C5812', '#B3263A', '#41596A', '#33557F', '#5A7183'],
+    inset: '#EAF3F9',
+    plane: '#F7FBFE',
+    rail: '#F3F9FC',
+    conduitMuted: '#7D8BA8',
   },
 ];
 
@@ -138,6 +154,19 @@ for (const g of grounds) {
   expect('signal text / canvas', g.signal, g.canvas, 4.5);
   expect('signal text / surface', g.signal, g.surface, 4.5);
   expect('signal ink / signal', g.signalInk, g.signal, 4.5);
+  expect('primary text / inset', g.text[0], g.inset, 4.5);
+  expect('secondary text / inset', g.text[1], g.inset, 4.5);
+  expect('faint text / inset', g.text[2], g.inset, 4.5);
+  expect('primary text / plane', g.text[0], g.plane, 4.5);
+  expect('secondary text / plane', g.text[1], g.plane, 4.5);
+  expect('faint text / plane', g.text[2], g.plane, 4.5);
+  expect('conduit active / plane', g.signal, g.plane, 4.5);
+  expect('conduit muted / plane', g.conduitMuted, g.plane, 3);
+  expect('primary text / rail', g.text[0], g.rail, 4.5);
+  expect('secondary text / rail', g.text[1], g.rail, 4.5);
+  expect('faint text / rail', g.text[2], g.rail, 4.5);
+  expect('conduit active / rail', g.signal, g.rail, 4.5);
+  expect('conduit muted / rail', g.conduitMuted, g.rail, 3);
   expect('interactive border / surface', g.border, g.surface, 3);
   expect('focus ring / canvas', g.focus, g.canvas, 3);
   for (const [role, hex] of Object.entries(g.status)) {
@@ -149,7 +178,7 @@ for (const g of grounds) {
 
 const missing = [];
 for (const g of grounds) {
-  const hexes = [g.canvas, g.surface, g.border, g.focus, g.accent, g.accentInk, g.signal, g.signalInk, ...g.text, ...Object.values(g.status), ...g.chart];
+  const hexes = [g.canvas, g.surface, g.inset, g.plane, g.rail, g.border, g.conduitMuted, g.focus, g.accent, g.accentInk, g.signal, g.signalInk, ...g.text, ...Object.values(g.status), ...g.chart];
   for (const hex of hexes) {
     if (!css.includes(hex.toLowerCase())) missing.push(hex);
   }

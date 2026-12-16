@@ -24,6 +24,7 @@ import {
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { ReadinessBadge } from './ReadinessBadge';
 import { RouteAnnouncer } from './RouteAnnouncer';
+import { SkipLink } from './SkipLink';
 import { AccountMenu } from './AccountMenu';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { routeBreadcrumb } from '../lib/routes';
@@ -62,9 +63,7 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">
-        Skip to main content
-      </a>
+      <SkipLink />
       <RouteAnnouncer />
       <aside className={`sidebar ${navigationOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
@@ -162,7 +161,7 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
           </div>
           <div className="session-bar-slot">{sessionBar}</div>
         </header>
-        <main id="main-content" className="main-content" aria-labelledby="page-title">
+        <main id="main-content" tabIndex={-1} className="main-content" aria-labelledby="page-title">
           {children}
         </main>
         <footer className="site-footer">

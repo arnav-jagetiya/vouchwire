@@ -1,5 +1,10 @@
 import { GitBranch } from 'lucide-react';
-import type { LineageNodeDto } from '../../lib/api';
+import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
+import { MonospaceValue } from '../../components/ui/MonospaceValue';
+import { SignalStatus, type SignalStatusKind } from '../../components/ui/SignalStatus';
+import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
+import { TimelineMarker, type TimelineMarkerKind } from '../../components/ui/TimelineMarker';
+import type { DeliveryStatus, LineageNodeDto } from '../../lib/api';
 
 interface ReplayLineageGraphProps {
   eventType: string;
@@ -9,16 +14,23 @@ interface ReplayLineageGraphProps {
   onSelectDelivery: (deliveryId: string) => void;
 }
 
-function nodeTone(status: string): string {
-  if (status === 'SUCCEEDED') return 'lineage-node--success';
-  if (status === 'FAILED') return 'lineage-node--danger';
-  if (status === 'PENDING' || status === 'IN_FLIGHT') return 'lineage-node--warning';
-  return 'lineage-node--neutral';
+function signalKind(status: DeliveryStatus): SignalStatusKind {
+  if (status === 'SUCCEEDED') return 'succeeded';
+  if (status === 'FAILED') return 'failed';
+  if (status === 'IN_FLIGHT') return 'in-flight';
+  return 'pending';
+}
+
+function markerKind(status: DeliveryStatus, index: number): TimelineMarkerKind {
+  if (status === 'SUCCEEDED') return 'succeeded';
+  if (status === 'FAILED') return 'failed';
+  if (status === 'IN_FLIGHT') return 'claim';
+  return index === 0 ? 'origin' : 'horizon';
 }
 
 /**
- * Custom interactive SVG + semantic button lineage graph visualizing single-lineage replay
- * (Event -> D0 -> D1 -> D2) with zero external charting bloat.
+ * Signal Loom interactive single-lineage topology strip (Event -> D0 -> D1 -> ...) using
+ * TimelineMarker + SignalStatus inside a horizontally scrollable container up to SQL depth 50.
  */
 export function ReplayLineageGraph({
   eventType,
@@ -30,20 +42,32 @@ export function ReplayLineageGraph({
   if (nodes.length === 0) return null;
 
   return (
-    <div className="lineage-card" aria-label="Delivery replay lineage">
+    <InstrumentSurface
+      tone="rail"
+      density="compact"
+      className="lineage-card"
+      ariaLabel="Delivery replay lineage"
+    >
       <div className="lineage-header">
-        <span className="micro-label">
-          <GitBranch size={13} aria-hidden="true" /> DELIVERY LINEAGE ({nodes.length}{' '}
-          {nodes.length === 1 ? 'delivery' : 'deliveries'})
+        <div className="lineage-title-row">
+          <GitBranch size={14} aria-hidden="true" />
+          <TechnicalLabel tone="signal">
+            DELIVERY LINEAGE ({nodes.length} {nodes.length === 1 ? 'delivery' : 'deliveries'})
+          </TechnicalLabel>
+        </div>
+        <span className="lineage-hint">
+          Single-child replay chain (<code>uq_delivery_replay_child</code>) — select a node to
+          inspect
         </span>
-        <span className="lineage-hint">Select any node to switch delivery detail</span>
       </div>
 
-      <div className="lineage-track">
+      <div className="lineage-track" role="region" aria-label="Replay chain nodes">
         <div className="lineage-root" title={`Root event ${eventId}`}>
-          <span className="lineage-tag">EVENT</span>
-          <strong>{eventType}</strong>
-          <code className="tabular-nums">{eventId.slice(0, 8)}</code>
+          <TimelineMarker kind="origin" label="ROOT EVENT" size="sm" />
+          <strong className="lineage-event-name">{eventType}</strong>
+          <MonospaceValue tone="faint">
+            {eventId.length > 20 ? `${eventId.slice(0, 18)}…` : eventId}
+          </MonospaceValue>
         </div>
 
         {nodes.map((node, index) => {
@@ -62,14 +86,18 @@ export function ReplayLineageGraph({
               </svg>
               <button
                 type="button"
-                className={`lineage-node ${nodeTone(node.status)} ${active ? 'lineage-node--active' : ''}`}
+                className={`lineage-node ${active ? 'lineage-node--active' : ''}`}
                 aria-current={active ? 'step' : undefined}
                 onClick={() => onSelectDelivery(node.id)}
               >
-                <span className="lineage-tag">
-                  {index === 0 ? 'Origin D0' : `Replay D${index}`}
-                </span>
-                <strong>{node.status}</strong>
+                <div className="lineage-node-top">
+                  <TimelineMarker
+                    kind={markerKind(node.status, index)}
+                    label={index === 0 ? 'Origin D0' : `Replay D${index}`}
+                    size="sm"
+                  />
+                  <SignalStatus status={signalKind(node.status)} label={node.status} compact />
+                </div>
                 <span className="lineage-node-meta tabular-nums">
                   {node.attemptCount}/{node.maxAttempts} attempts
                   {node.lastStatusCode ? ` · HTTP ${node.lastStatusCode}` : ''}
@@ -82,6 +110,6 @@ export function ReplayLineageGraph({
           );
         })}
       </div>
-    </div>
+    </InstrumentSurface>
   );
 }

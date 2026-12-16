@@ -27,6 +27,29 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('moves keyboard focus and scrolls to the main landmark when activating Skip to main content', async () => {
+    const user = userEvent.setup();
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/console']}>
+        <AppShell>
+          <h1 id="page-title">Test page</h1>
+          <button type="button">Primary action</button>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    const main = screen.getByRole('main');
+    const scrollSpy = vi.fn();
+    main.scrollIntoView = scrollSpy;
+
+    await user.tab();
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    expect(skip).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(scrollSpy).toHaveBeenCalledWith({ block: 'start' });
+    expect(main).toHaveFocus();
+  });
+
   it('keeps the session bar outside the main landmark', () => {
     renderWithTheme(
       <MemoryRouter initialEntries={['/console']}>

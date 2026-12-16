@@ -8,7 +8,7 @@
 
 ### Core capabilities
 
-Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and subscription filters, signing-secret rotation/retirement, application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), the Aurora Instrument Application Console and Delivery Inspector UI (`B1`–`B3`), and an isolated local demonstration environment (`demo/`).
+Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and subscription filters, signing-secret rotation/retirement, application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), 24h UTC snapshot telemetry buckets (`V11`), the Signal Loom public workbench, Application Console, and Delivery Investigation Workbench UI (`B1`–`B6`), and an isolated local demonstration environment (`demo/`).
 
 ### Primary workflows
 
@@ -96,7 +96,7 @@ Local Development may expose detailed health only under an explicitly selected l
 
 ## 4. Data and migrations
 
-PostgreSQL retains the internal `nexora` schema namespace across forward-only Flyway migrations `V1`–`V10` (`V1`–`V9` preserved unmodified with identical checksums per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), plus `V10` widening `ck_api_key_prefix` for `vwk_live_` alongside `nxk_live_`). Applied migrations are never edited.
+PostgreSQL retains the internal `nexora` schema namespace across forward-only Flyway migrations `V1`–`V11` (`V1`–`V9` preserved unmodified with identical checksums per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), `V10` widening `ck_api_key_prefix` for `vwk_live_` alongside `nxk_live_`, and `V11` adding `ix_delivery_workspace_status_created` / `ix_event_tenant_type_received` per [ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md)). Applied migrations are never edited.
 
 ## 5. Current deployment and scale boundaries
 

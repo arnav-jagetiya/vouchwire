@@ -1,18 +1,19 @@
 /* ==========================================================================
-   Vouchwire · Aurora Instrument
-   Strict two-layer token system per Playbook Module 12:
-   Layer 1 primitives → Layer 2 semantic tokens.
-   Grounds are selected with data-palette (abyssal|glacier) × data-theme
-   (light|dark). Solar Ember stays reserved and is intentionally absent.
+   Vouchwire · Aurora Instrument (Signal Loom Visual Language)
+   Strict two-layer token architecture per Playbook Module 12:
+   Layer 1 primitives (raw ramps & physical scales, never consumed directly)
+   -> Layer 2 semantic roles (surfaces, borders, text, status, charts, motion).
+   Grounds are selected with data-palette (abyssal|glacier) x data-theme
+   (light|dark). Solar Ember stays deferred and intentionally absent.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   Layer 1 · primitives (raw ramps — never consumed by components)
+   Layer 1 · primitives (raw color ramps, typography stacks, scales, motion)
    -------------------------------------------------------------------------- */
 :root {
   color-scheme: dark;
 
-  /* Abyss ramp */
+  /* Abyss dark ramp */
   --abyss-950: #080a16;
   --abyss-925: #0a0d1c;
   --abyss-900: #0d1020;
@@ -21,7 +22,7 @@
   --abyss-700: #242c46;
   --abyss-600: #3a4568;
 
-  /* Glacier ramp */
+  /* Glacier dark ramp */
   --glacier-950: #061019;
   --glacier-925: #081521;
   --glacier-900: #0a1a26;
@@ -29,37 +30,73 @@
   --glacier-800: #12293a;
   --glacier-700: #1c394e;
   --glacier-600: #2a4e66;
+  --glacier-500: #7b95a8;
+  --glacier-200: #aecad9;
+  --glacier-50: #e9f3fa;
+  --glacier-ink-dark: #04121a;
 
-  /* Aurora hues */
-  --violet-300: #b8a2ff;
-  --violet-400: #9274f5;
-  --violet-950: #241d45;
-  --teal-300: #65e5d0;
-  --teal-400: #27c7b3;
-  --teal-950: #0d3230;
-  --ice-300: #7cd8f7;
-  --ice-400: #38b7dd;
-  --ice-950: #04222b;
-  --periwinkle-300: #9eb8ff;
-  --periwinkle-950: #101a33;
-
-  /* Ink + paper */
-  --ink-0: #ffffff;
-  --ink-50: #eef0fa;
-  --ink-200: #b4bcda;
-  --ink-400: #7c86aa;
+  /* Abyssal light neutrals */
   --paper-0: #ffffff;
+  --paper-25: #f9faff;
   --paper-50: #f6f7fc;
-  --paper-100: #f3f9fc;
   --paper-150: #eef1f9;
+  --paper-175: #eef1fa;
+  --paper-250: #dce1ed;
+  --paper-350: #b6bfd3;
   --slate-950: #151a2e;
   --slate-700: #4a5270;
   --slate-500: #656d8c;
+
+  /* Glacier light neutrals */
+  --ice-paper-50: #f7fbfe;
+  --ice-paper-100: #f3f9fc;
+  --ice-paper-150: #eaf3f9;
+  --ice-paper-200: #e6f1f8;
+  --ice-paper-250: #d7e5ee;
+  --ice-paper-350: #adc7d6;
   --slate-ice-950: #0f2430;
   --slate-ice-700: #41596a;
   --slate-ice-500: #5a7183;
 
-  /* Status ramps */
+  /* Dark ink steps */
+  --ink-0: #ffffff;
+  --ink-50: #eef0fa;
+  --ink-200: #b4bcda;
+  --ink-400: #7c86aa;
+  --ink-950: #0b0f1f;
+
+  /* Aurora hue primitives */
+  --violet-950: #241d45;
+  --violet-900: #17122b;
+  --violet-700: #5b3fb8;
+  --violet-500: #8357e2;
+  --violet-400: #9274f5;
+  --violet-300: #b8a2ff;
+  --violet-100: #eee8ff;
+
+  --teal-950: #0d3230;
+  --teal-900: #04231e;
+  --teal-700: #067069;
+  --teal-600: #0a9e90;
+  --teal-400: #27c7b3;
+  --teal-300: #65e5d0;
+  --teal-100: #def5ef;
+
+  --ice-950: #04222b;
+  --ice-750: #0b5b7a;
+  --ice-650: #0f7ea6;
+  --ice-400: #38b7dd;
+  --ice-300: #7cd8f7;
+  --ice-100: #ddf0f8;
+
+  --periwinkle-950: #101a33;
+  --periwinkle-750: #24549b;
+  --periwinkle-700: #2f5fa8;
+  --periwinkle-400: #7d9cf5;
+  --periwinkle-300: #9eb8ff;
+  --periwinkle-100: #e3ebf9;
+
+  /* Status hue primitives */
   --mint-400: #5fd8a0;
   --mint-700: #0f7a55;
   --amber-400: #f4c77b;
@@ -72,88 +109,20 @@
   --sky-700: #245c9e;
   --sky-750: #33557f;
 
-  /* Interactive boundaries */
+  /* Interactive boundary primitives */
   --interactive-abyss: #5e6a96;
   --interactive-glacier: #4a7285;
   --interactive-light: #7d8ba8;
 
-  /* ------------------------------------------------------------------------
-     Layer 2 · semantic · Abyssal Aurora / dark (default ground)
-     ------------------------------------------------------------------------ */
-  --bg-canvas: var(--abyss-950);
-  --bg-surface: var(--abyss-900);
-  --bg-raised: var(--abyss-850);
-  --bg-inset: var(--abyss-925);
-  --bg-hover: var(--abyss-800);
-  --border-subtle: var(--abyss-700);
-  --border-strong: var(--abyss-600);
-  --border-interactive: var(--interactive-abyss);
-  --text-primary: var(--ink-50);
-  --text-secondary: var(--ink-200);
-  --text-faint: var(--ink-400);
-  --text-inverse: #0b0f1f;
-  --accent: var(--violet-300);
-  --accent-strong: var(--violet-400);
-  --accent-soft: var(--violet-950);
-  --accent-ink: #17122b;
-  --signal: var(--teal-300);
-  --signal-strong: var(--teal-400);
-  --signal-soft: var(--teal-950);
-  --signal-ink: #04231e;
-  --status-success: var(--mint-400);
-  --status-warning: var(--amber-400);
-  --status-danger: var(--rose-400);
-  --status-info: var(--sky-400);
-  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
-  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
-  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
-  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
-  --focus-ring: var(--accent);
-  --focus-gap: var(--bg-canvas);
-  --chart-1: var(--accent);
-  --chart-2: var(--signal);
-  --chart-3: var(--status-success);
-  --chart-4: var(--status-warning);
-  --chart-5: var(--status-info);
-  --chart-6: var(--text-faint);
-  --shadow-panel: 0 20px 60px rgb(2 4 12 / 0.55);
-  --shadow-glow: 0 0 80px rgb(112 83 220 / 0.16);
-  --backdrop: rgb(3 5 12 / 0.72);
-  --bg-overlay: var(--backdrop);
-
-  /* ------------------------------------------------------------------------
-     Layer 2 · semantic typography, layout, spacing & motion roles
-     ------------------------------------------------------------------------ */
-  --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --font-mono:
+  /* Typography primitives */
+  --font-family-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-family-mono:
     'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas,
     'Liberation Mono', monospace;
-  --type-caption: 0.6875rem;
-  --type-small: 0.75rem;
-  --type-dense: 0.8125rem;
-  --type-body: 0.875rem;
-  --type-emphasis: 1rem;
-  --type-h3: 1.25rem;
-  --type-h2: 1.5rem;
-  --type-h1: 2rem;
-  --type-hero: 2.5rem;
-  --type-marketing-hero: clamp(2.35rem, 4.8vw, 4.1rem);
-  --leading-tight: 1.2;
-  --leading-ui: 1.4;
-  --leading-body: 1.5;
-  --tracking-display: -0.02em;
-  --tracking-heading: -0.01em;
+  --font-family-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
 
-  /* Fluid UI scale tokens */
-  --text-xs: 0.6875rem;
-  --text-sm: 0.8125rem;
-  --text-md: 0.9375rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.5rem;
-  --text-2xl: clamp(2rem, 3.2vw, 3.25rem);
-  --text-3xl: clamp(2.25rem, 4.4vw, 4.25rem);
-
-  /* Spacing */
+  /* Scale primitives */
+  --space-0: 0;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -166,24 +135,140 @@
   --space-16: 4rem;
   --space-20: 5rem;
 
-  /* Radii */
+  /* Border & radius primitives */
+  --border-width-hairline: 1px;
+  --border-width-emphasis: 2px;
+  --border-width-focus: 3px;
   --radius-xs: 0.25rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.875rem;
   --radius-lg: 1.25rem;
   --radius-pill: 999px;
 
-  /* Motion */
-  --ease-standard: cubic-bezier(0.2, 0.75, 0.25, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --duration-instant: 80ms;
-  --duration-fast: 150ms;
-  --duration-standard: 240ms;
-  --duration-slow: 400ms;
+  /* Depth & z-layer primitives */
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-drawer: 40;
+  --z-overlay: 60;
+  --z-toast: 80;
+
+  /* Motion primitives */
+  --ease-instrument-curve: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard-curve: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-exit-curve: cubic-bezier(0.4, 0, 1, 1);
+  --ms-micro: 120ms;
+  --ms-state: 220ms;
+  --ms-choreo: 300ms;
 
   /* ------------------------------------------------------------------------
-     Layer 2 · semantic — component & interaction dimensions
+     Layer 2 · semantic · Abyssal Aurora / dark (default ground)
      ------------------------------------------------------------------------ */
+  --bg-canvas: var(--abyss-950);
+  --bg-surface: var(--abyss-900);
+  --bg-raised: var(--abyss-850);
+  --bg-inset: var(--abyss-925);
+  --bg-instrument: var(--abyss-925);
+  --bg-ledger: var(--abyss-900);
+  --bg-hover: var(--abyss-800);
+  --surface-plane: var(--abyss-925);
+  --surface-rail: var(--abyss-900);
+  --border-subtle: var(--abyss-700);
+  --border-strong: var(--abyss-600);
+  --border-hairline: var(--abyss-700);
+  --hairline-rule: var(--border-hairline);
+  --border-interactive: var(--interactive-abyss);
+  --conduit-active: var(--signal);
+  --conduit-muted: var(--border-interactive);
+  --text-primary: var(--ink-50);
+  --text-secondary: var(--ink-200);
+  --text-faint: var(--ink-400);
+  --text-inverse: var(--ink-950);
+  --accent: var(--violet-300);
+  --accent-strong: var(--violet-400);
+  --accent-soft: var(--violet-950);
+  --accent-ink: var(--violet-900);
+  --signal: var(--teal-300);
+  --signal-strong: var(--teal-400);
+  --signal-soft: var(--teal-950);
+  --signal-ink: var(--teal-900);
+  --status-success: var(--mint-400);
+  --status-warning: var(--amber-400);
+  --status-danger: var(--rose-400);
+  --status-info: var(--sky-400);
+  --status-neutral: var(--text-secondary);
+  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
+  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
+  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
+  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
+  --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
+  --focus-ring: var(--accent);
+  --focus-gap: var(--bg-canvas);
+
+  /* Signal Loom visualization & chart semantics */
+  --chart-1: var(--accent);
+  --chart-2: var(--signal);
+  --chart-3: var(--status-success);
+  --chart-4: var(--status-warning);
+  --chart-5: var(--status-info);
+  --chart-6: var(--text-secondary);
+  --chart-succeeded: var(--status-success);
+  --chart-failed: var(--status-danger);
+  --chart-in-flight: var(--signal);
+  --chart-pending: var(--status-warning);
+  --chart-abandoned: var(--text-faint);
+  --chart-grid: var(--border-subtle);
+  --chart-axis: var(--text-faint);
+  --chart-highlight: var(--accent);
+  --chart-series-line: var(--signal);
+
+  --shadow-panel: 0 20px 60px rgb(2 4 12 / 0.55);
+  --shadow-glow: 0 0 80px rgb(112 83 220 / 0.16);
+  --backdrop: rgb(3 5 12 / 0.72);
+  --bg-overlay: var(--backdrop);
+
+  /* Semantic typography, rhythm & motion roles */
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+  --font-display: var(--font-family-display);
+  --type-caption: 0.6875rem;
+  --type-small: 0.75rem;
+  --type-dense: 0.8125rem;
+  --type-body: 0.875rem;
+  --type-emphasis: 1rem;
+  --type-h3: 1.25rem;
+  --type-h2: 1.5rem;
+  --type-h1: 2rem;
+  --type-hero: 2.5rem;
+  --type-marketing-hero: clamp(2.35rem, 4.8vw, 4.1rem);
+  --leading-tight: 1.2;
+  --leading-editorial: 1.05;
+  --leading-ui: 1.4;
+  --leading-body: 1.5;
+  --tracking-display: -0.02em;
+  --tracking-editorial: -0.025em;
+  --tracking-heading: -0.01em;
+  --tracking-technical: 0.08em;
+
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: clamp(2rem, 3.2vw, 3.25rem);
+  --text-3xl: clamp(2.25rem, 4.4vw, 4.25rem);
+
+  --ease-instrument: var(--ease-instrument-curve);
+  --ease-standard: var(--ease-standard-curve);
+  --ease-exit: var(--ease-exit-curve);
+  --duration-micro: var(--ms-micro);
+  --duration-state: var(--ms-state);
+  --duration-choreo: var(--ms-choreo);
+  --duration-instant: 80ms;
+  --duration-fast: var(--ms-micro);
+  --duration-standard: var(--ms-state);
+  --duration-slow: var(--ms-choreo);
+
+  /* Semantic interaction & shell geometry */
   --target-dense: 1.5rem;
   --target-min: 2.75rem;
   --control-height-sm: 2rem;
@@ -194,46 +279,60 @@
   --rail-width: 240px;
   --rail-width-collapsed: 64px;
   --topbar-height: 56px;
-  --focus-ring-width: 2px;
+  --focus-ring-width: var(--border-width-focus);
   --focus-ring-offset: 2px;
 }
 
 /* --------------------------------------------------------------------------
-   Abyssal Aurora · light
+   Layer 2 · Abyssal Aurora · light
    -------------------------------------------------------------------------- */
 :root[data-theme='light'] {
   color-scheme: light;
   --bg-canvas: var(--paper-50);
   --bg-surface: var(--paper-0);
-  --bg-raised: #f9faff;
+  --bg-raised: var(--paper-25);
   --bg-inset: var(--paper-150);
-  --bg-hover: #eef1fa;
-  --border-subtle: #dce1ed;
-  --border-strong: #b6bfd3;
+  --bg-instrument: var(--paper-150);
+  --bg-ledger: var(--paper-0);
+  --bg-hover: var(--paper-175);
+  --surface-plane: var(--paper-25);
+  --surface-rail: var(--paper-50);
+  --border-subtle: var(--paper-250);
+  --border-strong: var(--paper-350);
+  --border-hairline: var(--paper-250);
+  --hairline-rule: var(--border-hairline);
   --border-interactive: var(--interactive-light);
+  --conduit-active: var(--signal);
+  --conduit-muted: var(--border-interactive);
   --text-primary: var(--slate-950);
   --text-secondary: var(--slate-700);
   --text-faint: var(--slate-500);
   --text-inverse: var(--paper-0);
-  --accent: #5b3fb8;
-  --accent-strong: #8357e2;
-  --accent-soft: #eee8ff;
+  --accent: var(--violet-700);
+  --accent-strong: var(--violet-500);
+  --accent-soft: var(--violet-100);
   --accent-ink: var(--paper-0);
-  --signal: #067069;
-  --signal-strong: #0a9e90;
-  --signal-soft: #def5ef;
+  --signal: var(--teal-700);
+  --signal-strong: var(--teal-600);
+  --signal-soft: var(--teal-100);
   --signal-ink: var(--paper-0);
   --status-success: var(--mint-700);
   --status-warning: var(--amber-700);
   --status-danger: var(--rose-700);
   --status-info: var(--sky-700);
+  --status-neutral: var(--text-secondary);
+  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
+  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
+  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
+  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
+  --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
   --shadow-panel: 0 20px 60px rgb(42 51 83 / 0.08);
   --shadow-glow: 0 0 80px rgb(112 83 220 / 0.08);
   --backdrop: rgb(26 32 55 / 0.35);
 }
 
 /* --------------------------------------------------------------------------
-   Glacier · dark
+   Layer 2 · Glacier · dark
    -------------------------------------------------------------------------- */
 :root[data-palette='glacier'] {
   color-scheme: dark;
@@ -241,60 +340,88 @@
   --bg-surface: var(--glacier-900);
   --bg-raised: var(--glacier-850);
   --bg-inset: var(--glacier-925);
+  --bg-instrument: var(--glacier-925);
+  --bg-ledger: var(--glacier-900);
   --bg-hover: var(--glacier-800);
+  --surface-plane: var(--glacier-925);
+  --surface-rail: var(--glacier-900);
   --border-subtle: var(--glacier-700);
   --border-strong: var(--glacier-600);
+  --border-hairline: var(--glacier-700);
+  --hairline-rule: var(--border-hairline);
   --border-interactive: var(--interactive-glacier);
-  --text-primary: #e9f3fa;
-  --text-secondary: #aecad9;
-  --text-faint: #7b95a8;
-  --text-inverse: #04121a;
+  --conduit-active: var(--signal);
+  --conduit-muted: var(--border-interactive);
+  --text-primary: var(--glacier-50);
+  --text-secondary: var(--glacier-200);
+  --text-faint: var(--glacier-500);
+  --text-inverse: var(--glacier-ink-dark);
   --accent: var(--ice-300);
   --accent-strong: var(--ice-400);
   --accent-soft: var(--ice-950);
-  --accent-ink: #04222b;
+  --accent-ink: var(--ice-950);
   --signal: var(--periwinkle-300);
-  --signal-strong: #7d9cf5;
+  --signal-strong: var(--periwinkle-400);
   --signal-soft: var(--periwinkle-950);
   --signal-ink: var(--periwinkle-950);
   --status-success: var(--mint-400);
   --status-warning: var(--amber-450);
   --status-danger: var(--rose-400);
   --status-info: var(--sky-500);
+  --status-neutral: var(--text-secondary);
+  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
+  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
+  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
+  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
+  --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
   --shadow-panel: 0 20px 60px rgb(1 6 12 / 0.6);
   --shadow-glow: 0 0 80px rgb(56 183 221 / 0.14);
   --backdrop: rgb(2 7 13 / 0.74);
 }
 
 /* --------------------------------------------------------------------------
-   Glacier · light
+   Layer 2 · Glacier · light
    -------------------------------------------------------------------------- */
 :root[data-palette='glacier'][data-theme='light'] {
   color-scheme: light;
-  --bg-canvas: var(--paper-100);
+  --bg-canvas: var(--ice-paper-100);
   --bg-surface: var(--paper-0);
-  --bg-raised: #f7fbfe;
-  --bg-inset: #eaf3f9;
-  --bg-hover: #e6f1f8;
-  --border-subtle: #d7e5ee;
-  --border-strong: #adc7d6;
+  --bg-raised: var(--ice-paper-50);
+  --bg-inset: var(--ice-paper-150);
+  --bg-instrument: var(--ice-paper-150);
+  --bg-ledger: var(--paper-0);
+  --bg-hover: var(--ice-paper-200);
+  --surface-plane: var(--ice-paper-50);
+  --surface-rail: var(--ice-paper-100);
+  --border-subtle: var(--ice-paper-250);
+  --border-strong: var(--ice-paper-350);
+  --border-hairline: var(--ice-paper-250);
+  --hairline-rule: var(--border-hairline);
   --border-interactive: var(--interactive-light);
+  --conduit-active: var(--signal);
+  --conduit-muted: var(--border-interactive);
   --text-primary: var(--slate-ice-950);
   --text-secondary: var(--slate-ice-700);
   --text-faint: var(--slate-ice-500);
   --text-inverse: var(--paper-0);
-  --accent: #0b5b7a;
-  --accent-strong: #0f7ea6;
-  --accent-soft: #ddf0f8;
+  --accent: var(--ice-750);
+  --accent-strong: var(--ice-650);
+  --accent-soft: var(--ice-100);
   --accent-ink: var(--paper-0);
-  --signal: #2f5fa8;
-  --signal-strong: #24549b;
-  --signal-soft: #e3ebf9;
+  --signal: var(--periwinkle-700);
+  --signal-strong: var(--periwinkle-750);
+  --signal-soft: var(--periwinkle-100);
   --signal-ink: var(--paper-0);
   --status-success: var(--mint-700);
   --status-warning: var(--amber-700);
   --status-danger: var(--rose-700);
   --status-info: var(--sky-750);
+  --status-neutral: var(--text-secondary);
+  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
+  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
+  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
+  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
+  --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
   --shadow-panel: 0 20px 60px rgb(19 49 68 / 0.08);
   --shadow-glow: 0 0 80px rgb(15 126 166 / 0.08);
   --backdrop: rgb(10 32 44 / 0.35);
@@ -302,9 +429,70 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --duration-micro: 1ms;
+    --duration-state: 1ms;
+    --duration-choreo: 1ms;
     --duration-instant: 1ms;
     --duration-fast: 1ms;
     --duration-standard: 1ms;
     --duration-slow: 1ms;
+  }
+}
+
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme='light'],
+  :root[data-palette='glacier'],
+  :root[data-palette='glacier'][data-theme='light'] {
+    color-scheme: light;
+    --bg-canvas: Canvas;
+    --bg-surface: Canvas;
+    --bg-raised: Canvas;
+    --bg-inset: Canvas;
+    --bg-instrument: Canvas;
+    --bg-ledger: Canvas;
+    --bg-hover: Canvas;
+    --surface-plane: Canvas;
+    --surface-rail: Canvas;
+    --border-subtle: CanvasText;
+    --border-strong: CanvasText;
+    --border-hairline: CanvasText;
+    --hairline-rule: CanvasText;
+    --border-interactive: Highlight;
+    --conduit-active: Highlight;
+    --conduit-muted: CanvasText;
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-faint: CanvasText;
+    --text-inverse: Canvas;
+    --accent: Highlight;
+    --accent-strong: Highlight;
+    --accent-soft: Canvas;
+    --accent-ink: HighlightText;
+    --signal: Highlight;
+    --signal-strong: Highlight;
+    --signal-soft: Canvas;
+    --signal-ink: HighlightText;
+    --status-success: CanvasText;
+    --status-warning: CanvasText;
+    --status-danger: CanvasText;
+    --status-info: CanvasText;
+    --status-neutral: CanvasText;
+    --status-success-tint: Canvas;
+    --status-warning-tint: Canvas;
+    --status-danger-tint: Canvas;
+    --status-info-tint: Canvas;
+    --status-neutral-tint: Canvas;
+    --shadow-panel: none;
+    --shadow-glow: none;
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  :root,
+  :root[data-theme='light'],
+  :root[data-palette='glacier'],
+  :root[data-palette='glacier'][data-theme='light'] {
+    color-scheme: dark;
   }
 }

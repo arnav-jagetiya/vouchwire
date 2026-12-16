@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, apiFetch, fetchReadiness } from './api';
+import { ApiClientError, apiFetch, fetchReadiness, signIn } from './api';
 import { routeBreadcrumb, routeTitle } from './routes';
 
 describe('API client & routes', () => {
@@ -86,5 +86,45 @@ describe('API client & routes', () => {
       current: 'Console',
     });
     expect(routeTitle('/workspaces/ws-1/applications/app-1')).toBe('Application Console');
+  });
+
+  it('unwraps SessionResponse { user, expiresAt } returned by POST /auth/login into UserDto', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/auth/csrf')) {
+        return new Response(
+          JSON.stringify({ headerName: 'X-XSRF-TOKEN', parameterName: '_csrf', token: 'tok-1' }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          user: {
+            id: 'u-1',
+            username: 'demo_owner',
+            displayName: 'Elena Vance',
+            createdAt: '2026-12-15T10:00:00Z',
+          },
+          expiresAt: '2026-12-16T10:00:00Z',
+        }),
+        { status: 200 },
+      );
+    });
+
+    await expect(signIn('demo_owner', 'DemoPass!Vouchwire2026')).resolves.toEqual({
+      id: 'u-1',
+      username: 'demo_owner',
+      displayName: 'Elena Vance',
+      createdAt: '2026-12-15T10:00:00Z',
+    });
+  });
+
+  it('rejects a malformed sign-in response that lacks user identity fields', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ expiresAt: '2026-12-16T10:00:00Z' }), { status: 200 }),
+    );
+    await expect(signIn('demo_owner', 'DemoPass!Vouchwire2026')).rejects.toThrow(
+      'Sign-in response was not understood.',
+    );
   });
 });

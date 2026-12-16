@@ -61,10 +61,15 @@ import {
 } from '../../lib/api';
 import { PageHeader } from '../../components/PageHeader';
 import { RevealSecretModal } from '../../components/RevealSecretModal';
+import { HourlyBucketsVisualization } from '../../components/telemetry/HourlyBucketsVisualization';
 import { AccessibleTabs, type AccessibleTabItem } from '../../components/ui/AccessibleTabs';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
+import { MetricReadout } from '../../components/ui/MetricReadout';
+import { SignalStatus, type SignalStatusKind } from '../../components/ui/SignalStatus';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useSession } from '../session/session-context';
+import { SecretOverlapTimeline } from './SecretOverlapTimeline';
 
 type ConsoleTab = 'endpoints' | 'events' | 'keys' | 'audit' | 'send';
 
@@ -108,11 +113,11 @@ function describeDisableReason(reason: DisableReason | null): string | null {
   return null;
 }
 
-function statusToneClass(status: string): string {
-  if (status === 'ACTIVE' || status === 'SUCCEEDED') return 'status-pill status-pill--success';
-  if (status === 'PAUSED' || status === 'PENDING') return 'status-pill status-pill--warning';
-  if (status === 'DISABLED' || status === 'FAILED') return 'status-pill status-pill--danger';
-  return 'status-pill status-pill--neutral';
+function endpointSignalStatus(status: string): SignalStatusKind {
+  if (status === 'ACTIVE') return 'succeeded';
+  if (status === 'PAUSED') return 'pending';
+  if (status === 'DISABLED') return 'failed';
+  return 'abandoned';
 }
 
 export function ApplicationPage({ user }: { user: UserDto }) {
@@ -816,20 +821,54 @@ export function ApplicationPage({ user }: { user: UserDto }) {
       ) : null}
 
       {appSummary ? (
-        <div className="pill-row tabular-nums" aria-label="Application 24-hour telemetry">
-          <StatusBadge tone="success">Active endpoints: {appSummary.activeEndpoints}</StatusBadge>
-          <StatusBadge tone="warning">Paused: {appSummary.pausedEndpoints}</StatusBadge>
-          <StatusBadge tone={appSummary.disabledEndpoints > 0 ? 'danger' : 'neutral'}>
-            Disabled: {appSummary.disabledEndpoints}
-          </StatusBadge>
-          <StatusBadge tone="info">Events 24h: {appSummary.eventsLast24h}</StatusBadge>
-          <StatusBadge tone="success">
-            Deliveries OK 24h: {appSummary.deliveriesLast24h.succeeded}
-          </StatusBadge>
-          <StatusBadge tone={appSummary.deliveriesLast24h.failed > 0 ? 'danger' : 'neutral'}>
-            Failed 24h: {appSummary.deliveriesLast24h.failed}
-          </StatusBadge>
-        </div>
+        <InstrumentSurface
+          as="section"
+          tone="plane"
+          density="standard"
+          accentEdge
+          className="console-telemetry-band"
+          ariaLabel="Application 24-hour telemetry"
+        >
+          <div className="console-readout-grid overview-readout-rail">
+            <MetricReadout
+              label="Active Endpoints"
+              value={appSummary.activeEndpoints}
+              unit={`of ${appSummary.activeEndpoints + appSummary.pausedEndpoints + appSummary.disabledEndpoints}`}
+              tone={appSummary.disabledEndpoints > 0 ? 'failed' : 'succeeded'}
+              hint={`${appSummary.pausedEndpoints} paused · ${appSummary.disabledEndpoints} disabled`}
+            />
+            <MetricReadout
+              label="Events (24h)"
+              value={appSummary.eventsLast24h}
+              tone="signal"
+              hint={
+                appSummary.lastEventAt
+                  ? `Last ingested ${formatDateTime(appSummary.lastEventAt)}`
+                  : 'No events ingested yet'
+              }
+            />
+            <MetricReadout
+              label="Deliveries OK (24h)"
+              value={appSummary.deliveriesLast24h.succeeded}
+              unit={`/ ${appSummary.deliveriesLast24h.total}`}
+              tone="succeeded"
+              hint={`${appSummary.deliveriesLast24h.pending} pending · ${appSummary.deliveriesLast24h.inFlight} in flight`}
+            />
+            <MetricReadout
+              label="Failed Deliveries (24h)"
+              value={appSummary.deliveriesLast24h.failed}
+              tone={appSummary.deliveriesLast24h.failed > 0 ? 'failed' : 'neutral'}
+              hint="Trailing 24h rolling window"
+            />
+          </div>
+
+          <HourlyBucketsVisualization
+            title="Application 24h Delivery Activity"
+            eyebrow="APPLICATION TELEMETRY"
+            buckets={appSummary.hourlyBuckets24h}
+            rolling24h={appSummary.deliveriesLast24h}
+          />
+        </InstrumentSurface>
       ) : null}
 
       <AccessibleTabs<ConsoleTab>
@@ -846,14 +885,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                 <div className="console-grid">
                   <div className="console-main-stack">
                     {endpoints.length === 0 ? (
-                      <div className="panel console-empty">
+                      <InstrumentSurface tone="rail" density="standard" className="console-empty">
                         <Webhook size={24} aria-hidden="true" />
                         <h2>No webhook endpoints yet</h2>
                         <p>
                           Register an HTTPS destination endpoint to start fanning out ingested
                           events and inspecting deliveries.
                         </p>
-                      </div>
+                      </InstrumentSurface>
                     ) : (
                       <>
                         <h2 className="sr-only">Configured Endpoints</h2>
@@ -862,346 +901,301 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                             const disableNote = describeDisableReason(ep.disabledReason);
                             const extras = extrasByEndpoint[ep.id];
                             const isExpanded = expandedEndpointId === ep.id;
-                            const activeSecretCount =
-                              extras?.secrets.filter((item) => item.active).length ?? 0;
                             const pingResult = pingResultsByEndpoint[ep.id];
                             const isEditing = editingEndpointId === ep.id;
 
                             return (
-                              <li key={ep.id} className="panel endpoint-card">
-                                <div className="endpoint-card-head">
-                                  <div className="endpoint-card-identity">
-                                    <div className="endpoint-title-line">
-                                      <strong>{ep.name}</strong>
-                                      <span className={statusToneClass(ep.status)}>
-                                        <span className="status-dot" aria-hidden="true" />
-                                        {ep.status}
-                                      </span>
-                                      {ep.disabledReason ? (
-                                        <span className="reason-chip">{ep.disabledReason}</span>
-                                      ) : null}
-                                      {pingResult ? (
-                                        <StatusBadge
-                                          tone={pingResult.reachable ? 'success' : 'danger'}
-                                        >
-                                          {pingResult.reachable
-                                            ? `Ping HTTP ${pingResult.statusCode ?? 200} (${pingResult.latencyMs}ms)`
-                                            : `Ping ${pingResult.errorCategory ?? 'FAILED'} (${pingResult.latencyMs}ms)`}
-                                        </StatusBadge>
-                                      ) : null}
-                                    </div>
-                                    <code className="endpoint-url">{ep.url}</code>
-                                  </div>
-
-                                  <div className="endpoint-actions">
-                                    <Link
-                                      className="button button-small button-outline"
-                                      to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&endpointId=${ep.id}`}
-                                    >
-                                      Deliveries
-                                    </Link>
-                                    <button
-                                      type="button"
-                                      className="button button-small button-outline"
-                                      onClick={() => toggleEndpointDetails(ep.id)}
-                                    >
-                                      {isExpanded ? 'Hide secrets & subs' : 'Secrets & subs'}
-                                    </button>
-
-                                    {canManageEndpoints && !ep.deleted ? (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="button button-small button-outline"
-                                          disabled={pingBusyId === ep.id}
-                                          onClick={() => void onPingEndpoint(ep)}
-                                        >
-                                          <Activity size={13} aria-hidden="true" />{' '}
-                                          {pingBusyId === ep.id ? 'Pinging…' : 'Test Ping'}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="button button-small button-outline"
-                                          onClick={() => {
-                                            setEditingEndpointId(isEditing ? null : ep.id);
-                                            setEditEpName(ep.name);
-                                            setEditEpUrl(ep.url);
-                                          }}
-                                        >
-                                          <Edit3 size={13} aria-hidden="true" />{' '}
-                                          {isEditing ? 'Close edit' : 'Edit'}
-                                        </button>
-                                        {ep.status === 'ACTIVE' ? (
-                                          <button
-                                            type="button"
-                                            className="button button-small button-outline"
-                                            onClick={() =>
-                                              void onChangeEndpointStatus(ep, 'PAUSED')
-                                            }
-                                          >
-                                            <Pause size={13} aria-hidden="true" /> Pause
-                                          </button>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            className="button button-small button-outline"
-                                            onClick={() =>
-                                              void onChangeEndpointStatus(ep, 'ACTIVE')
-                                            }
-                                          >
-                                            <Play size={13} aria-hidden="true" />{' '}
-                                            {ep.disabledReason === 'SECURITY'
-                                              ? 'Revalidate & Activate'
-                                              : 'Activate'}
-                                          </button>
-                                        )}
-                                        {ep.status === 'ACTIVE' ? (
-                                          <button
-                                            type="button"
-                                            className="button button-small button-outline"
-                                            onClick={() => void onBatchReplay(ep)}
-                                          >
-                                            <RotateCcw size={13} aria-hidden="true" /> Replay
-                                            failures
-                                          </button>
+                              <li key={ep.id}>
+                                <InstrumentSurface
+                                  as="div"
+                                  tone="plane"
+                                  density="standard"
+                                  interactive
+                                  accentEdge
+                                  className="endpoint-card"
+                                >
+                                  <div className="endpoint-card-head">
+                                    <div className="endpoint-card-identity">
+                                      <div className="endpoint-title-line">
+                                        <strong>{ep.name}</strong>
+                                        <SignalStatus
+                                          status={endpointSignalStatus(ep.status)}
+                                          label={ep.status}
+                                          compact
+                                        />
+                                        {ep.disabledReason ? (
+                                          <span className="reason-chip">{ep.disabledReason}</span>
                                         ) : null}
-                                        <button
-                                          type="button"
-                                          className="vw-button vw-button--danger"
-                                          onClick={() =>
-                                            setConfirmAction({
-                                              kind: 'delete-endpoint',
-                                              endpoint: ep,
-                                            })
-                                          }
-                                        >
-                                          <Trash2 size={13} aria-hidden="true" /> Delete
-                                        </button>
-                                      </>
-                                    ) : null}
-                                  </div>
-                                </div>
-
-                                {isEditing ? (
-                                  <form
-                                    className="vw-form vw-side-divider"
-                                    onSubmit={(e) => void onSaveEndpointEdit(ep, e)}
-                                    aria-busy={editEpBusy}
-                                  >
-                                    <div className="send-row">
-                                      <div className="vw-field">
-                                        <label htmlFor={`edit-ep-name-${ep.id}`}>
-                                          Endpoint name
-                                        </label>
-                                        <input
-                                          id={`edit-ep-name-${ep.id}`}
-                                          value={editEpName}
-                                          onChange={(e) => setEditEpName(e.target.value)}
-                                          minLength={3}
-                                          required
-                                        />
+                                        {pingResult ? (
+                                          <StatusBadge
+                                            tone={pingResult.reachable ? 'success' : 'danger'}
+                                          >
+                                            {pingResult.reachable
+                                              ? `Ping HTTP ${pingResult.statusCode ?? 200} (${pingResult.latencyMs}ms)`
+                                              : `Ping ${pingResult.errorCategory ?? 'FAILED'} (${pingResult.latencyMs}ms)`}
+                                          </StatusBadge>
+                                        ) : null}
                                       </div>
-                                      <div className="vw-field">
-                                        <label htmlFor={`edit-ep-url-${ep.id}`}>
-                                          Destination URL (HTTPS only)
-                                        </label>
-                                        <input
-                                          id={`edit-ep-url-${ep.id}`}
-                                          type="url"
-                                          value={editEpUrl}
-                                          onChange={(e) => setEditEpUrl(e.target.value)}
-                                          required
-                                        />
-                                      </div>
+                                      <code className="endpoint-url">{ep.url}</code>
                                     </div>
-                                    <div className="vw-inline-form">
-                                      <button
-                                        type="submit"
-                                        className="button button-small button-primary"
-                                        disabled={editEpBusy}
+
+                                    <div className="endpoint-actions">
+                                      <Link
+                                        className="button button-small button-outline"
+                                        to={`/inspector?workspaceId=${workspaceId}&applicationId=${application.id}&endpointId=${ep.id}`}
                                       >
-                                        {editEpBusy ? 'Validating…' : 'Save endpoint'}
-                                      </button>
+                                        Deliveries
+                                      </Link>
                                       <button
                                         type="button"
                                         className="button button-small button-outline"
-                                        onClick={() => setEditingEndpointId(null)}
+                                        onClick={() => toggleEndpointDetails(ep.id)}
                                       >
-                                        Cancel
+                                        {isExpanded ? 'Hide secrets & subs' : 'Secrets & subs'}
                                       </button>
-                                    </div>
-                                  </form>
-                                ) : null}
 
-                                {disableNote ? (
-                                  <div className="endpoint-disable-alert" role="note">
-                                    <AlertTriangle size={15} aria-hidden="true" />
-                                    <span>{disableNote}</span>
-                                  </div>
-                                ) : null}
-
-                                {isExpanded ? (
-                                  <div className="endpoint-drawer">
-                                    {extras?.loading ? (
-                                      <p className="vw-note" role="status">
-                                        Loading subscriptions and signing secret metadata…
-                                      </p>
-                                    ) : extras?.error ? (
-                                      <p className="vw-field-error" role="alert">
-                                        {extras.error}
-                                      </p>
-                                    ) : (
-                                      <div className="endpoint-drawer-grid">
-                                        <div>
-                                          <h3 className="drawer-subtitle">Event Subscriptions</h3>
-                                          <p className="vw-field-help">
-                                            Empty subscriptions receive all application event types
-                                            (wildcard by absence).
-                                          </p>
-                                          <ul className="subscription-pills">
-                                            {extras?.subscriptions.length === 0 ? (
-                                              <li className="sub-pill sub-pill--muted">
-                                                * (all events)
-                                              </li>
-                                            ) : (
-                                              extras?.subscriptions.map((sub) => (
-                                                <li key={sub.id} className="sub-pill">
-                                                  <code>{sub.eventType}</code>
-                                                  {canManageEndpoints ? (
-                                                    <button
-                                                      type="button"
-                                                      className="sub-remove"
-                                                      aria-label={`Remove ${sub.eventType} subscription`}
-                                                      onClick={() =>
-                                                        void onRemoveSubscription(ep.id, sub.id)
-                                                      }
-                                                    >
-                                                      ×
-                                                    </button>
-                                                  ) : null}
-                                                </li>
-                                              ))
-                                            )}
-                                          </ul>
-
-                                          {canManageEndpoints && !ep.deleted ? (
-                                            <form
-                                              className="vw-inline-form"
-                                              onSubmit={(e) => void onAddSubscription(ep.id, e)}
+                                      {canManageEndpoints && !ep.deleted ? (
+                                        <>
+                                          <button
+                                            type="button"
+                                            className="button button-small button-outline"
+                                            disabled={pingBusyId === ep.id}
+                                            onClick={() => void onPingEndpoint(ep)}
+                                          >
+                                            <Activity size={13} aria-hidden="true" />{' '}
+                                            {pingBusyId === ep.id ? 'Pinging…' : 'Test Ping'}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="button button-small button-outline"
+                                            onClick={() => {
+                                              setEditingEndpointId(isEditing ? null : ep.id);
+                                              setEditEpName(ep.name);
+                                              setEditEpUrl(ep.url);
+                                            }}
+                                          >
+                                            <Edit3 size={13} aria-hidden="true" />{' '}
+                                            {isEditing ? 'Close edit' : 'Edit'}
+                                          </button>
+                                          {ep.status === 'ACTIVE' ? (
+                                            <button
+                                              type="button"
+                                              className="button button-small button-outline"
+                                              onClick={() =>
+                                                void onChangeEndpointStatus(ep, 'PAUSED')
+                                              }
                                             >
-                                              <label
-                                                htmlFor={`sub-type-${ep.id}`}
-                                                className="sr-only"
-                                              >
-                                                Event type
-                                              </label>
-                                              <input
-                                                id={`sub-type-${ep.id}`}
-                                                value={subDraftByEndpoint[ep.id] ?? ''}
-                                                onChange={(e) =>
-                                                  setSubDraftByEndpoint((prev) => ({
-                                                    ...prev,
-                                                    [ep.id]: e.target.value,
-                                                  }))
-                                                }
-                                                placeholder="order.created or *"
-                                                required
-                                              />
-                                              <button
-                                                type="submit"
-                                                className="button button-small button-outline"
-                                                disabled={subBusy}
-                                              >
-                                                Add filter
-                                              </button>
-                                            </form>
+                                              <Pause size={13} aria-hidden="true" /> Pause
+                                            </button>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              className="button button-small button-outline"
+                                              onClick={() =>
+                                                void onChangeEndpointStatus(ep, 'ACTIVE')
+                                              }
+                                            >
+                                              <Play size={13} aria-hidden="true" />{' '}
+                                              {ep.disabledReason === 'SECURITY'
+                                                ? 'Revalidate & Activate'
+                                                : 'Activate'}
+                                            </button>
+                                          )}
+                                          {ep.status === 'ACTIVE' ? (
+                                            <button
+                                              type="button"
+                                              className="button button-small button-outline"
+                                              onClick={() => void onBatchReplay(ep)}
+                                            >
+                                              <RotateCcw size={13} aria-hidden="true" /> Replay
+                                              failures
+                                            </button>
                                           ) : null}
-                                        </div>
+                                          <button
+                                            type="button"
+                                            className="vw-button vw-button--danger"
+                                            onClick={() =>
+                                              setConfirmAction({
+                                                kind: 'delete-endpoint',
+                                                endpoint: ep,
+                                              })
+                                            }
+                                          >
+                                            <Trash2 size={13} aria-hidden="true" /> Delete
+                                          </button>
+                                        </>
+                                      ) : null}
+                                    </div>
+                                  </div>
 
-                                        <div>
-                                          <div className="drawer-heading-row">
-                                            <h3 className="drawer-subtitle">Signing Secrets</h3>
-                                            {canManageEndpoints && !ep.deleted ? (
-                                              <button
-                                                type="button"
-                                                className="button button-small button-outline"
-                                                onClick={() => void onRotateEndpointSecret(ep)}
-                                              >
-                                                Rotate secret
-                                              </button>
-                                            ) : null}
-                                          </div>
-                                          <p className="vw-field-help">
-                                            Active secrets co-sign deliveries during key rotation
-                                            overlap. At least one active secret must remain.
-                                          </p>
-                                          <ul className="secret-meta-list">
-                                            {extras?.secrets.map((sec) => {
-                                              const isLastActive =
-                                                sec.active && activeSecretCount <= 1;
-                                              return (
-                                                <li key={sec.id} className="secret-meta-row">
-                                                  <div>
-                                                    <code className="tabular-nums">
-                                                      v{sec.keyVersion}
-                                                    </code>{' '}
-                                                    <span
-                                                      className={
-                                                        sec.active
-                                                          ? 'status-pill status-pill--success'
-                                                          : 'status-pill status-pill--neutral'
-                                                      }
-                                                    >
-                                                      {sec.active ? 'Active' : 'Retired'}
-                                                    </span>
-                                                    <span className="secret-meta-date tabular-nums">
-                                                      Created {formatDateTime(sec.createdAt)}
-                                                      {sec.retiredAt
-                                                        ? ` · Retired ${formatDateTime(sec.retiredAt)}`
-                                                        : ''}
-                                                    </span>
-                                                  </div>
-                                                  {canManageEndpoints && sec.active ? (
-                                                    <div className="secret-action-group">
-                                                      <button
-                                                        type="button"
-                                                        className="button button-small button-outline"
-                                                        disabled={isLastActive}
-                                                        aria-describedby={
-                                                          isLastActive
-                                                            ? `retire-hint-${sec.id}`
-                                                            : undefined
-                                                        }
-                                                        title={
-                                                          isLastActive
-                                                            ? 'Rotate to add a new secret before retiring the last active one.'
-                                                            : 'Retire this signing secret'
-                                                        }
-                                                        onClick={() =>
-                                                          void onRetireEndpointSecret(ep, sec.id)
-                                                        }
-                                                      >
-                                                        Retire
-                                                      </button>
-                                                      {isLastActive ? (
-                                                        <span
-                                                          id={`retire-hint-${sec.id}`}
-                                                          className="secret-last-active-hint"
-                                                        >
-                                                          Rotate first to retire
-                                                        </span>
-                                                      ) : null}
-                                                    </div>
-                                                  ) : null}
-                                                </li>
-                                              );
-                                            })}
-                                          </ul>
+                                  {isEditing ? (
+                                    <form
+                                      className="vw-form vw-side-divider"
+                                      onSubmit={(e) => void onSaveEndpointEdit(ep, e)}
+                                      aria-busy={editEpBusy}
+                                    >
+                                      <div className="send-row">
+                                        <div className="vw-field">
+                                          <label htmlFor={`edit-ep-name-${ep.id}`}>
+                                            Endpoint name
+                                          </label>
+                                          <input
+                                            id={`edit-ep-name-${ep.id}`}
+                                            value={editEpName}
+                                            onChange={(e) => setEditEpName(e.target.value)}
+                                            minLength={3}
+                                            required
+                                          />
+                                        </div>
+                                        <div className="vw-field">
+                                          <label htmlFor={`edit-ep-url-${ep.id}`}>
+                                            Destination URL (HTTPS only)
+                                          </label>
+                                          <input
+                                            id={`edit-ep-url-${ep.id}`}
+                                            type="url"
+                                            value={editEpUrl}
+                                            onChange={(e) => setEditEpUrl(e.target.value)}
+                                            required
+                                          />
                                         </div>
                                       </div>
-                                    )}
-                                  </div>
-                                ) : null}
+                                      <div className="vw-inline-form">
+                                        <button
+                                          type="submit"
+                                          className="button button-small button-primary"
+                                          disabled={editEpBusy}
+                                        >
+                                          {editEpBusy ? 'Validating…' : 'Save endpoint'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="button button-small button-outline"
+                                          onClick={() => setEditingEndpointId(null)}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </form>
+                                  ) : null}
+
+                                  {disableNote ? (
+                                    <div className="endpoint-disable-alert" role="note">
+                                      <AlertTriangle size={15} aria-hidden="true" />
+                                      <span>{disableNote}</span>
+                                    </div>
+                                  ) : null}
+
+                                  {isExpanded ? (
+                                    <div className="endpoint-drawer">
+                                      {extras?.loading ? (
+                                        <p className="vw-note" role="status">
+                                          Loading subscriptions and signing secret metadata…
+                                        </p>
+                                      ) : extras?.error ? (
+                                        <p className="vw-field-error" role="alert">
+                                          {extras.error}
+                                        </p>
+                                      ) : (
+                                        <div className="endpoint-drawer-grid">
+                                          <div>
+                                            <h3 className="drawer-subtitle">Event Subscriptions</h3>
+                                            <p className="vw-field-help">
+                                              Empty subscriptions receive all application event
+                                              types (wildcard by absence).
+                                            </p>
+                                            <ul className="subscription-pills">
+                                              {extras?.subscriptions.length === 0 ? (
+                                                <li className="sub-pill sub-pill--muted">
+                                                  * (all events)
+                                                </li>
+                                              ) : (
+                                                extras?.subscriptions.map((sub) => (
+                                                  <li key={sub.id} className="sub-pill">
+                                                    <code>{sub.eventType}</code>
+                                                    {canManageEndpoints ? (
+                                                      <button
+                                                        type="button"
+                                                        className="sub-remove"
+                                                        aria-label={`Remove ${sub.eventType} subscription`}
+                                                        onClick={() =>
+                                                          void onRemoveSubscription(ep.id, sub.id)
+                                                        }
+                                                      >
+                                                        ×
+                                                      </button>
+                                                    ) : null}
+                                                  </li>
+                                                ))
+                                              )}
+                                            </ul>
+
+                                            {canManageEndpoints && !ep.deleted ? (
+                                              <form
+                                                className="vw-inline-form"
+                                                onSubmit={(e) => void onAddSubscription(ep.id, e)}
+                                              >
+                                                <label
+                                                  htmlFor={`sub-type-${ep.id}`}
+                                                  className="sr-only"
+                                                >
+                                                  Event type
+                                                </label>
+                                                <input
+                                                  id={`sub-type-${ep.id}`}
+                                                  value={subDraftByEndpoint[ep.id] ?? ''}
+                                                  onChange={(e) =>
+                                                    setSubDraftByEndpoint((prev) => ({
+                                                      ...prev,
+                                                      [ep.id]: e.target.value,
+                                                    }))
+                                                  }
+                                                  placeholder="order.created or *"
+                                                  required
+                                                />
+                                                <button
+                                                  type="submit"
+                                                  className="button button-small button-outline"
+                                                  disabled={subBusy}
+                                                >
+                                                  Add filter
+                                                </button>
+                                              </form>
+                                            ) : null}
+                                          </div>
+
+                                          <div>
+                                            <div className="drawer-heading-row">
+                                              <h3 className="drawer-subtitle">Signing Secrets</h3>
+                                              {canManageEndpoints && !ep.deleted ? (
+                                                <button
+                                                  type="button"
+                                                  className="button button-small button-outline"
+                                                  onClick={() => void onRotateEndpointSecret(ep)}
+                                                >
+                                                  Rotate secret
+                                                </button>
+                                              ) : null}
+                                            </div>
+                                            <SecretOverlapTimeline
+                                              secrets={extras?.secrets ?? []}
+                                              endpointId={ep.id}
+                                              canManage={canManageEndpoints}
+                                              auditEvents={auditItems}
+                                              auditIncomplete={
+                                                auditHasMore || debouncedAuditFilter !== ''
+                                              }
+                                              onRetire={(secretId) =>
+                                                void onRetireEndpointSecret(ep, secretId)
+                                              }
+                                              formatDateTime={formatDateTime}
+                                            />
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : null}
+                                </InstrumentSurface>
                               </li>
                             );
                           })}
@@ -1210,7 +1204,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                     )}
                   </div>
 
-                  <section className="panel console-side-form" aria-label="Register endpoint">
+                  <InstrumentSurface
+                    as="section"
+                    tone="rail"
+                    density="standard"
+                    accentEdge
+                    className="console-side-form"
+                    ariaLabel="Register endpoint"
+                  >
                     <h2 className="panel-title">Register Endpoint</h2>
                     {canManageEndpoints ? (
                       <form className="vw-form" onSubmit={onCreateEndpoint} aria-busy={epCreating}>
@@ -1254,7 +1255,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                         register or modify webhook endpoints.
                       </p>
                     )}
-                  </section>
+                  </InstrumentSurface>
                 </div>
               ),
             },
@@ -1263,7 +1264,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
               label: 'Events',
               badge: eventsItems.length > 0 ? eventsItems.length : undefined,
               content: (
-                <section className="panel audit-panel" aria-label="Ingested events">
+                <InstrumentSurface
+                  as="section"
+                  tone="plane"
+                  density="standard"
+                  accentEdge
+                  className="audit-panel"
+                  ariaLabel="Ingested events"
+                >
                   <div className="audit-toolbar">
                     <div>
                       <h2>Application Events</h2>
@@ -1310,7 +1318,9 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                           <div className="audit-row-top">
                             <code>{evt.eventType}</code>
                             <StatusBadge tone={evt.failedCount > 0 ? 'danger' : 'success'}>
-                              {evt.deliveryCount} deliveries ({evt.failedCount} failed)
+                              {evt.deliveryCount}{' '}
+                              {evt.deliveryCount === 1 ? 'delivery' : 'deliveries'} (
+                              {evt.failedCount} failed)
                             </StatusBadge>
                             <span className="meta-pill tabular-nums">
                               {evt.payloadSizeBytes} B · {evt.contentType}
@@ -1347,7 +1357,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                       </button>
                     </div>
                   ) : null}
-                </section>
+                </InstrumentSurface>
               ),
             },
             {
@@ -1358,14 +1368,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                 <div className="console-grid">
                   <div className="console-main-stack">
                     {apiKeys.length === 0 ? (
-                      <div className="panel console-empty">
+                      <InstrumentSurface tone="rail" density="standard" className="console-empty">
                         <KeyRound size={24} aria-hidden="true" />
                         <h2>No ingestion API keys yet</h2>
                         <p>
                           Issue an application-scoped bearer key (<code>vwk_live_…</code>) to
                           authenticate <code>POST /api/v1/events</code> requests.
                         </p>
-                      </div>
+                      </InstrumentSurface>
                     ) : (
                       <>
                         <h2 className="sr-only">Issued API Keys</h2>
@@ -1373,58 +1383,63 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                           {apiKeys.map((key) => {
                             const revoked = key.revokedAt !== null;
                             return (
-                              <li key={key.id} className="panel endpoint-card">
-                                <div className="endpoint-card-head">
-                                  <div className="endpoint-card-identity">
-                                    <div className="endpoint-title-line">
-                                      <strong>{key.name}</strong>
-                                      <span
-                                        className={
-                                          revoked
-                                            ? 'status-pill status-pill--danger'
-                                            : 'status-pill status-pill--success'
-                                        }
-                                      >
-                                        <span className="status-dot" aria-hidden="true" />
-                                        {revoked ? 'REVOKED' : 'ACTIVE'}
-                                      </span>
+                              <li key={key.id}>
+                                <InstrumentSurface
+                                  as="div"
+                                  tone="plane"
+                                  density="standard"
+                                  accentEdge={!revoked}
+                                  className="endpoint-card"
+                                >
+                                  <div className="endpoint-card-head">
+                                    <div className="endpoint-card-identity">
+                                      <div className="endpoint-title-line">
+                                        <strong>{key.name}</strong>
+                                        <SignalStatus
+                                          status={revoked ? 'failed' : 'succeeded'}
+                                          label={revoked ? 'REVOKED' : 'ACTIVE'}
+                                          compact
+                                        />
+                                      </div>
+                                      <div className="key-meta-line tabular-nums">
+                                        <code>{key.prefix}…</code>
+                                        <span>Created {formatDateTime(key.createdAt)}</span>
+                                        <span>
+                                          Last used{' '}
+                                          {key.lastUsedAt
+                                            ? formatDateTime(key.lastUsedAt)
+                                            : 'never'}
+                                        </span>
+                                        {key.replacedByKeyId ? (
+                                          <span>Replaced cleanly via rotation</span>
+                                        ) : null}
+                                      </div>
                                     </div>
-                                    <div className="key-meta-line tabular-nums">
-                                      <code>{key.prefix}…</code>
-                                      <span>Created {formatDateTime(key.createdAt)}</span>
-                                      <span>
-                                        Last used{' '}
-                                        {key.lastUsedAt ? formatDateTime(key.lastUsedAt) : 'never'}
-                                      </span>
-                                      {key.replacedByKeyId ? (
-                                        <span>Replaced cleanly via rotation</span>
-                                      ) : null}
-                                    </div>
-                                  </div>
 
-                                  {canManageKeys && !revoked ? (
-                                    <div className="endpoint-actions">
-                                      <button
-                                        type="button"
-                                        className="button button-small button-outline"
-                                        onClick={() =>
-                                          setConfirmAction({ kind: 'rotate-key', apiKey: key })
-                                        }
-                                      >
-                                        <RotateCcw size={13} aria-hidden="true" /> Rotate
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="vw-button vw-button--danger"
-                                        onClick={() =>
-                                          setConfirmAction({ kind: 'revoke-key', apiKey: key })
-                                        }
-                                      >
-                                        Revoke
-                                      </button>
-                                    </div>
-                                  ) : null}
-                                </div>
+                                    {canManageKeys && !revoked ? (
+                                      <div className="endpoint-actions">
+                                        <button
+                                          type="button"
+                                          className="button button-small button-outline"
+                                          onClick={() =>
+                                            setConfirmAction({ kind: 'rotate-key', apiKey: key })
+                                          }
+                                        >
+                                          <RotateCcw size={13} aria-hidden="true" /> Rotate
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="vw-button vw-button--danger"
+                                          onClick={() =>
+                                            setConfirmAction({ kind: 'revoke-key', apiKey: key })
+                                          }
+                                        >
+                                          Revoke
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </InstrumentSurface>
                               </li>
                             );
                           })}
@@ -1433,7 +1448,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                     )}
                   </div>
 
-                  <section className="panel console-side-form" aria-label="Create API key">
+                  <InstrumentSurface
+                    as="section"
+                    tone="rail"
+                    density="standard"
+                    accentEdge
+                    className="console-side-form"
+                    ariaLabel="Create API key"
+                  >
                     <h2 className="panel-title">Create API Key</h2>
                     {canManageKeys ? (
                       <form className="vw-form" onSubmit={onCreateApiKey} aria-busy={keyCreating}>
@@ -1462,7 +1484,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                         <strong>OWNER</strong> permission.
                       </p>
                     )}
-                  </section>
+                  </InstrumentSurface>
                 </div>
               ),
             },
@@ -1471,7 +1493,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
               label: 'Audit Log',
               badge: `${auditItems.length}${auditHasMore ? '+' : ''}`,
               content: (
-                <section className="panel audit-panel" aria-label="Audit Log">
+                <InstrumentSurface
+                  as="section"
+                  tone="plane"
+                  density="standard"
+                  accentEdge
+                  className="audit-panel"
+                  ariaLabel="Audit Log"
+                >
                   <div className="audit-toolbar">
                     <div>
                       <h2>Workspace Audit History</h2>
@@ -1542,7 +1571,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                       </button>
                     </div>
                   ) : null}
-                </section>
+                </InstrumentSurface>
               ),
             },
           ];
@@ -1552,7 +1581,14 @@ export function ApplicationPage({ user }: { user: UserDto }) {
               id: 'send',
               label: 'Send Event',
               content: (
-                <section className="panel send-panel" aria-label="Send Event">
+                <InstrumentSurface
+                  as="section"
+                  tone="plane"
+                  density="standard"
+                  accentEdge
+                  className="send-panel"
+                  ariaLabel="Send Event"
+                >
                   <h2>Send Event via Ingestion API</h2>
                   <p className="vw-field-help">
                     Dispatches an authenticated bearer request directly to{' '}
@@ -1649,7 +1685,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                       persisted or logged by the SPA.
                     </span>
                   </div>
-                </section>
+                </InstrumentSurface>
               ),
             });
           }

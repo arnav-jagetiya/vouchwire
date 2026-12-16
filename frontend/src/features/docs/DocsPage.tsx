@@ -1,9 +1,23 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/PublicLayout';
 import { CodeFrame } from '../../components/ui/CodeFrame';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { DOC_GUIDES } from './docsData';
+
+function renderInlineCode(text: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      return (
+        <code key={index} className="docs-inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={index}>{part}</Fragment>;
+  });
+}
 
 export default function DocsPage() {
   const { slug } = useParams<{ slug?: string }>();
@@ -88,7 +102,7 @@ export default function DocsPage() {
               <h2 id={`heading-${section.id}`}>{section.heading}</h2>
               {section.paragraphs.map((paragraph, index) => (
                 <p key={index} className="page-subtitle">
-                  {paragraph}
+                  {renderInlineCode(paragraph)}
                 </p>
               ))}
               {section.code && section.codeTitle ? (

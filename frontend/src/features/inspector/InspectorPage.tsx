@@ -2,23 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Activity,
-  AlertTriangle,
   ArrowRight,
   Check,
-  CheckCircle2,
-  Clock3,
   Copy,
   FileSearch,
   Filter,
   Inbox,
-  LockKeyhole,
   RefreshCw,
-  RotateCcw,
-  ShieldAlert,
-  Split,
-  TimerReset,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
+import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
+import { MetricReadout } from '../../components/ui/MetricReadout';
+import { MonospaceValue } from '../../components/ui/MonospaceValue';
+import { SignalStatus, type SignalStatusKind } from '../../components/ui/SignalStatus';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import {
   ApiClientError,
   getDeliveryDetail,
@@ -32,8 +30,6 @@ import {
   retryDeliveryNow,
   updateEndpointStatus,
   type ApplicationDto,
-  type AttemptOutcome,
-  type DeliveryAttemptDto,
   type DeliveryDetailDto,
   type DeliveryStatus,
   type DeliverySummaryDto,
@@ -41,8 +37,14 @@ import {
   type WorkspaceDto,
   type WorkspaceRole,
 } from '../../lib/api';
+import { animateElement, MOTION_DURATION_MS, runViewTransition } from '../../lib/motion';
 import { useSession } from '../session/session-context';
+import { DeliveryAuditStrip } from './DeliveryAuditStrip';
+import { ExecutionWaterfall } from './ExecutionWaterfall';
+import { computeUtcWindowBounds, formatDurationMs, formatUtcTimestamp } from './inspectorModel';
+import { RecoveryPanel } from './RecoveryPanel';
 import { ReplayLineageGraph } from './ReplayLineageGraph';
+import { WireDispatchPanel } from './WireDispatchPanel';
 
 const STATUS_OPTIONS: Array<{ value: '' | DeliveryStatus; label: string }> = [
   { value: '', label: 'All' },
@@ -52,74 +54,37 @@ const STATUS_OPTIONS: Array<{ value: '' | DeliveryStatus; label: string }> = [
   { value: 'FAILED', label: 'Failed' },
 ];
 
-function formatTime(iso: string | null | undefined): string {
-  if (!iso) return '—';
+type WindowPreset = '' | '1h' | '24h' | '7d' | 'custom';
+
+const WINDOW_PRESETS: Array<{ value: WindowPreset; label: string; ms?: number }> = [
+  { value: '', label: 'All time' },
+  { value: '1h', label: 'Last 1h UTC', ms: 3_600_000 },
+  { value: '24h', label: 'Last 24h UTC', ms: 86_400_000 },
+  { value: '7d', label: 'Last 7d UTC', ms: 7 * 86_400_000 },
+];
+
+function signalStatusForDelivery(status: DeliveryStatus): SignalStatusKind {
+  if (status === 'SUCCEEDED') return 'succeeded';
+  if (status === 'FAILED') return 'failed';
+  if (status === 'IN_FLIGHT') return 'in-flight';
+  return 'pending';
+}
+
+function toUtcInputString(iso: string): string {
+  if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  return d.toISOString().slice(0, 16);
 }
 
-function statusPillClass(status: string): string {
-  if (status === 'SUCCEEDED' || status === 'ACTIVE') return 'status-pill status-pill--success';
-  if (status === 'PENDING' || status === 'IN_FLIGHT' || status === 'PAUSED') {
-    return 'status-pill status-pill--warning';
-  }
-  if (status === 'FAILED' || status === 'DISABLED' || status === 'ABANDONED') {
-    return 'status-pill status-pill--danger';
-  }
-  return 'status-pill status-pill--neutral';
-}
-
-function attemptOutcomeLabel(attempt: DeliveryAttemptDto): {
-  title: string;
-  detail: string;
-  tone: string;
-} {
-  const outcome: AttemptOutcome = attempt.outcome;
-  switch (outcome) {
-    case 'CLAIM_RESULT':
-      return {
-        title: `Lease Claimed · Attempt #${attempt.attemptNumber} (v${attempt.claimVersion})`,
-        detail: 'Worker acquired exclusive Postgres SKIP LOCKED lease.',
-        tone: 'attempt-node--info',
-      };
-    case 'SUCCEEDED':
-      return {
-        title: `Delivered · HTTP ${attempt.statusCode ?? 200}`,
-        detail: `Receiver acknowledged delivery in ${attempt.latencyMs ?? 0} ms.`,
-        tone: 'attempt-node--success',
-      };
-    case 'ABANDONED':
-      return {
-        title: `Abandoned Lease · Attempt #${attempt.attemptNumber} (v${attempt.claimVersion})`,
-        detail:
-          'Worker lease expired before completion; reaper reclaimed ownership safely without erasing history.',
-        tone: 'attempt-node--warning',
-      };
-    case 'LATE_SEND':
-      return {
-        title: `Fenced Late Result (${attempt.errorCategory ?? 'HTTP ' + (attempt.statusCode ?? '—')})`,
-        detail:
-          'Stale worker finished after losing lease ownership; fenced out from mutating delivery or endpoint state.',
-        tone: 'attempt-node--warning',
-      };
-    case 'FAILED':
-    default:
-      return {
-        title: `Attempt Failed · ${attempt.statusCode ? `HTTP ${attempt.statusCode}` : (attempt.errorCategory ?? 'ERROR')}`,
-        detail:
-          attempt.errorCategory != null
-            ? `Failure category: ${attempt.errorCategory}${attempt.latencyMs != null ? ` (${attempt.latencyMs} ms)` : ''}.`
-            : 'Delivery attempt did not succeed.',
-        tone: 'attempt-node--danger',
-      };
-  }
+function parseUtcInputToIso(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const candidate =
+    trimmed.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(trimmed) ? trimmed : `${trimmed}:00Z`;
+  const ms = Date.parse(candidate);
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms).toISOString().replace('.000Z', 'Z');
 }
 
 export default function InspectorPage() {
@@ -132,6 +97,10 @@ export default function InspectorPage() {
   const paramStatus = (searchParams.get('status') ?? '') as '' | DeliveryStatus;
   const paramEventId = searchParams.get('eventId') ?? '';
   const paramErrorCategory = searchParams.get('errorCategory') ?? '';
+  const paramFrom = searchParams.get('from') ?? '';
+  const paramTo = searchParams.get('to') ?? '';
+  const paramWindowPreset = (searchParams.get('window') ??
+    (paramFrom || paramTo ? 'custom' : '')) as WindowPreset;
   const paramDeliveryId = searchParams.get('deliveryId') ?? '';
 
   const [workspaces, setWorkspaces] = useState<WorkspaceDto[] | null>(null);
@@ -170,10 +139,15 @@ export default function InspectorPage() {
     text: string;
   } | null>(null);
   const [errorCategoryDraft, setErrorCategoryDraft] = useState(paramErrorCategory);
+  const [fromDraft, setFromDraft] = useState(() => toUtcInputString(paramFrom));
+  const [toDraft, setToDraft] = useState(() => toUtcInputString(paramTo));
+  const [windowError, setWindowError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<'id' | 'payload' | 'url' | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(false);
+
   const detailPanelRef = useRef<HTMLElement>(null);
+  const detailStoryRef = useRef<HTMLDivElement>(null);
 
   const userId = sessionState.kind === 'authenticated' ? sessionState.user.id : null;
   const activeDeliveryId = paramDeliveryId || selectedDeliveryId;
@@ -187,7 +161,7 @@ export default function InspectorPage() {
 
   const streamKey =
     selectedWorkspaceId && selectedAppId
-      ? `${selectedWorkspaceId}|${selectedAppId}|${paramStatus}|${paramEndpointId}|${paramEventId}|${paramErrorCategory}|${currentCursor ?? ''}|${reloadTick}`
+      ? `${selectedWorkspaceId}|${selectedAppId}|${paramStatus}|${paramEndpointId}|${paramEventId}|${paramErrorCategory}|${paramFrom}|${paramTo}|${currentCursor ?? ''}|${reloadTick}`
       : '';
   const streamReady = Boolean(streamKey) && streamState.key === streamKey;
   const listLoading = Boolean(streamKey) && !streamReady;
@@ -208,6 +182,7 @@ export default function InspectorPage() {
   const detailLoading = Boolean(detailKey) && !detailReady;
   const detailError = detailReady ? detailState.error : null;
   const detail = detailReady ? detailState.detail : null;
+  const activeDetailId = detail?.delivery.id ?? null;
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
@@ -224,6 +199,19 @@ export default function InspectorPage() {
       window.localStorage.setItem('vouchwire-workspace', selectedWorkspaceId);
     }
   }, [selectedWorkspaceId]);
+
+  useEffect(() => {
+    if (!activeDetailId || !detailStoryRef.current) return undefined;
+    const anim = animateElement(
+      detailStoryRef.current,
+      [
+        { opacity: 0.72, transform: 'translateY(6px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: MOTION_DURATION_MS.micro },
+    );
+    return () => anim?.cancel();
+  }, [activeDetailId]);
 
   const updateUrlParams = useCallback(
     (patch: Record<string, string | null | undefined>) => {
@@ -321,6 +309,8 @@ export default function InspectorPage() {
           ...(paramEndpointId ? { endpointId: paramEndpointId } : {}),
           ...(paramEventId ? { eventId: paramEventId } : {}),
           ...(paramErrorCategory ? { errorCategory: paramErrorCategory } : {}),
+          ...(paramFrom ? { from: paramFrom } : {}),
+          ...(paramTo ? { to: paramTo } : {}),
           ...(currentCursor ? { cursor: currentCursor } : {}),
           limit: 25,
         },
@@ -370,12 +360,14 @@ export default function InspectorPage() {
     paramEndpointId,
     paramEventId,
     paramErrorCategory,
+    paramFrom,
+    paramTo,
     currentCursor,
     paramDeliveryId,
     reportExpired,
   ]);
 
-  // 4. Load selected delivery detail (event metadata + 64 KiB safe preview + attempts + lineage)
+  // 4. Load selected delivery detail
   useEffect(() => {
     if (!detailKey) {
       return undefined;
@@ -415,24 +407,62 @@ export default function InspectorPage() {
     return counts;
   }, [deliveries]);
 
-  const maxAttemptLatency = useMemo(() => {
-    if (!detail) return 1;
-    return Math.max(1, ...detail.attempts.map((a) => a.latencyMs ?? 0));
-  }, [detail]);
-
   function selectDelivery(id: string) {
-    setSelectedDeliveryId(id);
-    setActionBanner(null);
-    updateUrlParams({
-      workspaceId: selectedWorkspaceId,
-      applicationId: selectedAppId,
-      deliveryId: id,
+    if (!id) return;
+    void runViewTransition(() => {
+      setSelectedDeliveryId(id);
+      setActionBanner(null);
+      updateUrlParams({
+        workspaceId: selectedWorkspaceId,
+        applicationId: selectedAppId,
+        deliveryId: id,
+      });
     });
     if (window.innerWidth <= 780) {
       window.requestAnimationFrame(() => {
         detailPanelRef.current?.focus({ preventScroll: false });
       });
     }
+  }
+
+  function applyWindowPreset(preset: WindowPreset, durationMs?: number) {
+    setWindowError(null);
+    setCursorStack([null]);
+    if (!preset || !durationMs) {
+      setFromDraft('');
+      setToDraft('');
+      updateUrlParams({ window: null, from: null, to: null, deliveryId: null });
+      return;
+    }
+    const { fromIso, toIso } = computeUtcWindowBounds(durationMs);
+    setFromDraft(toUtcInputString(fromIso));
+    setToDraft(toUtcInputString(toIso));
+    updateUrlParams({ window: preset, from: fromIso, to: toIso, deliveryId: null });
+  }
+
+  function applyCustomTimeWindow() {
+    const parsedFrom = fromDraft.trim() ? parseUtcInputToIso(fromDraft) : null;
+    const parsedTo = toDraft.trim() ? parseUtcInputToIso(toDraft) : null;
+    if (fromDraft.trim() && !parsedFrom) {
+      setWindowError('Start time must be a valid UTC timestamp.');
+      return;
+    }
+    if (toDraft.trim() && !parsedTo) {
+      setWindowError('End time must be a valid UTC timestamp.');
+      return;
+    }
+    if (parsedFrom && parsedTo && Date.parse(parsedFrom) > Date.parse(parsedTo)) {
+      setWindowError('Start time must not be later than end time.');
+      return;
+    }
+    setWindowError(null);
+    setCursorStack([null]);
+    updateUrlParams({
+      window: parsedFrom || parsedTo ? 'custom' : null,
+      from: parsedFrom,
+      to: parsedTo,
+      deliveryId: null,
+    });
   }
 
   async function onRetryNow() {
@@ -443,7 +473,7 @@ export default function InspectorPage() {
       await retryDeliveryNow(selectedWorkspaceId, selectedAppId, detail.delivery.id);
       setActionBanner({
         kind: 'success',
-        text: 'Delivery scheduled for immediate worker claim (attempt budget preserved).',
+        text: "Delivery scheduled for immediate worker claim; the worker's next claim consumes an ordinary attempt within configured attempt limits.",
       });
       setReloadTick((n) => n + 1);
     } catch (error) {
@@ -520,7 +550,7 @@ export default function InspectorPage() {
     }
   }
 
-  async function copyText(key: 'id' | 'payload' | 'url', text: string) {
+  const handleCopy = useCallback(async (key: 'id' | 'payload' | 'url', text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
@@ -528,24 +558,17 @@ export default function InspectorPage() {
     } catch {
       setCopiedKey(null);
     }
-  }
+  }, []);
 
   const horizonExpired =
     detail != null && new Date(detail.delivery.retryHorizonAt).getTime() <= detailState.loadedAtMs;
-  const canReplayCurrent =
-    detail != null &&
-    (detail.delivery.status === 'FAILED' || detail.delivery.status === 'SUCCEEDED') &&
-    detail.delivery.childReplayDeliveryId === null &&
-    detail.delivery.endpointStatus === 'ACTIVE' &&
-    !detail.payload.purged &&
-    !horizonExpired;
 
   return (
     <div className="page page-inspector">
       <PageHeader
-        eyebrow="THE FLAGSHIP SURFACE"
+        eyebrow="SIGNAL LOOM / FORENSIC WORKBENCH"
         title="Delivery Inspector"
-        description="Inspect ingested events, trace chronological attempt history across worker leases, and execute bounded retry or single-lineage replay recovery."
+        description="Trace ingested webhook events, inspect (attemptNumber, claimVersion) worker lease execution, verify wire boundaries, and perform controlled recovery."
         marker="02"
         actions={
           <>
@@ -578,7 +601,12 @@ export default function InspectorPage() {
       />
 
       {workspaces !== null && workspaces.length === 0 ? (
-        <section className="panel inspector-empty-onboarding">
+        <InstrumentSurface
+          tone="rail"
+          density="spacious"
+          accentEdge
+          className="inspector-empty-onboarding"
+        >
           <div className="empty-icon">
             <Inbox size={26} strokeWidth={1.5} aria-hidden="true" />
           </div>
@@ -590,7 +618,7 @@ export default function InspectorPage() {
           <Link className="button button-primary" to="/workspaces">
             Go to Workspaces <ArrowRight size={15} aria-hidden="true" />
           </Link>
-        </section>
+        </InstrumentSurface>
       ) : (
         <>
           <section className="inspector-workspace" aria-label="Delivery stream and inspector">
@@ -698,6 +726,7 @@ export default function InspectorPage() {
                     <input
                       id="insp-err"
                       value={errorCategoryDraft}
+                      maxLength={120}
                       onChange={(e) => setErrorCategoryDraft(e.target.value)}
                       placeholder="e.g. HTTP_503"
                     />
@@ -708,49 +737,117 @@ export default function InspectorPage() {
                 </form>
               </div>
 
-              <div
-                className="status-filter-row"
-                role="group"
-                aria-label="Filter by delivery status"
-              >
-                {STATUS_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    className={`filter-chip ${paramStatus === opt.value ? 'filter-chip--active' : ''}`}
-                    aria-pressed={paramStatus === opt.value}
-                    onClick={() => {
-                      setCursorStack([null]);
-                      updateUrlParams({
-                        workspaceId: selectedWorkspaceId,
-                        applicationId: selectedAppId,
-                        status: opt.value || null,
-                        deliveryId: null,
-                      });
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-                {paramEventId ? (
-                  <button
-                    type="button"
-                    className="filter-chip filter-chip--active"
-                    onClick={() => {
-                      setCursorStack([null]);
-                      updateUrlParams({ eventId: null, deliveryId: null });
-                    }}
-                  >
-                    Event {paramEventId.slice(0, 8)}… × Clear
-                  </button>
-                ) : null}
+              <div className="inspector-filter-bars">
+                <div
+                  className="status-filter-row"
+                  role="group"
+                  aria-label="Filter by delivery status"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      className={`filter-chip ${paramStatus === opt.value ? 'filter-chip--active' : ''}`}
+                      aria-pressed={paramStatus === opt.value}
+                      onClick={() => {
+                        setCursorStack([null]);
+                        updateUrlParams({
+                          workspaceId: selectedWorkspaceId,
+                          applicationId: selectedAppId,
+                          status: opt.value || null,
+                          deliveryId: null,
+                        });
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  {paramEventId ? (
+                    <button
+                      type="button"
+                      className="filter-chip filter-chip--active"
+                      onClick={() => {
+                        setCursorStack([null]);
+                        updateUrlParams({ eventId: null, deliveryId: null });
+                      }}
+                    >
+                      Event {paramEventId.slice(0, 8)}… × Clear
+                    </button>
+                  ) : null}
+                </div>
+
+                <div
+                  className="status-filter-row"
+                  role="group"
+                  aria-label="Filter by UTC creation window"
+                >
+                  {WINDOW_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={`filter-chip ${paramWindowPreset === preset.value ? 'filter-chip--active' : ''}`}
+                      aria-pressed={paramWindowPreset === preset.value}
+                      onClick={() => applyWindowPreset(preset.value, preset.ms)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              <form
+                className="inspector-utc-range"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyCustomTimeWindow();
+                }}
+              >
+                <div className="toolbar-field">
+                  <label htmlFor="insp-from">From (UTC)</label>
+                  <input
+                    id="insp-from"
+                    type="datetime-local"
+                    value={fromDraft}
+                    onChange={(e) => setFromDraft(e.target.value)}
+                  />
+                </div>
+                <div className="toolbar-field">
+                  <label htmlFor="insp-to">To (UTC)</label>
+                  <input
+                    id="insp-to"
+                    type="datetime-local"
+                    value={toDraft}
+                    onChange={(e) => setToDraft(e.target.value)}
+                  />
+                </div>
+                <div className="inspector-utc-actions">
+                  <button type="submit" className="button button-small button-outline">
+                    Apply UTC range
+                  </button>
+                  {paramFrom || paramTo ? (
+                    <button
+                      type="button"
+                      className="button button-small button-quiet"
+                      onClick={() => applyWindowPreset('')}
+                    >
+                      Clear UTC window
+                    </button>
+                  ) : null}
+                </div>
+              </form>
+              {windowError ? (
+                <p className="vw-banner vw-banner--error" role="alert">
+                  {windowError}
+                </p>
+              ) : null}
             </div>
 
             {deliveries.length > 0 ? (
-              <div className="telemetry-strip" aria-label="Loaded stream status breakdown">
+              <div className="telemetry-strip" aria-label="Current loaded page status breakdown">
                 <div className="telemetry-counts tabular-nums">
-                  <span>Showing {deliveries.length} on page</span>
+                  <TechnicalLabel tone="faint">
+                    Current Page Breakdown ({deliveries.length} of max 25)
+                  </TechnicalLabel>
                   <span className="telemetry-dot telemetry-dot--success">
                     {statusCounts.SUCCEEDED} succeeded
                   </span>
@@ -849,19 +946,22 @@ export default function InspectorPage() {
                               onClick={() => selectDelivery(item.id)}
                             >
                               <div className="stream-row-top">
-                                <span className={statusPillClass(item.status)}>
-                                  <span
-                                    className={`status-dot ${item.status === 'IN_FLIGHT' ? 'status-dot--pulse' : ''}`}
-                                    aria-hidden="true"
-                                  />
-                                  {item.status}
-                                </span>
+                                <SignalStatus
+                                  status={signalStatusForDelivery(item.status)}
+                                  label={item.status}
+                                  compact
+                                />
                                 {item.replayOfDeliveryId ? (
-                                  <span className="reason-chip">REPLAY</span>
+                                  <StatusBadge tone="neutral">REPLAY</StatusBadge>
                                 ) : null}
-                                <span className="stream-time tabular-nums">
-                                  {formatTime(item.createdAt)}
-                                </span>
+                                <MonospaceValue
+                                  as="time"
+                                  dateTime={item.createdAt}
+                                  tone="faint"
+                                  className="stream-time"
+                                >
+                                  {formatUtcTimestamp(item.createdAt)}
+                                </MonospaceValue>
                               </div>
                               <div className="stream-row-mid">
                                 <code className="stream-event-type">{item.eventType}</code>
@@ -878,7 +978,7 @@ export default function InspectorPage() {
                                   <span>{item.lastErrorCategory}</span>
                                 ) : null}
                                 {item.lastLatencyMs != null ? (
-                                  <span>{item.lastLatencyMs} ms</span>
+                                  <span>{formatDurationMs(item.lastLatencyMs)}</span>
                                 ) : null}
                               </div>
                             </button>
@@ -941,43 +1041,122 @@ export default function InspectorPage() {
                   </div>
                 ) : !detail ? (
                   <div className="detail-heading">
-                    <p className="micro-label">INSPECTION MODEL</p>
+                    <TechnicalLabel tone="faint">INSPECTION MODEL</TechnicalLabel>
                     <h2 id="detail-title">Select a delivery to inspect</h2>
                     <p>
-                      Choose a delivery from the stream to examine its event payload, chronological
-                      worker attempts, replay lineage, and guided recovery controls.
+                      Choose a delivery from the stream to examine its event payload, wire dispatch
+                      contract, grouped (attemptNumber, claimVersion) waterfall, replay lineage, and
+                      guided recovery controls.
                     </p>
                   </div>
                 ) : (
-                  <div className="detail-story">
-                    <div className="detail-story-header">
-                      <div>
-                        <p className="micro-label">DELIVERY RECORD</p>
-                        <h2 id="detail-title">{detail.delivery.eventType}</h2>
-                        <div className="detail-id-row">
-                          <code className="tabular-nums">{detail.delivery.id}</code>
-                          <button
-                            type="button"
-                            className="copy-mini"
-                            onClick={() => void copyText('id', detail.delivery.id)}
-                          >
-                            {copiedKey === 'id' ? (
-                              <>
-                                <Check size={12} aria-hidden="true" /> Copied
-                              </>
-                            ) : (
-                              <>
-                                <Copy size={12} aria-hidden="true" /> Copy ID
-                              </>
-                            )}
-                          </button>
+                  <div ref={detailStoryRef} className="detail-story">
+                    <InstrumentSurface tone="plane" density="standard" accentEdge>
+                      <div className="detail-story-header">
+                        <div>
+                          <TechnicalLabel tone="signal">DELIVERY RECORD</TechnicalLabel>
+                          <h2 id="detail-title" className="detail-event-heading">
+                            {detail.delivery.eventType}
+                          </h2>
+                          <div className="detail-id-row">
+                            <MonospaceValue>{detail.delivery.id}</MonospaceValue>
+                            <button
+                              type="button"
+                              className="copy-mini"
+                              onClick={() => void handleCopy('id', detail.delivery.id)}
+                            >
+                              {copiedKey === 'id' ? (
+                                <>
+                                  <Check size={12} aria-hidden="true" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} aria-hidden="true" /> Copy ID
+                                </>
+                              )}
+                            </button>
+                            {detail.delivery.replayOfDeliveryId ? (
+                              <StatusBadge tone="neutral">REPLAY CHILD</StatusBadge>
+                            ) : null}
+                          </div>
                         </div>
+                        <SignalStatus
+                          status={signalStatusForDelivery(detail.delivery.status)}
+                          label={detail.delivery.status}
+                        />
                       </div>
-                      <span className={statusPillClass(detail.delivery.status)}>
-                        <span className="status-dot" aria-hidden="true" />
-                        {detail.delivery.status}
-                      </span>
-                    </div>
+
+                      <div className="inspector-identity-grid overview-readout-rail">
+                        <MetricReadout
+                          label="Attempt Budget"
+                          value={`${detail.delivery.attemptCount}/${detail.delivery.maxAttempts}`}
+                          unit="claims"
+                          tone={
+                            detail.delivery.status === 'FAILED'
+                              ? 'failed'
+                              : detail.delivery.status === 'SUCCEEDED'
+                                ? 'succeeded'
+                                : 'neutral'
+                          }
+                          hint={`Created ${formatUtcTimestamp(detail.delivery.createdAt)}`}
+                        />
+                        <MetricReadout
+                          label={
+                            horizonExpired ||
+                            detail.delivery.terminalReason === 'RETRY_HORIZON_EXHAUSTED'
+                              ? 'Horizon Exhausted'
+                              : 'Retry Horizon Deadline'
+                          }
+                          value={formatUtcTimestamp(detail.delivery.retryHorizonAt)}
+                          tone={horizonExpired ? 'failed' : 'neutral'}
+                          hint="Immutable event expiration boundary"
+                        />
+                        <MetricReadout
+                          label="Schedule / Lease"
+                          value={
+                            detail.delivery.status === 'IN_FLIGHT'
+                              ? formatUtcTimestamp(detail.delivery.leaseExpiresAt)
+                              : detail.delivery.status === 'PENDING'
+                                ? formatUtcTimestamp(detail.delivery.nextAttemptAt)
+                                : formatUtcTimestamp(detail.delivery.updatedAt)
+                          }
+                          tone={
+                            detail.delivery.status === 'IN_FLIGHT'
+                              ? 'in-flight'
+                              : detail.delivery.status === 'PENDING'
+                                ? 'pending'
+                                : 'neutral'
+                          }
+                          hint={
+                            detail.delivery.status === 'IN_FLIGHT'
+                              ? 'Active worker lease expiry'
+                              : detail.delivery.status === 'PENDING'
+                                ? 'Next scheduled claim time'
+                                : 'Last state update (UTC)'
+                          }
+                        />
+                        <MetricReadout
+                          label="Last Attempt Signal"
+                          value={
+                            detail.delivery.lastStatusCode != null
+                              ? `HTTP ${detail.delivery.lastStatusCode}`
+                              : (detail.delivery.lastErrorCategory ?? detail.delivery.status)
+                          }
+                          tone={
+                            detail.delivery.status === 'SUCCEEDED'
+                              ? 'succeeded'
+                              : detail.delivery.status === 'FAILED'
+                                ? 'failed'
+                                : 'neutral'
+                          }
+                          hint={
+                            detail.delivery.lastLatencyMs != null
+                              ? `Round-trip ${formatDurationMs(detail.delivery.lastLatencyMs)}`
+                              : (detail.delivery.terminalReason ?? 'No HTTP status recorded')
+                          }
+                        />
+                      </div>
+                    </InstrumentSurface>
 
                     {actionBanner ? (
                       <div
@@ -996,283 +1175,43 @@ export default function InspectorPage() {
                       onSelectDelivery={selectDelivery}
                     />
 
-                    {/* 01 Event & Safe Bounded Payload */}
-                    <section className="story-section" aria-label="Event metadata and payload">
-                      <div className="story-section-head">
-                        <span className="step-icon step-violet">
-                          <Inbox size={15} aria-hidden="true" />
-                        </span>
-                        <h3>01 · Event & Payload</h3>
-                      </div>
+                    <WireDispatchPanel
+                      workspaceId={selectedWorkspaceId}
+                      applicationId={selectedAppId}
+                      detail={detail}
+                      copiedKey={copiedKey}
+                      onCopy={(k, text) => void handleCopy(k, text)}
+                      onSelectDelivery={selectDelivery}
+                      onSessionExpired={reportExpired}
+                    />
 
-                      <dl className="story-meta-grid tabular-nums">
-                        <div>
-                          <dt>Endpoint</dt>
-                          <dd className="story-url-row">
-                            <span>
-                              {detail.delivery.endpointName} ·{' '}
-                              <code className="endpoint-url">{detail.delivery.endpointUrl}</code>
-                            </span>
-                            <button
-                              type="button"
-                              className="button button-small button-outline"
-                              onClick={() => void copyText('url', detail.delivery.endpointUrl)}
-                            >
-                              {copiedKey === 'url' ? (
-                                <>
-                                  <Check size={12} aria-hidden="true" /> Copied URL
-                                </>
-                              ) : (
-                                <>
-                                  <Copy size={12} aria-hidden="true" /> Copy URL
-                                </>
-                              )}
-                            </button>
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Content-Type</dt>
-                          <dd>
-                            <code>{detail.delivery.contentType}</code>
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Received</dt>
-                          <dd>{formatTime(detail.delivery.receivedAt)}</dd>
-                        </div>
-                        <div>
-                          <dt>Retry Horizon</dt>
-                          <dd>
-                            {formatTime(detail.delivery.retryHorizonAt)}{' '}
-                            {horizonExpired ? <span className="reason-chip">EXPIRED</span> : null}
-                          </dd>
-                        </div>
-                      </dl>
+                    <ExecutionWaterfall delivery={detail.delivery} attempts={detail.attempts} />
 
-                      <div className="payload-box">
-                        <div className="payload-box-head">
-                          <span className="micro-label">
-                            PAYLOAD PREVIEW (MAX 64 KiB
-                            {detail.payload.prettyJson ? ' · JSON' : ''}
-                            {detail.payload.truncated ? ' · TRUNCATED' : ''}
-                            {detail.payload.binary ? ' · BINARY' : ''}
-                            {detail.payload.purged ? ' · PURGED' : ''})
-                          </span>
-                          {detail.payload.text !== null ? (
-                            <button
-                              type="button"
-                              className="copy-mini"
-                              onClick={() => void copyText('payload', detail.payload.text ?? '')}
-                            >
-                              {copiedKey === 'payload' ? 'Copied' : 'Copy payload'}
-                            </button>
-                          ) : null}
-                        </div>
-                        {detail.payload.purged ? (
-                          <p className="payload-notice">
-                            Event payload has been purged per retention policy and can no longer be
-                            displayed or replayed.
-                          </p>
-                        ) : detail.payload.binary ? (
-                          <p className="payload-notice">
-                            Binary or non-UTF-8 payload omitted from text preview for safety.
-                          </p>
-                        ) : (
-                          <pre
-                            className="payload-pre"
-                            tabIndex={0}
-                            role="region"
-                            aria-label="Event payload preview"
-                          >
-                            <code>{detail.payload.text ?? ''}</code>
-                          </pre>
-                        )}
-                      </div>
-                    </section>
+                    <RecoveryPanel
+                      detail={detail}
+                      myRole={myRole}
+                      canRecover={canRecover}
+                      actionBusy={actionBusy}
+                      horizonExpired={horizonExpired}
+                      onRetryNow={onRetryNow}
+                      onReplayDelivery={onReplayDelivery}
+                      onReactivateEndpoint={onReactivateEndpoint}
+                      onSelectDelivery={selectDelivery}
+                    />
 
-                    {/* 02 Chronological Attempt History */}
-                    <section className="story-section" aria-label="Delivery attempt history">
-                      <div className="story-section-head">
-                        <span className="step-icon step-teal">
-                          <TimerReset size={15} aria-hidden="true" />
-                        </span>
-                        <h3>02 · Chronological Attempts ({detail.attempts.length})</h3>
-                      </div>
-
-                      {detail.attempts.length === 0 ? (
-                        <p className="vw-note">
-                          No worker attempts recorded yet. Waiting for initial claim.
-                        </p>
-                      ) : (
-                        <ol className="attempt-timeline">
-                          {detail.attempts.map((attempt, idx) => {
-                            const info = attemptOutcomeLabel(attempt);
-                            const barPct =
-                              attempt.latencyMs != null
-                                ? Math.max(
-                                    6,
-                                    Math.round((attempt.latencyMs / maxAttemptLatency) * 100),
-                                  )
-                                : 0;
-                            return (
-                              <li
-                                key={attempt.id}
-                                className={`attempt-node ${info.tone}`}
-                                style={{ '--item-index': idx } as CSSProperties}
-                              >
-                                <div className="attempt-node-head">
-                                  <strong>{info.title}</strong>
-                                  <span className="tabular-nums">
-                                    {formatTime(attempt.finishedAt ?? attempt.claimedAt)}
-                                  </span>
-                                </div>
-                                <p>{info.detail}</p>
-                                {attempt.latencyMs != null ? (
-                                  <div className="latency-meter" aria-hidden="true">
-                                    <span style={{ width: `${barPct}%` }} />
-                                  </div>
-                                ) : null}
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      )}
-                    </section>
-
-                    {/* 03 Guided Recovery */}
-                    <section className="story-section" aria-label="Recovery actions">
-                      <div className="story-section-head">
-                        <span className="step-icon step-amber">
-                          <Split size={15} aria-hidden="true" />
-                        </span>
-                        <h3>03 · Recovery</h3>
-                      </div>
-
-                      {detail.delivery.terminalReason ? (
-                        <p className="vw-note">
-                          Terminal reason: <code>{detail.delivery.terminalReason}</code>
-                        </p>
-                      ) : null}
-
-                      {detail.delivery.endpointStatus === 'DISABLED' ? (
-                        <div className="endpoint-disable-alert" role="note">
-                          <ShieldAlert size={16} aria-hidden="true" />
-                          <div>
-                            <strong>
-                              Target endpoint is DISABLED (
-                              {detail.delivery.endpointDisabledReason ?? 'UNKNOWN'})
-                            </strong>
-                            <p>
-                              {detail.delivery.endpointDisabledReason === 'SECURITY'
-                                ? 'Disabled by SSRF policy. Verify destination security before reactivating.'
-                                : 'Reactivate the endpoint before retrying or replaying deliveries.'}
-                            </p>
-                            {canRecover ? (
-                              <button
-                                type="button"
-                                className="button button-small button-outline"
-                                disabled={actionBusy}
-                                onClick={() =>
-                                  void onReactivateEndpoint(detail.delivery.endpointId)
-                                }
-                              >
-                                {detail.delivery.endpointDisabledReason === 'SECURITY'
-                                  ? 'Revalidate & Reactivate Endpoint'
-                                  : 'Reactivate Endpoint'}
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {!canRecover ? (
-                        <div className="role-guard-note">
-                          <LockKeyhole size={15} aria-hidden="true" />
-                          <span>
-                            Read-only access ({myRole ?? 'VIEWER'}): retry and replay actions
-                            require <strong>MAINTAINER</strong> or <strong>OWNER</strong>.
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="recovery-actions">
-                          {detail.delivery.status === 'PENDING' ? (
-                            <button
-                              type="button"
-                              className="button button-primary"
-                              disabled={
-                                actionBusy ||
-                                detail.delivery.endpointStatus !== 'ACTIVE' ||
-                                horizonExpired
-                              }
-                              onClick={() => void onRetryNow()}
-                            >
-                              <Clock3 size={15} aria-hidden="true" />
-                              {actionBusy ? 'Scheduling…' : 'Retry now'}
-                            </button>
-                          ) : null}
-
-                          {detail.delivery.status === 'IN_FLIGHT' ? (
-                            <span className="vw-note">
-                              <Activity size={14} aria-hidden="true" /> Worker holds lease until{' '}
-                              {formatTime(detail.delivery.leaseExpiresAt)}.
-                            </span>
-                          ) : null}
-
-                          {(detail.delivery.status === 'FAILED' ||
-                            detail.delivery.status === 'SUCCEEDED') &&
-                          detail.delivery.childReplayDeliveryId ? (
-                            <button
-                              type="button"
-                              className="button button-outline"
-                              onClick={() =>
-                                selectDelivery(detail.delivery.childReplayDeliveryId ?? '')
-                              }
-                            >
-                              <CheckCircle2 size={15} aria-hidden="true" /> Open child replay in
-                              lineage
-                            </button>
-                          ) : null}
-
-                          {(detail.delivery.status === 'FAILED' ||
-                            detail.delivery.status === 'SUCCEEDED') &&
-                          !detail.delivery.childReplayDeliveryId ? (
-                            canReplayCurrent ? (
-                              <button
-                                type="button"
-                                className="button button-primary"
-                                disabled={actionBusy}
-                                onClick={() => void onReplayDelivery()}
-                              >
-                                <RotateCcw size={15} aria-hidden="true" />
-                                {actionBusy ? 'Queueing replay…' : 'Replay delivery'}
-                              </button>
-                            ) : (
-                              <span className="vw-note">
-                                <AlertTriangle size={14} aria-hidden="true" />{' '}
-                                {horizonExpired
-                                  ? 'Immutable event retry horizon expired — replay is blocked.'
-                                  : detail.payload.purged
-                                    ? 'Payload purged — replay unavailable.'
-                                    : 'Endpoint must be ACTIVE to queue a replay.'}
-                              </span>
-                            )
-                          ) : null}
-                        </div>
-                      )}
-                    </section>
+                    <DeliveryAuditStrip
+                      workspaceId={selectedWorkspaceId}
+                      applicationId={selectedAppId}
+                      deliveryId={detail.delivery.id}
+                      endpointId={detail.delivery.endpointId}
+                      reloadTick={reloadTick}
+                      onSessionExpired={reportExpired}
+                    />
                   </div>
                 )}
               </section>
             </div>
           </section>
-
-          <p className="sr-only" aria-live="polite">
-            {copiedKey === 'id'
-              ? 'Delivery ID copied.'
-              : copiedKey === 'payload'
-                ? 'Payload copied.'
-                : ''}
-          </p>
         </>
       )}
     </div>

@@ -5,7 +5,7 @@ import { registerAccount } from './helpers';
 test.describe('public website, docs hub, simulator & smart routing', () => {
   test('anonymous root renders public landing page, playground, and docs with zero axe violations', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.goto('/');
     await expect(
       page.getByRole('heading', {
@@ -13,9 +13,26 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
         name: /Every event accounted for\. Every delivery understood\./i,
       }),
     ).toBeVisible();
+
+    // Verify Signal Workbench interaction, Reliability Ledger selection, and Preview Fixture table toggle
+    const workbench = page.getByRole('region', { name: 'Public Live Signal Workbench' });
+    await workbench.getByRole('button', { name: '169.254.169.254 SSRF Block' }).click();
+    await expect(workbench.getByText('SSRF_BLOCKED')).toBeVisible();
+    await page.getByRole('button', { name: /Fenced SKIP LOCKED Leases/i }).click();
+    await expect(
+      page.getByRole('img', { name: /Fenced SKIP LOCKED Leases diagram/i }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Inspect data table' }).click();
+    await expect(
+      page.getByRole('table', { name: 'Preview Fixture 24h UTC sample buckets' }),
+    ).toBeVisible();
+
     const homeAxe = await new AxeBuilder({ page }).analyze();
     expect(homeAxe.violations).toEqual([]);
 
+    if (testInfo.project.name === 'mobile') {
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    }
     await page.getByRole('link', { name: 'Playground', exact: true }).click();
     await expect(page).toHaveURL(/\/playground$/);
     await expect(page.getByText(/Client-Side Simulation Only/i)).toBeVisible();
@@ -25,6 +42,9 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     const playAxe = await new AxeBuilder({ page }).analyze();
     expect(playAxe.violations).toEqual([]);
 
+    if (testInfo.project.name === 'mobile') {
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    }
     await page.getByRole('link', { name: 'Docs', exact: true }).click();
     await expect(page).toHaveURL(/\/docs$/);
     await page.getByLabel('Filter documentation guides').fill('Signing');

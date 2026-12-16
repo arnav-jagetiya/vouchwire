@@ -130,3 +130,9 @@ main.vw-auth-card h1 {
   font-size: var(--type-small);
   line-height: 1.4;
 }
+
+.vw-auth-shell .site-footer {
+  width: min(980px, 100%);
+  margin: 0 auto;
+  padding-inline: 0;
+}

@@ -242,6 +242,10 @@
   background: var(--bg-surface);
 }
 
+.settings-section > .vw-button {
+  justify-self: start;
+}
+
 .settings-section h2 {
   margin: 0;
   color: var(--text-primary);

@@ -20,6 +20,11 @@ import {
 } from '../../lib/api';
 import { PageHeader } from '../../components/PageHeader';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { MonospaceValue } from '../../components/ui/MonospaceValue';
+import { SignalStatus } from '../../components/ui/SignalStatus';
+import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import { useSession } from '../session/session-context';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -249,10 +254,9 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           description="Loading applications, memberships, and role boundaries…"
           marker="02"
         />
-        <div className="panel console-skeleton" role="status" aria-label="Loading workspace">
-          <div className="skeleton-bar" />
-          <div className="skeleton-bar skeleton-bar--lg" />
-        </div>
+        <InstrumentSurface tone="plane" density="standard" className="console-skeleton">
+          <LoadingSkeleton lines={3} label="Loading workspace" />
+        </InstrumentSurface>
       </div>
     );
   }
@@ -271,13 +275,13 @@ export function WorkspacePage({ user }: { user: UserDto }) {
             </Link>
           }
         />
-        <div className="panel vw-empty-state">
+        <InstrumentSurface tone="rail" density="standard" className="vw-empty-state">
           <h2>Workspace not found</h2>
           <p>Select another workspace from your directory to continue.</p>
           <Link className="button button-primary" to="/workspaces">
             Back to all workspaces
           </Link>
-        </div>
+        </InstrumentSurface>
       </div>
     );
   }
@@ -333,9 +337,19 @@ export function WorkspacePage({ user }: { user: UserDto }) {
 
       <div className="console-grid">
         <div className="console-main-stack">
-          <section className="panel vw-panel" aria-labelledby="apps-heading">
+          <InstrumentSurface
+            as="section"
+            tone="plane"
+            density="standard"
+            accentEdge
+            ariaLabelledBy="apps-heading"
+            className="vw-panel"
+          >
             <div className="panel-head-inline">
-              <h2 id="apps-heading">Applications</h2>
+              <div>
+                <TechnicalLabel tone="faint">REGISTERED SERVICES</TechnicalLabel>
+                <h2 id="apps-heading">Applications</h2>
+              </div>
               <span className="meta-pill tabular-nums">
                 {pageState.applications.length} registered
               </span>
@@ -382,20 +396,22 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                       </form>
                     ) : (
                       <>
-                        <span className="vw-app-name">
+                        <div className="vw-app-name">
                           <Link
                             className="text-link"
                             to={`/workspaces/${workspaceId}/applications/${application.id}`}
                           >
                             {application.name}
                           </Link>{' '}
-                          <code>{application.slug}</code>{' '}
-                          <span
-                            className={application.enabled ? 'vw-badge vw-badge--on' : 'vw-badge'}
-                          >
-                            {application.enabled ? 'enabled' : 'disabled'}
-                          </span>
-                        </span>
+                          <MonospaceValue as="code" tone="faint">
+                            {application.slug}
+                          </MonospaceValue>{' '}
+                          <SignalStatus
+                            status={application.enabled ? 'succeeded' : 'abandoned'}
+                            label={application.enabled ? 'enabled' : 'disabled'}
+                            compact
+                          />
+                        </div>
                         <span className="vw-app-actions">
                           <Link
                             className="vw-button vw-button--secondary"
@@ -445,11 +461,20 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                 ))}
               </ul>
             )}
-          </section>
+          </InstrumentSurface>
 
-          <section className="panel vw-panel" aria-labelledby="members-heading">
+          <InstrumentSurface
+            as="section"
+            tone="rail"
+            density="standard"
+            ariaLabelledBy="members-heading"
+            className="vw-panel"
+          >
             <div className="panel-head-inline">
-              <h2 id="members-heading">Members</h2>
+              <div>
+                <TechnicalLabel tone="faint">RBAC BOUNDARY</TechnicalLabel>
+                <h2 id="members-heading">Members</h2>
+              </div>
               <span className="meta-pill tabular-nums">{pageState.members.length} members</span>
             </div>
             <ul className="vw-member-list">
@@ -470,12 +495,16 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </InstrumentSurface>
         </div>
 
-        <aside
-          className="panel console-side-form vw-workspace-side"
-          aria-label="Tenant administration"
+        <InstrumentSurface
+          as="aside"
+          tone="rail"
+          density="standard"
+          accentEdge
+          className="console-side-form vw-workspace-side"
+          ariaLabel="Tenant administration"
         >
           {canManage ? (
             <form
@@ -570,7 +599,7 @@ export function WorkspacePage({ user }: { user: UserDto }) {
               <p>{memberBanner}</p>
             </div>
           ) : null}
-        </aside>
+        </InstrumentSurface>
       </div>
       <ConfirmDialog
         open={pendingAppDelete !== null}

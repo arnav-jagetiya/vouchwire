@@ -114,4 +114,61 @@ test.describe('foundation accessibility', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
   });
+
+  test('skip link scrolls and moves keyboard focus to main without pointer outline leakage', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/');
+    await page
+      .getByRole('heading', { level: 1, name: /Every event accounted for/i })
+      .waitFor({ state: 'visible' });
+
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    // Desktop Chromium focuses anchors on plain Tab; iPhone 13 WebKit skips anchors on plain Tab.
+    if (testInfo.project.name === 'desktop') {
+      await page.keyboard.press('Tab');
+    } else {
+      await skip.focus();
+    }
+    await expect(skip).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const main = page.locator('#main-content');
+    await expect(main).toBeFocused();
+    if (testInfo.project.name === 'desktop') {
+      const keyboardFocusState = await main.evaluate((el) => ({
+        matchesFocusVisible: el.matches(':focus-visible'),
+        outlineStyle: window.getComputedStyle(el).outlineStyle,
+      }));
+      expect(keyboardFocusState.matchesFocusVisible).toBe(true);
+      expect(keyboardFocusState.outlineStyle).not.toBe('none');
+    }
+
+    // Pointer click on text inside main focuses tabIndex=-1 ancestor without triggering :focus-visible
+    await page.locator('header').click({ position: { x: 10, y: 10 } });
+    await main.locator('p').first().click();
+    await expect(main).toBeFocused();
+    const pointerOutlineStyle = await main.evaluate((el) => ({
+      matchesFocusVisible: el.matches(':focus-visible'),
+      outlineStyle: window.getComputedStyle(el).outlineStyle,
+    }));
+    expect(pointerOutlineStyle.matchesFocusVisible).toBe(false);
+    expect(pointerOutlineStyle.outlineStyle).toBe('none');
+
+    // Verify authenticated AppShell layout as well
+    await registerAccount(page);
+    await page.goto('/architecture');
+    await page
+      .getByRole('heading', { level: 1, name: 'Designed for trust' })
+      .waitFor({ state: 'visible' });
+    const authSkip = page.getByRole('link', { name: 'Skip to main content' });
+    if (testInfo.project.name === 'desktop') {
+      await page.keyboard.press('Tab');
+    } else {
+      await authSkip.focus();
+    }
+    await expect(authSkip).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
 });

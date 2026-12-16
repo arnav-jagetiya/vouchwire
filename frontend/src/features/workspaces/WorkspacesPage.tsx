@@ -11,6 +11,10 @@ import {
 } from '../../lib/api';
 import { PageHeader } from '../../components/PageHeader';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { InstrumentHeader } from '../../components/ui/InstrumentHeader';
+import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { MonospaceValue } from '../../components/ui/MonospaceValue';
 import { notifyWorkspacesChanged } from '../../lib/workspace-events';
 import { useSession } from '../session/session-context';
 
@@ -159,10 +163,9 @@ export function WorkspacesPage() {
       />
 
       {pageState.kind === 'loading' ? (
-        <div className="panel console-skeleton" role="status" aria-label="Loading workspaces">
-          <div className="skeleton-bar" />
-          <div className="skeleton-bar skeleton-bar--lg" />
-        </div>
+        <InstrumentSurface tone="plane" density="standard" className="console-skeleton">
+          <LoadingSkeleton lines={3} label="Loading workspaces" />
+        </InstrumentSurface>
       ) : null}
       {pageState.kind === 'error' ? (
         <div className="vw-banner vw-banner--error" role="alert">
@@ -181,104 +184,136 @@ export function WorkspacesPage() {
       <div className="console-grid">
         <div className="console-main-stack">
           {pageState.kind === 'ready' && pageState.workspaces.length === 0 ? (
-            <div className="vw-empty-state">
+            <InstrumentSurface tone="rail" density="standard" className="vw-empty-state">
               <h2>No workspaces yet</h2>
               <p>Create your first workspace to start registering applications.</p>
-            </div>
+            </InstrumentSurface>
           ) : null}
           {pageState.kind === 'ready' && pageState.workspaces.length > 0 ? (
-            <ul className="vw-ws-list">
-              {pageState.workspaces.map((workspace) => (
-                <li key={workspace.id} className="vw-ws-card">
-                  <div className="vw-ws-card-head">
-                    <h3>{workspace.name}</h3>
-                    <code>{workspace.slug}</code>
-                  </div>
-                  <p className="vw-ws-meta">
-                    Created {new Date(workspace.createdAt).toLocaleDateString()}
-                  </p>
-                  {editingId === workspace.id ? (
-                    <form
-                      className="vw-form"
-                      noValidate
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void onRename(workspace);
-                      }}
-                    >
-                      <div className="vw-inline-form">
-                        <label htmlFor={`rename-${workspace.id}`}>New name</label>
-                        <input
-                          id={`rename-${workspace.id}`}
-                          value={editName}
-                          onChange={(event) => setEditName(event.target.value)}
-                          aria-invalid={renameError ? true : undefined}
-                          aria-describedby={
-                            renameError ? `rename-error-${workspace.id}` : undefined
-                          }
-                          required
-                        />
+            <InstrumentSurface
+              as="section"
+              tone="plane"
+              density="standard"
+              accentEdge
+              ariaLabel="Accessible workspaces"
+              className="vw-panel"
+            >
+              <InstrumentHeader
+                eyebrow="TENANT DIRECTORY"
+                title="Accessible Workspaces"
+                titleAs="h2"
+                actions={
+                  <span className="meta-pill tabular-nums">
+                    {pageState.workspaces.length}{' '}
+                    {pageState.workspaces.length === 1 ? 'tenant' : 'tenants'}
+                  </span>
+                }
+              />
+              <ul className="vw-ws-list vw-ws-ledger">
+                {pageState.workspaces.map((workspace) => (
+                  <li key={workspace.id} className="vw-ws-card">
+                    <div className="vw-ws-card-head">
+                      <h3>{workspace.name}</h3>
+                      <MonospaceValue as="code" tone="faint">
+                        {workspace.slug}
+                      </MonospaceValue>
+                    </div>
+                    <p className="vw-ws-meta tabular-nums">
+                      Created{' '}
+                      <time dateTime={workspace.createdAt}>
+                        {new Date(workspace.createdAt).toISOString().replace('.000Z', 'Z')}
+                      </time>
+                    </p>
+                    {editingId === workspace.id ? (
+                      <form
+                        className="vw-form"
+                        noValidate
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void onRename(workspace);
+                        }}
+                      >
+                        <div className="vw-inline-form">
+                          <label htmlFor={`rename-${workspace.id}`}>New name</label>
+                          <input
+                            id={`rename-${workspace.id}`}
+                            value={editName}
+                            onChange={(event) => setEditName(event.target.value)}
+                            aria-invalid={renameError ? true : undefined}
+                            aria-describedby={
+                              renameError ? `rename-error-${workspace.id}` : undefined
+                            }
+                            required
+                          />
+                          <button
+                            type="submit"
+                            className="vw-button"
+                            disabled={renameBusyId === workspace.id}
+                          >
+                            {renameBusyId === workspace.id ? 'Saving…' : 'Save'}
+                          </button>
+                          <button
+                            type="button"
+                            className="vw-button vw-button--secondary"
+                            disabled={renameBusyId === workspace.id}
+                            onClick={() => {
+                              setEditingId(null);
+                              setRenameError(null);
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                        {renameError ? (
+                          <p className="vw-field-error" id={`rename-error-${workspace.id}`}>
+                            {renameError}
+                          </p>
+                        ) : null}
+                      </form>
+                    ) : (
+                      <div className="vw-ws-actions">
                         <button
-                          type="submit"
+                          type="button"
                           className="vw-button"
-                          disabled={renameBusyId === workspace.id}
+                          onClick={() => openWorkspace(workspace.id)}
                         >
-                          {renameBusyId === workspace.id ? 'Saving…' : 'Save'}
+                          Manage
                         </button>
                         <button
                           type="button"
                           className="vw-button vw-button--secondary"
-                          disabled={renameBusyId === workspace.id}
                           onClick={() => {
-                            setEditingId(null);
+                            setEditingId(workspace.id);
+                            setEditName(workspace.name);
                             setRenameError(null);
                           }}
                         >
-                          Cancel
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          className="vw-button vw-button--danger"
+                          onClick={() => setDeleteTarget(workspace)}
+                        >
+                          Delete
                         </button>
                       </div>
-                      {renameError ? (
-                        <p className="vw-field-error" id={`rename-error-${workspace.id}`}>
-                          {renameError}
-                        </p>
-                      ) : null}
-                    </form>
-                  ) : (
-                    <div className="vw-ws-actions">
-                      <button
-                        type="button"
-                        className="vw-button"
-                        onClick={() => openWorkspace(workspace.id)}
-                      >
-                        Manage
-                      </button>
-                      <button
-                        type="button"
-                        className="vw-button vw-button--secondary"
-                        onClick={() => {
-                          setEditingId(workspace.id);
-                          setEditName(workspace.name);
-                          setRenameError(null);
-                        }}
-                      >
-                        Rename
-                      </button>
-                      <button
-                        type="button"
-                        className="vw-button vw-button--danger"
-                        onClick={() => setDeleteTarget(workspace)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </InstrumentSurface>
           ) : null}
         </div>
 
-        <aside className="panel console-side-form" aria-label="Create a workspace">
+        <InstrumentSurface
+          as="aside"
+          tone="rail"
+          density="standard"
+          accentEdge
+          className="console-side-form"
+          ariaLabel="Create a workspace"
+        >
           <h2>Create a workspace</h2>
           {createBanner ? (
             <div className="vw-banner vw-banner--error" role="alert">
@@ -327,7 +362,7 @@ export function WorkspacesPage() {
               {busy ? 'Creating…' : 'Create workspace'}
             </button>
           </form>
-        </aside>
+        </InstrumentSurface>
       </div>
       <ConfirmDialog
         open={deleteTarget !== null}

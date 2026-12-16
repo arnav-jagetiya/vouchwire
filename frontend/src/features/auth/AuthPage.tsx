@@ -80,6 +80,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       <RouteAnnouncer />
       <header className="vw-auth-topbar">
         <Link to="/" className="vw-auth-brand" aria-label="Vouchwire home">
+          <span className="brand-symbol" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
           <span className="brand-word">
             vouchwire<span className="brand-dot">®</span>
           </span>
