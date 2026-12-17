@@ -68,14 +68,6 @@
         "detail": "Execute interactive desktop walkthrough using Windows Narrator or NVDA across public, Workbench, Docs, Console, Events, Secrets, and Delivery Inspector routes. Evidence required: signed human assistive-technology test log.",
         "requiredEvidence": "Signed Narrator/NVDA desktop walkthrough report across public and console flows.",
         "sourceDoc": "docs/quality/verification.md"
-      },
-      {
-        "id": "GATE-HOSTED-CI-HEAD",
-        "status": "OPEN",
-        "title": "Hosted GitHub Actions CI on Published Batch C Commit",
-        "detail": "Push the reviewed Batch C commit to GitHub and achieve a clean green hosted CI run across Backend / Java 21, Demo Seeder, Frontend / Node 24, Compose Config, and Browser E2E / Playwright jobs. Evidence required: hosted GitHub Actions run URL pinned to the published commit SHA.",
-        "requiredEvidence": "Green GitHub Actions workflow URL covering all jobs on published Batch C SHA.",
-        "sourceDoc": ".github/workflows/ci.yml"
       }
     ]
   },
@@ -379,6 +371,32 @@
         { "label": "200% Zoom Overflow", "value": "0 px (dpr 2, iw 640)" }
       ],
       "qualifications": "Executed pre-commit atop dirty d86e79e3 against rebuilt Compose Nginx containers; single intentional skip (accessibility.spec.ts:102 desktop skip on mobile drawer). Covers live app disable/enable, disabled Test Ping gate, wildcard '*' fanout, and clean Compose teardown (down -v)."
+    },
+    {
+      "id": "hosted-ci-run-14",
+      "milestone": "Batch C",
+      "title": "Hosted GitHub Actions CI Run #14 (Batch C Publication)",
+      "category": "ci",
+      "environment": "hosted-ci",
+      "executionBaseCommit": "95facd9d86ddd8e37d83ccd1ffad5740612b219c",
+      "treeStateAtExecution": "CLEAN",
+      "verifiedAt": "2026-12-17T12:09:53Z",
+      "executionEnvironment": "GitHub Actions ubuntu-latest (Java 21, Node 24, Playwright Chromium/WebKit)",
+      "command": ".github/workflows/ci.yml push trigger on 95facd9d86ddd8e37d83ccd1ffad5740612b219c",
+      "result": "PASS",
+      "sourceDocHeading": "Batch C — Tenant Integrity, Encryption Key Ring & Security Gate Hardening (2026-12-17)",
+      "metrics": [
+        { "label": "CI Run", "value": "#14 (50047914209, 8m 36s)" },
+        { "label": "Backend / Demo Seeder", "value": "PASS (2m 46s)" },
+        { "label": "Frontend / Compose", "value": "PASS (1m 15s / 6s)" },
+        { "label": "Browser E2E / Playwright", "value": "PASS (5m 46s)" }
+      ],
+      "qualifications": "Verified clean hosted CI checkout of published Batch C commit 95facd9d86ddd8e37d83ccd1ffad5740612b219c (closes GATE-HOSTED-CI-HEAD only; all 8 remaining production gates remain OPEN).",
+      "ciRun": {
+        "runNumber": 14,
+        "runId": "50047914209",
+        "url": "https://github.com/arnav-jagetiya/nexora/actions/runs/50047914209"
+      }
     }
   ]
 }

@@ -75,8 +75,25 @@ describe('EvidenceCentreView', () => {
     }
 
     await user.click(screen.getByRole('button', { name: 'Hosted CI' }));
-    expect(within(ledger).getByText('Hosted GitHub Actions CI Run #11')).toBeInTheDocument();
-    expect(within(ledger).getByText('CLEAN')).toBeInTheDocument();
+    const ci11Title = within(ledger).getByText('Hosted GitHub Actions CI Run #11');
+    expect(ci11Title).toBeInTheDocument();
+    const ci11Card = ci11Title.closest('article');
+    expect(ci11Card).not.toBeNull();
+    if (ci11Card) {
+      expect(within(ci11Card).getByText('CLEAN')).toBeInTheDocument();
+    }
+    const ci14Title = within(ledger).getByText(
+      'Hosted GitHub Actions CI Run #14 (Batch C Publication)',
+    );
+    expect(ci14Title).toBeInTheDocument();
+    const ci14Card = ci14Title.closest('article');
+    expect(ci14Card).not.toBeNull();
+    if (ci14Card) {
+      expect(within(ci14Card).getByText('CLEAN')).toBeInTheDocument();
+      expect(
+        within(ci14Card).getByText('95facd9d86ddd8e37d83ccd1ffad5740612b219c'),
+      ).toBeInTheDocument();
+    }
     expect(
       within(ledger).queryByText('Full Backend Maven Reactor (Core, API, Delivery Worker)'),
     ).not.toBeInTheDocument();
