@@ -52,6 +52,30 @@ class DeliveryTransitionsTest {
   }
 
   @Test
+  void postDeleteFailureAndLeaseExpiryUseEndpointDeletedWhileHttp2xxStaysSucceeded() {
+    DeliveryTransitions.Plan failDeleted =
+        DeliveryTransitions.complete(
+            DeliveryResult.failure(500, 12, "HTTP_5XX"), false, true, policy, 1, 8, NOW, HORIZON);
+    assertThat(failDeleted.status()).isEqualTo(DeliveryStatus.FAILED);
+    assertThat(failDeleted.terminalReason()).isEqualTo(DeliveryTransitions.ENDPOINT_DELETED);
+    assertThat(failDeleted.attemptOutcome()).isEqualTo(AttemptOutcome.FAILED);
+    assertThat(failDeleted.nextAttemptAt()).isNull();
+
+    DeliveryTransitions.Plan successDeleted =
+        DeliveryTransitions.complete(
+            DeliveryResult.success(200, 9), false, true, policy, 1, 8, NOW, HORIZON);
+    assertThat(successDeleted.status()).isEqualTo(DeliveryStatus.SUCCEEDED);
+    assertThat(successDeleted.attemptOutcome()).isEqualTo(AttemptOutcome.SUCCEEDED);
+
+    DeliveryTransitions.Plan reapDeleted =
+        DeliveryTransitions.abandon(policy, false, true, 1, 8, NOW, HORIZON);
+    assertThat(reapDeleted.status()).isEqualTo(DeliveryStatus.FAILED);
+    assertThat(reapDeleted.terminalReason()).isEqualTo(DeliveryTransitions.ENDPOINT_DELETED);
+    assertThat(reapDeleted.attemptOutcome()).isEqualTo(AttemptOutcome.ABANDONED);
+    assertThat(reapDeleted.nextAttemptAt()).isNull();
+  }
+
+  @Test
   void lastAllowedAttemptIsTerminal() {
     DeliveryTransitions.Plan plan =
         DeliveryTransitions.complete(

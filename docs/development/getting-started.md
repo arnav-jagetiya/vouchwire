@@ -68,7 +68,7 @@ mvn -f backend/pom.xml -pl api -am spring-boot:run
 mvn -f backend/pom.xml -pl delivery-worker -am spring-boot:run
 ```
 
-Use separate terminals. Flyway applies pending migrations during startup (`V1`–`V10`). Browser-session cookies require HTTPS by default; Compose runs the API with `SPRING_PROFILES_ACTIVE=local`, which relaxes the cookie `Secure` flag for plain-http development. For the synthetic *Meridian Commerce Sandbox*, see [Isolated demo environment](demo-guide.md).
+Use separate terminals. Flyway applies pending migrations during startup (`V1`–`V13`). Browser-session cookies require HTTPS by default; Compose runs the API with `SPRING_PROFILES_ACTIVE=local`, which relaxes the cookie `Secure` flag for plain-http development. For the synthetic *Meridian Commerce Sandbox*, see [Isolated demo environment](demo-guide.md).
 
 ## Host-based frontend
 

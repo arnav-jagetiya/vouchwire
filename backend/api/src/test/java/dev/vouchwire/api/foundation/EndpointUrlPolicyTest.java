@@ -15,11 +15,11 @@ class EndpointUrlPolicyTest {
   @Test
   void publicHttpsEndpointsAreAccepted() {
     assertEquals(
-        "https://93.184.216.34/hooks/nexora",
-        policy.validate("https://93.184.216.34/hooks/nexora"));
+        "https://93.184.216.34/hooks/vouchwire",
+        policy.validate("https://93.184.216.34/hooks/vouchwire"));
     assertEquals(
-        "https://93.184.216.34:443/hooks/nexora",
-        policy.validate("https://93.184.216.34:443/hooks/nexora"));
+        "https://93.184.216.34:443/hooks/vouchwire",
+        policy.validate("https://93.184.216.34:443/hooks/vouchwire"));
   }
 
   @ParameterizedTest

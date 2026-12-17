@@ -46,16 +46,33 @@ describe('EvidenceCentreView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Backend Maven' }));
     const ledger = screen.getByRole('region', { name: 'Verification execution ledger' });
-    expect(
-      within(ledger).getByText('Full Backend Maven Reactor (Core, API, Delivery Worker)'),
-    ).toBeInTheDocument();
-    expect(within(ledger).getByText('DIRTY_UNCOMMITTED_DELTA')).toBeInTheDocument();
-    expect(
-      within(ledger).getByText('f199d630b24d737d7f876806076d5b16383e44ce'),
-    ).toBeInTheDocument();
-    expect(
-      within(ledger).getByText('1b514895ebdeca3cd3b42573a17949c8cd1218a0'),
-    ).toBeInTheDocument();
+    const batchATitle = within(ledger).getByText(
+      'Full Backend Maven Reactor (Core, API, Delivery Worker)',
+    );
+    expect(batchATitle).toBeInTheDocument();
+    const batchACard = batchATitle.closest('article');
+    expect(batchACard).not.toBeNull();
+    if (batchACard) {
+      expect(within(batchACard).getByText('DIRTY_UNCOMMITTED_DELTA')).toBeInTheDocument();
+      expect(
+        within(batchACard).getByText('f199d630b24d737d7f876806076d5b16383e44ce'),
+      ).toBeInTheDocument();
+      expect(
+        within(batchACard).getByText('1b514895ebdeca3cd3b42573a17949c8cd1218a0'),
+      ).toBeInTheDocument();
+    }
+    const batchCTitle = within(ledger).getByText(
+      'Full Backend Reactor Verification (Core, API & Delivery Worker)',
+    );
+    expect(batchCTitle).toBeInTheDocument();
+    const batchCCard = batchCTitle.closest('article');
+    expect(batchCCard).not.toBeNull();
+    if (batchCCard) {
+      expect(within(batchCCard).getByText('DIRTY_UNCOMMITTED_DELTA')).toBeInTheDocument();
+      expect(
+        within(batchCCard).getByText('d86e79e33bdb6e0485a2f820de3cbb1a5f139bca'),
+      ).toBeInTheDocument();
+    }
 
     await user.click(screen.getByRole('button', { name: 'Hosted CI' }));
     expect(within(ledger).getByText('Hosted GitHub Actions CI Run #11')).toBeInTheDocument();

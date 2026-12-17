@@ -90,6 +90,30 @@ class DeliveryWorkerConfigurationTest {
   }
 
   @Test
+  void wiresRealOutboundHttpExecutorWhenMultiVersionKeyRingIsConfigured() {
+    String k1 =
+        java.util.Base64.getEncoder().encodeToString("0123456789abcdef0123456789abcdef".getBytes());
+    String k2 =
+        java.util.Base64.getEncoder().encodeToString("fedcba9876543210fedcba9876543210".getBytes());
+    workerWiringRunner
+        .withPropertyValues(
+            "vouchwire.delivery.worker.enabled=true",
+            "vouchwire.b0.secrets.keys-encoded=1=" + k1 + ",2=" + k2,
+            "vouchwire.b0.secrets.active-key-version=2")
+        .run(
+            context -> {
+              assertThat(context).hasNotFailed();
+              assertThat(context.getBean(DeliveryExecutor.class))
+                  .isInstanceOf(OutboundHttpDeliveryExecutor.class);
+              assertThat(
+                      context
+                          .getBean(dev.vouchwire.core.security.EncryptionKeyRing.class)
+                          .activeVersion())
+                  .isEqualTo(2);
+            });
+  }
+
+  @Test
   void failsStartupWhenAttemptTimeoutExceedsLeaseMargin() {
     workerWiringRunner
         .withUserConfiguration(StubExecutorConfig.class)

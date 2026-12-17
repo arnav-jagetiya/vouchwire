@@ -2,17 +2,28 @@ package dev.vouchwire.worker.delivery;
 
 import dev.vouchwire.core.network.DestinationUrlPolicy;
 import dev.vouchwire.core.network.IpAddressPolicy;
+import dev.vouchwire.core.security.EncryptionKeyRing;
 import dev.vouchwire.core.security.SecretCipher;
 import dev.vouchwire.core.security.StandardWebhookSigner;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import javax.net.ssl.SSLContext;
 import org.apache.hc.client5.http.DnsResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -88,13 +99,50 @@ public class DeliveryWorkerConfiguration {
   }
 
   @Configuration(proxyBeanMethods = false)
-  @ConditionalOnExpression("!'${vouchwire.b0.secrets.encryption-key:}'.trim().isEmpty()")
+  @Conditional(HasEncryptionKeysCondition.class)
+  @EnableConfigurationProperties(WorkerSecretKeyRingProperties.class)
   static class OutboundHttpConfiguration {
 
+    private static final Logger log = LoggerFactory.getLogger(OutboundHttpConfiguration.class);
+
     @Bean
-    SecretCipher deliverySecretCipher(
-        @Value("${vouchwire.b0.secrets.encryption-key}") String encodedKey) {
-      return new SecretCipher(encodedKey);
+    EncryptionKeyRing deliveryEncryptionKeyRing(WorkerSecretKeyRingProperties properties) {
+      return EncryptionKeyRing.fromConfig(
+          properties.encryptionKey(),
+          properties.keys(),
+          properties.keysEncoded(),
+          properties.activeKeyVersion());
+    }
+
+    @Bean
+    SecretCipher deliverySecretCipher(EncryptionKeyRing keyRing) {
+      return new SecretCipher(keyRing);
+    }
+
+    @Bean
+    SmartInitializingSingleton workerSecretKeyRingValidator(
+        EncryptionKeyRing keyRing,
+        WorkerSecretKeyRingProperties properties,
+        JdbcTemplate jdbcTemplate) {
+      return () -> {
+        List<Integer> activeVersions =
+            jdbcTemplate.queryForList(
+                "SELECT DISTINCT encryption_key_version FROM nexora.endpoint_secret WHERE retired_at IS NULL",
+                Integer.class);
+        List<Integer> retiredVersions =
+            jdbcTemplate.queryForList(
+                "SELECT DISTINCT encryption_key_version FROM nexora.endpoint_secret WHERE retired_at IS NOT NULL",
+                Integer.class);
+        boolean failRetired = Boolean.TRUE.equals(properties.failOnMissingRetiredKeys());
+        List<Integer> missingRetired =
+            keyRing.validateStoredVersions(activeVersions, retiredVersions, failRetired);
+        if (!missingRetired.isEmpty()) {
+          log.warn(
+              "Retired endpoint_secret rows reference unloaded encryption_key_version(s)={};"
+                  + " historical rows remain unreadable unless those keys stay configured.",
+              missingRetired);
+        }
+      };
     }
 
     @Bean(destroyMethod = "close")
@@ -136,6 +184,35 @@ public class DeliveryWorkerConfiguration {
           httpProperties,
           dnsResolver,
           workerProperties.concurrency());
+    }
+  }
+
+  @ConfigurationProperties(prefix = "vouchwire.b0.secrets")
+  record WorkerSecretKeyRingProperties(
+      String encryptionKey,
+      Map<Integer, String> keys,
+      String keysEncoded,
+      Integer activeKeyVersion,
+      Boolean failOnMissingRetiredKeys) {}
+
+  static final class HasEncryptionKeysCondition implements Condition {
+    @Override
+    public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+      String single =
+          context.getEnvironment().getProperty("vouchwire.b0.secrets.encryption-key", "");
+      if (!single.trim().isEmpty()) {
+        return true;
+      }
+      String encoded =
+          context.getEnvironment().getProperty("vouchwire.b0.secrets.keys-encoded", "");
+      if (!encoded.trim().isEmpty()) {
+        return true;
+      }
+      Map<?, ?> mapKeys =
+          Binder.get(context.getEnvironment())
+              .bind("vouchwire.b0.secrets.keys", Map.class)
+              .orElse(null);
+      return mapKeys != null && !mapKeys.isEmpty();
     }
   }
 }

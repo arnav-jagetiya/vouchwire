@@ -1,6 +1,7 @@
 # Threat model and security boundaries
 
-**Scope:** Local Development platform through `B0.1`–`B0.4` + `B1` + `B2` + `B3` (Vouchwire rebrand, Console polish, and isolated demo runtime), with mandatory gates before any production deployment.  
+**Scope:** Local Development platform through `B0.1`–`B0.4` + `B1`–`B4` + Signal Loom II + Batch A/B/C (Tenant Integrity, Encryption Key Ring & Proxy/Session Security Hardening), with mandatory deployment gates before production go-live.
+
 **Tier:** Tier 3. This document does not claim production readiness.
 
 ## Assets and trust boundaries
@@ -55,7 +56,7 @@ No tenant-owned resource may ship without:
 
 Browser cookie sessions require `HttpOnly`, `Secure`, appropriate `SameSite`, expiration, revocation, CSRF/origin defenses, and explicit CORS allowlists. Machine credentials require independent issuance, scope, storage, expiry, and revocation. Passwords require adaptive hashing.
 
-As of B2 (`NX-DEF-004` + [ADR-0005](../architecture/adr/ADR-0005-httpOnly-cookie-server-side-sessions.md)) and updated for Vouchwire in B3 ([ADR-0008](../architecture/adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md)), browser cookie sessions use opaque `SecureRandom` tokens stored only as SHA-256 digests in `nexora.user_session` (`vouchwire_session` cookie, `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` enabled outside `local` profile), sliding idle + absolute expiry, bounded concurrent sessions (`<= 10` per user evicting oldest + expired session cleanup), hard-delete revocation on logout/membership removal, CSRF double-submit, and BCrypt password hashing. Application-scoped machine credentials (`vwk_live_*` ingestion API keys, with pre-1.0 `nxk_live_*` auth compatibility per `V10`) are stored separately as keyed cryptographic digests with explicit rotation, revocation, and one-time reveal. Open deferred hardening: `NX-DEF-007` (explicit `Secure` flag customizer for `XSRF-TOKEN` behind external TLS offload) and `NX-DEF-003` (throttled `last_seen_at` updates under high sustained traffic).
+As of B2 (`NX-DEF-004` + [ADR-0005](../architecture/adr/ADR-0005-httpOnly-cookie-server-side-sessions.md)), B3 ([ADR-0008](../architecture/adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md)), and Batch C ([ADR-0010](../architecture/adr/ADR-0010-tenant-lifecycle-key-ring-and-proxy-hardening.md)), browser cookie sessions use opaque `SecureRandom` tokens stored only as SHA-256 digests in `nexora.user_session` (`vouchwire_session` cookie, `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` enabled outside `local` profile), PostgreSQL `clock_timestamp()`-enforced idle + absolute expiry with 60s write throttling closing both `UPDATE` and no-update throttle races (`NX-DEF-003`), bounded concurrent sessions (`<= 10` per user evicting oldest + expired cleanup), hard-delete revocation on logout/membership removal, CSRF double-submit with explicit `Secure` customizer (`NX-DEF-007`), fail-closed `TrustedProxyFilter` (empty default CIDR & host allowlists, binary IPv4/IPv6 CIDR matching, right-to-left hop resolution, `400 INVALID_FORWARDED_HEADERS` on conflicts, full downstream header stripping), multi-version `EncryptionKeyRing` with bounded idempotent re-encryption, and BCrypt password hashing. Application-scoped machine credentials (`vwk_live_*` ingestion API keys, with pre-1.0 `nxk_live_*` auth compatibility per `V10`) enforce `application.enabled` freezes and are stored as keyed cryptographic digests with explicit rotation, revocation, and one-time reveal.
 
 ## Isolated demo environment security boundary (B3)
 
@@ -73,4 +74,4 @@ The optional `demo/` workspace (`compose.demo.yaml`, `demo/seeder`, `demo/runtim
 
 ## Deployment and recovery limits
 
-Forwarded headers are untrusted by default. A later deployment must identify trusted proxies by explicit configuration and test spoofed headers. Multi-replica rate limits and schedules require shared/edge coordination. No backup, restore, RTO, RPO, disaster-recovery, or production-scale claim is made; any later claim requires a clean restore, integrity checks, workload/volume context, and measured limitations.
+Forwarded headers are untrusted by default (`PROXY_TRUSTED_CIDRS=""`, `PROXY_ALLOWED_HOSTS=""`); production deployments behind TLS offload must explicitly configure only trusted proxy IP/CIDR boundaries and canonical `PROXY_ALLOWED_HOSTS` (see [key-rotation-runbook.md](../development/key-rotation-runbook.md)). Multi-replica rate limits and schedules require shared/edge coordination. No backup, restore, RTO, RPO, disaster-recovery, or production-scale claim is made; any later claim requires a clean restore, integrity checks, workload/volume context, and measured limitations.

@@ -152,7 +152,7 @@ public final class DeliveryReaper {
   }
 
   private boolean reap(Candidate candidate) {
-    boolean active = endpointIsActive(candidate);
+    EndpointFlags ep = endpointFlags(candidate);
     List<ExpiredLease> leases =
         jdbc.query(
             LEASE_SQL,
@@ -168,7 +168,8 @@ public final class DeliveryReaper {
     DeliveryTransitions.Plan plan =
         DeliveryTransitions.abandon(
             retryPolicy,
-            active,
+            ep.active(),
+            ep.deleted(),
             lease.attemptNumber(),
             lease.maxAttempts(),
             now,
@@ -194,7 +195,7 @@ public final class DeliveryReaper {
     return transitioned != null && transitioned == 1;
   }
 
-  private boolean endpointIsActive(Candidate candidate) {
+  private EndpointFlags endpointFlags(Candidate candidate) {
     List<EndpointState> endpoints =
         jdbc.query(
             ENDPOINT_SQL,
@@ -206,10 +207,12 @@ public final class DeliveryReaper {
             candidate.endpointId(),
             candidate.workspaceId(),
             candidate.applicationId());
-    return !endpoints.isEmpty()
-        && "ACTIVE".equals(endpoints.get(0).status())
-        && endpoints.get(0).deletedAt() == null;
+    boolean deleted = endpoints.isEmpty() || endpoints.get(0).deletedAt() != null;
+    boolean active = !deleted && "ACTIVE".equals(endpoints.get(0).status());
+    return new EndpointFlags(active, deleted);
   }
+
+  private record EndpointFlags(boolean active, boolean deleted) {}
 
   private static Candidate readCandidate(java.sql.ResultSet rs, int rowNum)
       throws java.sql.SQLException {

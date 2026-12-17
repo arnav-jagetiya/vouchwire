@@ -1,6 +1,6 @@
 # Vouchwire Isolated Demo Environment Guide
 
-The demo environment exercises the real Vouchwire API, PostgreSQL schema (`V1`–`V12`), `DeliveryClaimService`, `StandardWebhookSigner`, `RetryPolicy`, `DeliveryWorkerCoordinator`, `OutboundHttpDeliveryExecutor`, and Aurora Instrument web console on a strictly isolated Docker stack (`compose.demo.yaml`).
+The demo environment exercises the real Vouchwire API, PostgreSQL schema (`V1`–`V13`), `DeliveryClaimService`, `StandardWebhookSigner`, `RetryPolicy`, `DeliveryWorkerCoordinator`, `OutboundHttpDeliveryExecutor`, and Aurora Instrument web console on a strictly isolated Docker stack (`compose.demo.yaml`).
 
 ## Security & Isolation Guarantees
 

@@ -1,4 +1,4 @@
-# NEXORA external resource discovery and evaluation register
+# Vouchwire (formerly NEXORA) external resource discovery and evaluation register
 
 Project instance of the canonical Engineering Playbook v1.1.0 companion register. Finding, acquisition, installation, authentication, integration, and verification are separate states.
 
@@ -45,7 +45,7 @@ Project instance of the canonical Engineering Playbook v1.1.0 companion register
 | RES-004 | Pending | N/A | Pending | Not run | Tree-shaken bundle and accessibility |
 | RES-005 | Pending | N/A | Pending | Not run | License, font loading, CLS and themes |
 | RES-006 | N/A | N/A | Reference only | Canonical modules and official docs to cite during implementation | No third-party UI code copied |
-| RES-007 | Bundled (`iana/*.csv`) | N/A | Integrated (`nexora-core`) | `IanaCsvParserTest`, `IpAddressPolicyTest`, `DestinationUrlPolicyTest` | Requires explicit PR review for future IANA allocations (`2001::/23`, `2002::/16` are excluded IANA-assigned non-RIR ranges; AS112/AMT sinks conservatively blocked) |
+| RES-007 | Bundled (`iana/*.csv`) | N/A | Integrated (`vouchwire-core`, formerly `nexora-core`) | `IanaCsvParserTest`, `IpAddressPolicyTest`, `DestinationUrlPolicyTest` | Requires explicit PR review for future IANA allocations (`2001::/23`, `2002::/16` are excluded IANA-assigned non-RIR ranges; AS112/AMT sinks conservatively blocked) |
 | RES-008 | Installed (Maven) | N/A | Integrated (`delivery-worker`) | `NettyBoundedDnsResolverTest`, `OutboundHttpDeliveryTransportIT` | Live VPC/NetworkPolicy egress firewalling still required before production go-live |
 | RES-009 | N/A | N/A | Reference only (Batch 0 plan & prototypes) | Browser screenshots/facts from visual discovery | Used strictly as visual-grammar inspiration; zero imported CSS/JS/assets |
 | RES-010 | N/A | N/A | Reference only (Batch 0 plan & prototypes) | Creative discovery notes (`429 RESOURCE_EXHAUSTED` constraint logged) | Live animated sequences on third-party sites were not captured directly |

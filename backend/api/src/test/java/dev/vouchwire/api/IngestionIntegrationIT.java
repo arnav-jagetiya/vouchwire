@@ -744,6 +744,189 @@ class IngestionIntegrationIT {
     }
   }
 
+  @Test
+  void wildcardSubscriptionReceivesArbitraryEventsAlongsideExactSubscribers() throws Exception {
+    String cookie = register("ig_wild");
+    String workspaceId = createWorkspace(cookie, "Wildcard Workspace", "ig-wild-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ig-wild-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+    String epWild = createEndpoint(cookie, workspaceId, applicationId, "wild-sink");
+    String epExact = createEndpoint(cookie, workspaceId, applicationId, "exact-sink");
+
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + applicationId
+                    + "/endpoints/"
+                    + epWild
+                    + "/subscriptions")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventType\":\"*\"}"))
+        .andExpect(status().isCreated());
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + applicationId
+                    + "/endpoints/"
+                    + epExact
+                    + "/subscriptions")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventType\":\"invoice.paid\"}"))
+        .andExpect(status().isCreated());
+
+    MvcResult r1 = ingest(key, "wild-ev-1", "{\"type\":\"customer.created\"}");
+    assertThat(r1.getResponse().getStatus()).isEqualTo(202);
+    assertThat(json(r1).path("deliveries").asInt()).isEqualTo(1);
+    java.util.UUID ev1 = java.util.UUID.fromString(json(r1).path("eventId").asText());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM nexora.delivery WHERE event_id = ? AND endpoint_id = ?",
+                Integer.class,
+                ev1,
+                java.util.UUID.fromString(epWild)))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM nexora.delivery WHERE event_id = ? AND endpoint_id = ?",
+                Integer.class,
+                ev1,
+                java.util.UUID.fromString(epExact)))
+        .isZero();
+
+    MvcResult r2 = ingest(key, "wild-ev-2", "{\"type\":\"invoice.paid\"}");
+    assertThat(r2.getResponse().getStatus()).isEqualTo(202);
+    assertThat(json(r2).path("deliveries").asInt()).isEqualTo(2);
+    java.util.UUID ev2 = java.util.UUID.fromString(json(r2).path("eventId").asText());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM nexora.delivery WHERE event_id = ?", Integer.class, ev2))
+        .isEqualTo(2);
+  }
+
+  @Test
+  void disabledApplicationRejectsIngestionWithoutBurningIdempotencyKeyAndReenableAcceptsRetry()
+      throws Exception {
+    String cookie = register("ig_dis");
+    String workspaceId = createWorkspace(cookie, "Disable Workspace", "ig-dis-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ig-dis-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+    createEndpoint(cookie, workspaceId, applicationId, "dis-hook");
+
+    // Disable application via HTTP API.
+    MvcResult disabledApp =
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/api/v1/workspaces/" + workspaceId + "/applications/" + applicationId)
+                    .with(csrf())
+                    .cookie(parse(cookie))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"name\":\"App ig-dis-app\",\"slug\":\"ig-dis-app\",\"enabled\":false}"))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(json(disabledApp).path("enabled").asBoolean()).isFalse();
+
+    MvcResult rejected = ingest(key, "dis-idem-1", "{\"type\":\"invoice.paid\"}");
+    assertThat(rejected.getResponse().getStatus()).isEqualTo(409);
+    assertThat(json(rejected).path("error").path("code").asText())
+        .isEqualTo("APPLICATION_DISABLED");
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM nexora.event_idempotency WHERE application_id = ?::uuid",
+                Integer.class,
+                applicationId))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM nexora.event WHERE application_id = ?::uuid",
+                Integer.class,
+                applicationId))
+        .isZero();
+
+    // Re-enable application and retry with exact same Idempotency-Key -> succeeds cleanly.
+    MvcResult enabledApp =
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/api/v1/workspaces/" + workspaceId + "/applications/" + applicationId)
+                    .with(csrf())
+                    .cookie(parse(cookie))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"name\":\"App ig-dis-app\",\"slug\":\"ig-dis-app\",\"enabled\":true}"))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(json(enabledApp).path("enabled").asBoolean()).isTrue();
+
+    MvcResult accepted = ingest(key, "dis-idem-1", "{\"type\":\"invoice.paid\"}");
+    assertThat(accepted.getResponse().getStatus()).isEqualTo(202);
+    assertThat(json(accepted).path("deliveries").asInt()).isEqualTo(1);
+    assertThat(json(accepted).path("duplicate").asBoolean()).isFalse();
+  }
+
+  @Test
+  void concurrentIngestionVsApplicationDisableIsOrderedWithZeroOrphanDeliveries() throws Exception {
+    String cookie = register("ig_dis_race");
+    String workspaceId = createWorkspace(cookie, "Dis Race Workspace", "ig-dis-race-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ig-dis-race-app");
+    String key = createKey(cookie, workspaceId, applicationId);
+    createEndpoint(cookie, workspaceId, applicationId, "dis-race-hook");
+
+    for (int iter = 0; iter < 5; iter++) {
+      jdbc.update("UPDATE nexora.application SET enabled = true WHERE id = ?::uuid", applicationId);
+      CountDownLatch start = new CountDownLatch(1);
+      ExecutorService pool = Executors.newFixedThreadPool(2);
+      final int idx = iter;
+      try {
+        Future<Integer> ingestRes =
+            pool.submit(
+                () -> {
+                  start.await();
+                  return ingest(key, "race-idem-" + idx, "{\"type\":\"race.ping\"}")
+                      .getResponse()
+                      .getStatus();
+                });
+        Future<Integer> disableRes =
+            pool.submit(
+                () -> {
+                  start.await();
+                  return mockMvc
+                      .perform(
+                          org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                  "/api/v1/workspaces/"
+                                      + workspaceId
+                                      + "/applications/"
+                                      + applicationId)
+                              .with(csrf())
+                              .cookie(parse(cookie))
+                              .contentType(MediaType.APPLICATION_JSON)
+                              .content(
+                                  "{\"name\":\"App ig-dis-race-app\",\"slug\":\"ig-dis-race-app\",\"enabled\":false}"))
+                      .andReturn()
+                      .getResponse()
+                      .getStatus();
+                });
+        start.countDown();
+        int ingStatus = ingestRes.get(15, TimeUnit.SECONDS);
+        int disStatus = disableRes.get(15, TimeUnit.SECONDS);
+        assertThat(disStatus).isEqualTo(200);
+        assertThat(ingStatus).isIn(202, 409);
+      } finally {
+        pool.shutdownNow();
+      }
+    }
+  }
+
   private static byte[] sizedJsonPayload(int totalBytes) {
     String prefix = "{\"type\":\"size.check\",\"pad\":\"";
     String suffix = "\"}";

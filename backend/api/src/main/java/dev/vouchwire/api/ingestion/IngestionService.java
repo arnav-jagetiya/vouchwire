@@ -3,6 +3,7 @@ package dev.vouchwire.api.ingestion;
 import dev.vouchwire.api.foundation.ApiKeyService;
 import dev.vouchwire.api.foundation.FoundationSettings;
 import dev.vouchwire.api.shared.api.ApiException;
+import dev.vouchwire.api.shared.db.TransactionRetryExecutor;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,7 +16,6 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Idempotent event ingestion and transactional delivery fanout (B0.2).
@@ -34,27 +34,43 @@ public class IngestionService {
   private static final int RATE_WINDOW_PURGE_THRESHOLD = 10_000;
   private static final String DEFAULT_CONTENT_TYPE = MediaType.APPLICATION_JSON_VALUE;
 
+  @FunctionalInterface
+  interface IngestRaceHook {
+    IngestRaceHook NOOP = () -> {};
+
+    void afterEndpointFanoutLock();
+  }
+
   private final JdbcTemplate jdbc;
   private final ApiKeyService apiKeys;
   private final FoundationSettings settings;
+  private final TransactionRetryExecutor retryExecutor;
   private final ConcurrentHashMap<UUID, long[]> applicationWindows = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, long[]> workspaceWindows = new ConcurrentHashMap<>();
+  private volatile IngestRaceHook ingestRaceHook = IngestRaceHook.NOOP;
 
   public record Result(UUID eventId, int deliveries, boolean duplicate) {}
 
-  public IngestionService(JdbcTemplate jdbc, ApiKeyService apiKeys, FoundationSettings settings) {
+  public IngestionService(
+      JdbcTemplate jdbc,
+      ApiKeyService apiKeys,
+      FoundationSettings settings,
+      TransactionRetryExecutor retryExecutor) {
     this.jdbc = jdbc;
     this.apiKeys = apiKeys;
     this.settings = settings;
+    this.retryExecutor = retryExecutor;
   }
 
-  @Transactional
+  void setIngestRaceHook(IngestRaceHook hook) {
+    this.ingestRaceHook = hook == null ? IngestRaceHook.NOOP : hook;
+  }
+
   public Result ingest(
       String presentedKey, String idempotencyKey, String eventType, byte[] payload) {
     return ingest(presentedKey, idempotencyKey, eventType, DEFAULT_CONTENT_TYPE, payload);
   }
 
-  @Transactional
   public Result ingest(
       String presentedKey,
       String idempotencyKey,
@@ -66,6 +82,30 @@ public class IngestionService {
     String type = requireEventType(eventType);
     String contentType = normalizeContentType(rawContentType);
     enforceRateLimits(principal);
+
+    return retryExecutor.execute(
+        () -> ingestInTransaction(principal, key, type, contentType, payload));
+  }
+
+  private Result ingestInTransaction(
+      ApiKeyService.Principal principal,
+      String key,
+      String type,
+      String contentType,
+      byte[] payload) {
+    List<Boolean> appStates =
+        jdbc.queryForList(
+            "SELECT enabled FROM nexora.application WHERE id = ? AND workspace_id = ? FOR SHARE",
+            Boolean.class,
+            principal.applicationId(),
+            principal.workspaceId());
+    if (appStates.isEmpty()) {
+      throw ApiException.notFound("APPLICATION_NOT_FOUND", "No such application was found.");
+    }
+    if (!Boolean.TRUE.equals(appStates.get(0))) {
+      throw ApiException.conflict(
+          "APPLICATION_DISABLED", "This application is disabled and cannot accept new events.");
+    }
     apiKeys.touchLastUsed(principal.apiKeyId());
 
     String fingerprint = fingerprint(type, payload);
@@ -152,11 +192,13 @@ public class IngestionService {
                           AND (s.event_type = '*' OR s.event_type = ?))
                    )
              ORDER BY e.id
+             FOR SHARE OF e
             """,
             UUID.class,
             principal.workspaceId(),
             principal.applicationId(),
             type);
+    ingestRaceHook.afterEndpointFanoutLock();
 
     for (UUID endpointId : endpointIds) {
       jdbc.update(

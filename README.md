@@ -17,7 +17,7 @@ No deployment or production-readiness claim is made from local checks; see [Veri
 - **Core (`backend/core`):** framework-independent security, Standard Webhooks signing, IANA SSRF IP/URL validation, and `BoundedNettyDnsResolver` shared cleanly across both JVM processes.
 - **API (`backend/api`):** Java 21, Spring Boot, Maven; modular monolith serving versioned `/api/v1` REST contracts, cursor-paginated operational views, and recovery operations.
 - **Delivery worker (`backend/delivery-worker`):** independently executable Java 21 Spring Boot process (`web-application-type: none`); `vouchwire.delivery.worker.enabled=false` by default and fails fast without `B0_SECRET_ENCRYPTION_KEY`.
-- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V12`) owns forward-only schema evolution (preserving the internal `nexora` PostgreSQL schema namespace and applied `V1`–`V9` checksums under `ADR-0008` Option A).
+- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V13`) owns forward-only schema evolution (preserving the internal `nexora` PostgreSQL schema namespace and applied `V1`–`V9` checksums under `ADR-0008` Option A).
 - **Web (`frontend/`):** React, strict TypeScript, Vite, semantic Aurora Instrument tokens, WCAG 2.2 AA checked, unprivileged nginx container with CSP headers and `/api/v1` reverse proxying.
 - **Local environment:** Docker Compose (`compose.yaml`) orchestrates PostgreSQL, API, delivery worker, and frontend; an isolated local showcase (`compose.demo.yaml`, `demo/`) provisions a synthetic *Meridian Commerce Sandbox* and isolated TLS mock receiver.
 

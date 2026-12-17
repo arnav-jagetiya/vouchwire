@@ -505,4 +505,41 @@ describe('ApplicationPage', () => {
     expect(screen.getByLabelText(/Bearer API Key/i)).toHaveValue('');
     expect(document.body.textContent).not.toContain('vwk_live_sw1.ephemeral_only');
   });
+
+  it('announces disabled application state and gates Test Ping and Send Event controls', async () => {
+    vi.spyOn(api, 'listApplications').mockResolvedValue([{ ...APPLICATION, enabled: false }]);
+    vi.spyOn(api, 'listMembers').mockResolvedValue([
+      {
+        userId: 'u-1',
+        username: 'alice',
+        displayName: 'Alice',
+        role: 'OWNER',
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/applications/app-1']}>
+        <SessionContext.Provider value={makeSession()}>
+          <Routes>
+            <Route
+              path="/workspaces/:workspaceId/applications/:applicationId"
+              element={<ApplicationPage user={TEST_USER} />}
+            />
+          </Routes>
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    const notice = await screen.findByText(/This application is disabled/i);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
+    const pingBtn = await screen.findByRole('button', { name: /Test Ping/i });
+    expect(pingBtn).toBeDisabled();
+    expect(pingBtn).toHaveAttribute('aria-describedby', 'app-disabled-notice');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Send Event/i }));
+    const sendBtn = await screen.findByRole('button', { name: /Send event/i });
+    expect(sendBtn).toBeDisabled();
+  });
 });

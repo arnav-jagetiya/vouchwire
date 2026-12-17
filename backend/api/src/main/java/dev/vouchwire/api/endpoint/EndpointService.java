@@ -6,9 +6,11 @@ import dev.vouchwire.api.foundation.FoundationSettings;
 import dev.vouchwire.api.foundation.SecretCipher;
 import dev.vouchwire.api.foundation.StandardWebhookSigner;
 import dev.vouchwire.api.shared.api.ApiException;
+import dev.vouchwire.api.shared.db.TransactionRetryExecutor;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +23,13 @@ public class EndpointService {
   private static final Pattern EVENT_TYPE = Pattern.compile("^[a-z0-9_.:-]{1,120}$");
   private static final String ALL_EVENTS = "*";
 
+  @FunctionalInterface
+  interface DeleteRaceHook {
+    DeleteRaceHook NOOP = () -> {};
+
+    void afterEndpointSoftDeleted();
+  }
+
   private final JdbcTemplate jdbc;
   private final SecretCipher cipher;
   private final StandardWebhookSigner signer;
@@ -28,6 +37,8 @@ public class EndpointService {
   private final FoundationSettings settings;
   private final AuditService audit;
   private final EndpointPingService pingService;
+  private final TransactionRetryExecutor retryExecutor;
+  private volatile DeleteRaceHook deleteRaceHook = DeleteRaceHook.NOOP;
 
   public EndpointService(
       JdbcTemplate jdbc,
@@ -36,7 +47,8 @@ public class EndpointService {
       EndpointUrlPolicy urlPolicy,
       FoundationSettings settings,
       AuditService audit,
-      EndpointPingService pingService) {
+      EndpointPingService pingService,
+      TransactionRetryExecutor retryExecutor) {
     this.jdbc = jdbc;
     this.cipher = cipher;
     this.signer = signer;
@@ -44,6 +56,11 @@ public class EndpointService {
     this.settings = settings;
     this.audit = audit;
     this.pingService = pingService;
+    this.retryExecutor = retryExecutor;
+  }
+
+  void setDeleteRaceHook(DeleteRaceHook hook) {
+    this.deleteRaceHook = hook == null ? DeleteRaceHook.NOOP : hook;
   }
 
   public record EndpointView(
@@ -121,7 +138,7 @@ public class EndpointService {
   public EndpointPingService.PingResult ping(
       UUID workspaceId, UUID applicationId, UUID endpointId, UUID actorId) {
     requireWriter(workspaceId, actorId);
-    requireApplication(workspaceId, applicationId);
+    requireEnabledApplication(workspaceId, applicationId);
     EndpointView current = get(workspaceId, applicationId, endpointId, actorId);
     if (current.deleted()) {
       throw ApiException.conflict("ENDPOINT_DELETED", "The endpoint has been deleted.");
@@ -290,17 +307,74 @@ public class EndpointService {
     return normalized;
   }
 
-  @Transactional
   public EndpointView delete(UUID workspaceId, UUID applicationId, UUID endpointId, UUID actorId) {
     requireWriter(workspaceId, actorId);
-    get(workspaceId, applicationId, endpointId, actorId);
+    return retryExecutor.execute(
+        () -> deleteInTransaction(workspaceId, applicationId, endpointId, actorId));
+  }
+
+  private EndpointView deleteInTransaction(
+      UUID workspaceId, UUID applicationId, UUID endpointId, UUID actorId) {
+    requireApplicationForShare(workspaceId, applicationId);
+    EndpointView current = lockEndpoint(workspaceId, applicationId, endpointId);
+    if (current.deleted()) {
+      return current;
+    }
     jdbc.update(
         "UPDATE nexora.endpoint SET status = 'DELETED', disabled_reason = NULL,"
-            + " deleted_at = now(), updated_at = now()"
-            + " WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL",
+            + " deleted_at = clock_timestamp(), updated_at = clock_timestamp()"
+            + " WHERE id = ? AND workspace_id = ? AND application_id = ? AND deleted_at IS NULL",
         endpointId,
-        workspaceId);
-    audit.recordUser(workspaceId, actorId, "endpoint.deleted", "endpoint", endpointId);
+        workspaceId,
+        applicationId);
+    deleteRaceHook.afterEndpointSoftDeleted();
+    List<UUID> pendingIds =
+        jdbc.queryForList(
+            """
+            SELECT id
+              FROM nexora.delivery
+             WHERE endpoint_id = ?
+               AND workspace_id = ?
+               AND application_id = ?
+               AND status = 'PENDING'
+             ORDER BY id ASC
+             FOR UPDATE
+            """,
+            UUID.class,
+            endpointId,
+            workspaceId,
+            applicationId);
+    int terminatedPending = 0;
+    if (!pendingIds.isEmpty()) {
+      terminatedPending =
+          jdbc.update(
+              con -> {
+                var ps =
+                    con.prepareStatement(
+                        """
+                        UPDATE nexora.delivery
+                           SET status = 'FAILED',
+                               terminal_reason = 'ENDPOINT_DELETED',
+                               next_attempt_at = NULL,
+                               updated_at = clock_timestamp()
+                         WHERE id = ANY(?)
+                           AND workspace_id = ?
+                           AND application_id = ?
+                           AND status = 'PENDING'
+                        """);
+                ps.setArray(1, con.createArrayOf("uuid", pendingIds.toArray()));
+                ps.setObject(2, workspaceId);
+                ps.setObject(3, applicationId);
+                return ps;
+              });
+    }
+    audit.recordUser(
+        workspaceId,
+        actorId,
+        "endpoint.deleted",
+        "endpoint",
+        endpointId,
+        Map.of("terminatedPendingDeliveries", terminatedPending));
     return get(workspaceId, applicationId, endpointId, actorId);
   }
 
@@ -568,6 +642,34 @@ public class EndpointService {
             applicationId,
             workspaceId);
     if (found == null || found == 0) {
+      throw ApiException.notFound("APPLICATION_NOT_FOUND", "No such application.");
+    }
+  }
+
+  private void requireEnabledApplication(UUID workspaceId, UUID applicationId) {
+    List<Boolean> states =
+        jdbc.queryForList(
+            "SELECT enabled FROM nexora.application WHERE id = ? AND workspace_id = ?",
+            Boolean.class,
+            applicationId,
+            workspaceId);
+    if (states.isEmpty()) {
+      throw ApiException.notFound("APPLICATION_NOT_FOUND", "No such application.");
+    }
+    if (!Boolean.TRUE.equals(states.get(0))) {
+      throw ApiException.conflict(
+          "APPLICATION_DISABLED", "This application is disabled and cannot run Test Ping.");
+    }
+  }
+
+  private void requireApplicationForShare(UUID workspaceId, UUID applicationId) {
+    List<Boolean> states =
+        jdbc.queryForList(
+            "SELECT enabled FROM nexora.application WHERE id = ? AND workspace_id = ? FOR SHARE",
+            Boolean.class,
+            applicationId,
+            workspaceId);
+    if (states.isEmpty()) {
       throw ApiException.notFound("APPLICATION_NOT_FOUND", "No such application.");
     }
   }

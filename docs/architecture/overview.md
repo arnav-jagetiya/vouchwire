@@ -2,13 +2,13 @@
 
 **Project tier:** Tier 3  
 **Current environment:** Local Development  
-**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md)
+**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0010](adr/ADR-0010-tenant-lifecycle-key-ring-and-proxy-hardening.md)
 
 ## 1. Conceptual architecture
 
 ### Core capabilities
 
-Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and subscription filters, signing-secret rotation/retirement with independent AES encryption-key versioning (`V12`), application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), 24h UTC snapshot telemetry buckets (`V11`), the Signal Loom public workbench, Application Console, and Delivery Investigation Workbench UI (`B1`–`B6`), and an isolated local demonstration environment (`demo/`).
+Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and explicit `'*'` wildcard subscription filters (`V13`), signing-secret rotation/retirement backed by a multi-version AES-256-GCM `EncryptionKeyRing` (`V12`) with bounded idempotent re-encryption, application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), throttled database session validation (`NX-DEF-003`), fail-closed trusted-proxy ingress and `Secure` CSRF cookie handling (`NX-DEF-007`), `application.enabled` operational freeze and `ENDPOINT_DELETED` cleanup, idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), 24h UTC snapshot telemetry buckets (`V11`), the Signal Loom public workbench, Application Console, and Delivery Investigation Workbench UI (`B1`–`B6`), and an isolated local demonstration environment (`demo/`).
 
 ### Primary workflows
 
@@ -16,7 +16,7 @@ Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWE
 flowchart LR
   B["React SPA (Console & Inspector)"] -->|/api/v1 sessions, ops, admin| A[Vouchwire API modular monolith]
   P_APP[Producer Client] -->|"POST /api/v1/events (Bearer vwk_live_)"| A
-  A -->|JDBC / Flyway V1-V12| P[(PostgreSQL — schema nexora)]
+  A -->|JDBC / Flyway V1-V13| P[(PostgreSQL — schema nexora)]
   W[Independent delivery worker] -->|SKIP LOCKED claims & fenced attempts| P
   W -->|Bounded Netty DNS + IP-pinned HTTPS| E[Customer endpoints]
 ```
@@ -86,7 +86,7 @@ Bounded collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/
 
 - **API:** Spring Boot on port 8080; Actuator liveness and database-backed readiness.
 - **Worker:** separate non-web Java process; executes bounded delivery concurrency, lease reaper, and outbound HTTP dispatch when `vouchwire.delivery.worker.enabled=true` and `B0_SECRET_ENCRYPTION_KEY` is provided (defaults to disabled `false` for safety).
-- **PostgreSQL:** authoritative store; retains the internal `nexora` PostgreSQL schema namespace across forward-only Flyway migrations `V1`–`V12` per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md) and [ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md), tested on real PostgreSQL.
+- **PostgreSQL:** authoritative store; retains the internal `nexora` PostgreSQL schema namespace across forward-only Flyway migrations `V1`–`V13` per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), [ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md), and [ADR-0010](adr/ADR-0010-tenant-lifecycle-key-ring-and-proxy-hardening.md), tested on real PostgreSQL.
 - **Web:** production assets are served by an unprivileged nginx container with security headers and `/api/v1` reverse proxying; development uses the Vite dev server (Compose profile `dev`) with `/api` and `/actuator` proxying, and production assets are checked with a Vite build.
 - **Compose:** one local network, a persistent PostgreSQL volume, non-root application containers, and health dependencies. (Demo stack `compose.demo.yaml` runs strictly isolated with an `internal: true` egress network and zero demo classes in production images.)
 
@@ -96,7 +96,7 @@ Local Development may expose detailed health only under an explicitly selected l
 
 ## 4. Data and migrations
 
-PostgreSQL retains the internal `nexora` schema namespace across forward-only Flyway migrations `V1`–`V12` (`V1`–`V9` preserved unmodified with identical checksums per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), `V10` widening `ck_api_key_prefix` for `vwk_live_` alongside `nxk_live_`, `V11` adding `ix_delivery_workspace_status_created` / `ix_event_tenant_type_received` per [ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md), and `V12` adding `endpoint_secret.encryption_key_version` to separate AES key versions from per-endpoint rotation `key_version`). Applied migrations are never edited.
+PostgreSQL retains the internal `nexora` schema namespace across forward-only Flyway migrations `V1`–`V13` (`V1`–`V9` preserved unmodified with identical checksums per [ADR-0008](adr/ADR-0008-vouchwire-rebrand-and-isolated-demo.md), `V10` widening `ck_api_key_prefix` for `vwk_live_` alongside `nxk_live_`, `V11` adding `ix_delivery_workspace_status_created` / `ix_event_tenant_type_received` per [ADR-0009](adr/ADR-0009-public-surface-telemetry-and-design-system.md), `V12` adding `endpoint_secret.encryption_key_version` to separate AES key versions from per-endpoint rotation `key_version`, and `V13` widening `ck_subscription_event_type` for explicit `'*'` wildcard filters plus `ix_delivery_endpoint_pending_id` per [ADR-0010](adr/ADR-0010-tenant-lifecycle-key-ring-and-proxy-hardening.md)). Applied migrations are never edited.
 
 ## 5. Current deployment and scale boundaries
 

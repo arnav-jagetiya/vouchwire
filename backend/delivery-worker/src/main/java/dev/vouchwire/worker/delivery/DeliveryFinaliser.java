@@ -146,10 +146,8 @@ public final class DeliveryFinaliser {
                   claim.endpointId(),
                   claim.workspaceId(),
                   claim.applicationId());
-          boolean active =
-              !endpoints.isEmpty()
-                  && "ACTIVE".equals(endpoints.get(0).status())
-                  && endpoints.get(0).deletedAt() == null;
+          boolean deleted = endpoints.isEmpty() || endpoints.get(0).deletedAt() != null;
+          boolean active = !deleted && "ACTIVE".equals(endpoints.get(0).status());
 
           List<Instant> claimedAt =
               jdbc.query(
@@ -172,6 +170,7 @@ public final class DeliveryFinaliser {
               DeliveryTransitions.complete(
                   result,
                   active,
+                  deleted,
                   retryPolicy,
                   claim.attemptNumber(),
                   claim.maxAttempts(),

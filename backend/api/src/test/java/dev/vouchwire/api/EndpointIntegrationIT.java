@@ -135,7 +135,7 @@ class EndpointIntegrationIT {
     String path = endpointsPath(workspaceId, applicationId);
 
     MvcResult created =
-        createEndpoint(cookie, path, "Primary receiver", "https://example.com/webhooks/nexora");
+        createEndpoint(cookie, path, "Primary receiver", "https://example.com/webhooks/vouchwire");
     assertThat(created.getResponse().getStatus()).isEqualTo(201);
     JsonNode body = json(created);
     assertThat(body.path("signingSecret").asText()).startsWith("whsec_");
@@ -245,6 +245,54 @@ class EndpointIntegrationIT {
         .perform(get(path + "/" + endpointId + "/subscriptions").cookie(parse(cookie)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0]").doesNotExist());
+  }
+
+  @Test
+  void wildcardSubscriptionIsPersistedListedAndGuardsInvalidOrDuplicateEntries() throws Exception {
+    String cookie = register("ep_wild");
+    String workspaceId = createWorkspace(cookie, "Wildcard Subs", "ep-wild-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ep-wild-app");
+    String path = endpointsPath(workspaceId, applicationId);
+    String endpointId =
+        json(createEndpoint(cookie, path, "Wildcard receiver", "https://example.com/wild"))
+            .path("endpoint")
+            .path("id")
+            .asText();
+
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/subscriptions")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventType\":\"*\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.eventType").value("*"));
+
+    mockMvc
+        .perform(get(path + "/" + endpointId + "/subscriptions").cookie(parse(cookie)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].eventType").value("*"));
+
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/subscriptions")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventType\":\"*\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("SUBSCRIPTION_EXISTS"));
+
+    mockMvc
+        .perform(
+            post(path + "/" + endpointId + "/subscriptions")
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventType\":\"invalid event!\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("SUBSCRIPTION_EVENT_TYPE_INVALID"));
   }
 
   @Test
@@ -647,6 +695,133 @@ class EndpointIntegrationIT {
                 .content("{\"name\":\"Too Late\"}"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("ENDPOINT_DELETED"));
+  }
+
+  @Test
+  void pingBlocksDisabledApplicationAndDeleteTerminatesOnlyPendingDeliveries() throws Exception {
+    String cookie = register("ep_life");
+    String workspaceId = createWorkspace(cookie, "Lifecycle WS", "ep-life-ws");
+    String applicationId = createApplication(cookie, workspaceId, "ep-life-app");
+    String path = endpointsPath(workspaceId, applicationId);
+    String endpointId =
+        json(createEndpoint(cookie, path, "Lifecycle hook", "https://93.184.216.34/life"))
+            .path("endpoint")
+            .path("id")
+            .asText();
+
+    // Disable application via catalog PATCH -> Test Ping rejects with 409 APPLICATION_DISABLED.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    "/api/v1/workspaces/" + workspaceId + "/applications/" + applicationId)
+                .with(csrf())
+                .cookie(parse(cookie))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"name\":\"App ep-life-app\",\"slug\":\"ep-life-app\",\"enabled\":false}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.enabled").value(false));
+
+    mockMvc
+        .perform(post(path + "/" + endpointId + "/ping").with(csrf()).cookie(parse(cookie)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("APPLICATION_DISABLED"));
+
+    // Seed mixed PENDING, IN_FLIGHT, and SUCCEEDED deliveries directly to verify delete cleanup.
+    java.util.UUID wsUuid = java.util.UUID.fromString(workspaceId);
+    java.util.UUID appUuid = java.util.UUID.fromString(applicationId);
+    java.util.UUID epUuid = java.util.UUID.fromString(endpointId);
+    java.util.UUID pendingId = seedDeliveryForEndpoint(wsUuid, appUuid, epUuid, "PENDING", null);
+    java.util.UUID inFlightId = seedDeliveryForEndpoint(wsUuid, appUuid, epUuid, "IN_FLIGHT", null);
+    java.util.UUID succeededId =
+        seedDeliveryForEndpoint(wsUuid, appUuid, epUuid, "SUCCEEDED", null);
+
+    // Deleting endpoint is allowed even under disabled app and terminalizes only PENDING rows.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    path + "/" + endpointId)
+                .with(csrf())
+                .cookie(parse(cookie)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.deleted").value(true));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM nexora.delivery WHERE id = ?", String.class, pendingId))
+        .isEqualTo("FAILED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT terminal_reason FROM nexora.delivery WHERE id = ?",
+                String.class,
+                pendingId))
+        .isEqualTo("ENDPOINT_DELETED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT next_attempt_at FROM nexora.delivery WHERE id = ?",
+                java.sql.Timestamp.class,
+                pendingId))
+        .isNull();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM nexora.delivery WHERE id = ?", String.class, inFlightId))
+        .isEqualTo("IN_FLIGHT");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM nexora.delivery WHERE id = ?", String.class, succeededId))
+        .isEqualTo("SUCCEEDED");
+    String auditMeta =
+        jdbc.queryForObject(
+            "SELECT metadata::text FROM nexora.audit_event"
+                + " WHERE target_id = ? AND action = 'endpoint.deleted'"
+                + " ORDER BY created_at DESC LIMIT 1",
+            String.class,
+            epUuid);
+    assertThat(auditMeta).contains("\"terminatedPendingDeliveries\": 1");
+  }
+
+  private java.util.UUID seedDeliveryForEndpoint(
+      java.util.UUID wsId,
+      java.util.UUID appId,
+      java.util.UUID epId,
+      String status,
+      String terminalReason) {
+    java.util.UUID eventId = java.util.UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO nexora.event
+          (id, workspace_id, application_id, event_type, received_at, retry_horizon_at,
+           payload_size_bytes, payload_sha256, payload)
+        VALUES (?, ?, ?, 'life.test', now(), now() + interval '24 hours', 2, ?, ?::bytea)
+        """,
+        eventId,
+        wsId,
+        appId,
+        "a".repeat(64),
+        "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    java.util.UUID deliveryId = java.util.UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO nexora.delivery
+          (id, workspace_id, application_id, event_id, endpoint_id, status,
+           attempt_count, max_attempts, next_attempt_at, claimed_at, lease_expires_at, terminal_reason)
+        VALUES (?, ?, ?, ?, ?, ?, 0, 8,
+                CASE WHEN ? = 'PENDING' THEN now() ELSE NULL END,
+                CASE WHEN ? = 'IN_FLIGHT' THEN now() ELSE NULL END,
+                CASE WHEN ? = 'IN_FLIGHT' THEN now() + interval '1 minute' ELSE NULL END,
+                ?)
+        """,
+        deliveryId,
+        wsId,
+        appId,
+        eventId,
+        epId,
+        status,
+        status,
+        status,
+        status,
+        terminalReason);
+    return deliveryId;
   }
 
   private jakarta.servlet.http.Cookie parse(String pair) {

@@ -19,7 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestCorrelationFilter extends OncePerRequestFilter {
 
-  public static final String CORRELATION_ID_ATTRIBUTE = "nexora.correlationId";
+  public static final String CORRELATION_ID_ATTRIBUTE = "vouchwire.correlationId";
   public static final String REQUEST_ID_HEADER = "X-Request-ID";
 
   private static final Pattern SAFE_REQUEST_ID =

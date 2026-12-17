@@ -17,12 +17,12 @@ class DestinationUrlPolicyTest {
   void permitsValidPublicUrlsAndExplicitPort443() {
     assertThat(
             policy.validateWithDns(
-                "https://hooks.example.com:443/nexora",
+                "https://hooks.example.com:443/vouchwire",
                 host ->
                     new InetAddress[] {
                       InetAddress.getByAddress(CidrBlock.parseIpLiteralBytes("93.184.216.34"))
                     }))
-        .isEqualTo("https://hooks.example.com:443/nexora");
+        .isEqualTo("https://hooks.example.com:443/vouchwire");
 
     assertThat(
             policy

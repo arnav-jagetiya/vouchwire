@@ -31,11 +31,15 @@ public final class DeliveryClaimService {
           ON ep.id = d.endpoint_id
          AND ep.workspace_id = d.workspace_id
          AND ep.application_id = d.application_id
+        JOIN nexora.application a
+          ON a.id = d.application_id
+         AND a.workspace_id = d.workspace_id
        WHERE d.status = 'PENDING'
          AND d.next_attempt_at <= clock_timestamp()
          AND d.attempt_count < d.max_attempts
          AND ep.status = 'ACTIVE'
          AND ep.deleted_at IS NULL
+         AND a.enabled = true
        ORDER BY d.next_attempt_at ASC, d.id ASC
        LIMIT ?
       """;
@@ -48,11 +52,15 @@ public final class DeliveryClaimService {
           ON ep.id = d.endpoint_id
          AND ep.workspace_id = d.workspace_id
          AND ep.application_id = d.application_id
+        JOIN nexora.application a
+          ON a.id = d.application_id
+         AND a.workspace_id = d.workspace_id
        WHERE d.status = 'PENDING'
          AND d.next_attempt_at <= clock_timestamp()
          AND d.attempt_count < d.max_attempts
          AND ep.status = 'ACTIVE'
          AND ep.deleted_at IS NULL
+         AND a.enabled = true
          AND (d.next_attempt_at > ? OR (d.next_attempt_at = ? AND d.id > ?))
        ORDER BY d.next_attempt_at ASC, d.id ASC
        LIMIT ?
@@ -63,6 +71,14 @@ public final class DeliveryClaimService {
       SELECT id, workspace_id, application_id, endpoint_id, next_attempt_at
         FROM nexora.delivery
        WHERE id = ?
+      """;
+
+  private static final String APPLICATION_SQL =
+      """
+      SELECT enabled
+        FROM nexora.application
+       WHERE id = ? AND workspace_id = ?
+         FOR SHARE
       """;
 
   private static final String ENDPOINT_SQL =
@@ -198,6 +214,16 @@ public final class DeliveryClaimService {
     double leaseSeconds = lease.toMillis() / 1000.0;
     return transaction.execute(
         status -> {
+          List<Boolean> appStates =
+              jdbc.queryForList(
+                  APPLICATION_SQL,
+                  Boolean.class,
+                  candidate.applicationId(),
+                  candidate.workspaceId());
+          if (appStates.isEmpty() || !Boolean.TRUE.equals(appStates.get(0))) {
+            return Optional.<ClaimedDelivery>empty();
+          }
+
           List<EndpointState> endpoints =
               jdbc.query(
                   ENDPOINT_SQL,

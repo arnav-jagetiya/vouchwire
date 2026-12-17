@@ -4,7 +4,7 @@
 
 - **Project:** Vouchwire (formerly NEXORA prior to B3; Flagship Project 02)
 - **Repository:** https://github.com/arnav-jagetiya/nexora.git (rename checklist prepared in [github-repository-rename-checklist.md](../development/github-repository-rename-checklist.md))
-- **Current implemented stage:** B0.1–B0.4 + B1 + B2 + B3 + B4 (`v0.1.0` pre-release local verified)
+- **Current implemented stage:** B0.1–B0.4 + B1–B4 + Signal Loom II + Batch A/B/C (`v0.1.0` pre-release local verified)
 - **Environment target:** Local Development & CI verification; no production go-live claim without deployment egress controls and operational readiness gates
 - **Selected tier:** **Tier 3 — Enterprise-Grade**
 - **Risk justification:** Vouchwire is a multi-tenant, security-sensitive webhook delivery and event operations platform with immutable evidence, outbound HTTPS dispatch, lease-based coordination, and recovery operations.
@@ -41,7 +41,7 @@ Production network egress firewalling (`NetworkPolicy`/VPC), external TLS-proxy 
 | FR-3 | Health and readiness | Must | Delivered (PostgreSQL-backed readiness + liveness, tested down/up). |
 | FR-4 | Executable frontend foundation | Must | Delivered (strict TypeScript, Vite, centralized typed API client with `15 s` timeout and `ErrorBoundary`). |
 | FR-5 | Aurora Instrument themes | Must | Delivered (Abyssal & Glacier Light/Dark, System default, `contrast-audit.mjs` + reduced motion). |
-| FR-6 | PostgreSQL migration & integrity | Must | Delivered (`V1`–`V11` forward-only Flyway verified on fresh PostgreSQL 17 Testcontainers + Compose). |
+| FR-6 | PostgreSQL migration & integrity | Must | Delivered (`V1`–`V13` forward-only Flyway verified on fresh PostgreSQL 17 Testcontainers + Compose). |
 | FR-7 | Tenant RBAC, endpoints, API keys & secrets | Must | Delivered (`CorePlatformIntegrationIT`, `ApiKeyIntegrationIT`, `EndpointIntegrationIT`, E2E lifecycle/RBAC). |
 | FR-8 | Event ingestion, reliable delivery & SSRF transport | Must | Delivered (`IngestionIntegrationIT`, `DeliveryEngineIntegrationIT`, `DeliveryWorkerLifecycleIT`, `OutboundHttpDeliveryTransportIT`). |
 | FR-9 | Operations Console, Delivery Inspector & Recovery | Must | Delivered (`OperationsIntegrationIT`, Vitest component suite, Playwright desktop/mobile E2E + axe scans). |
@@ -96,6 +96,6 @@ Production network egress firewalling (`NetworkPolicy`/VPC), external TLS-proxy 
 ## 10. Definition of current completion
 
 - [x] Every in-scope acceptance criterion has executed local verification evidence after final edits.
-- [x] Backend/frontend builds and tests, PostgreSQL/Flyway `V1`–`V10`, Compose, browser accessibility, isolated demo isolation, and Docker builds are recorded accurately in [verification.md](../quality/verification.md).
+- [x] Backend/frontend builds and tests, PostgreSQL/Flyway `V1`–`V13`, Compose, browser accessibility, isolated demo isolation, and Docker builds are recorded accurately in [verification.md](../quality/verification.md).
 - [x] Security, SSRF, tenant-isolation, replay-horizon, secret non-disclosure, and error boundaries are adversarially tested.
 - [ ] Hosted CI run on B3 commit, GitHub repository rename (post-approval checklist), & external production deployment egress gates remain open (no deployment or production-readiness claim made).

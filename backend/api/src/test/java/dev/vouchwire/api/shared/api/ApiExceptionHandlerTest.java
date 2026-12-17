@@ -63,7 +63,7 @@ class ApiExceptionHandlerTest {
         .perform(
             post("/api/v1/probe")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"NEXORA\",\"role\":\"ADMIN\"}"))
+                .content("{\"name\":\"VOUCHWIRE\",\"role\":\"ADMIN\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code", is("MALFORMED_REQUEST")))
         .andExpect(jsonPath("$.error.message", not(containsString("ADMIN"))))

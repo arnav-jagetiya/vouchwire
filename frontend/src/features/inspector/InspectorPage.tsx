@@ -1193,6 +1193,9 @@ export default function InspectorPage() {
                       canRecover={canRecover}
                       actionBusy={actionBusy}
                       horizonExpired={horizonExpired}
+                      applicationEnabled={
+                        applications.find((a) => a.id === selectedAppId)?.enabled ?? true
+                      }
                       onRetryNow={onRetryNow}
                       onReplayDelivery={onReplayDelivery}
                       onReactivateEndpoint={onReactivateEndpoint}

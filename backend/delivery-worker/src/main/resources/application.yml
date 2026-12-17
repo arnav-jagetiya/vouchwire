@@ -26,6 +26,9 @@ vouchwire:
   b0:
     secrets:
       encryption-key: ${B0_SECRET_ENCRYPTION_KEY:}
+      keys-encoded: ${B0_SECRET_ENCRYPTION_KEYS:}
+      active-key-version: ${B0_SECRET_ACTIVE_KEY_VERSION:1}
+      fail-on-missing-retired-keys: ${B0_SECRET_FAIL_ON_MISSING_RETIRED_KEYS:false}
   delivery:
     retry:
       base-delay: ${DELIVERY_RETRY_BASE_DELAY:60s}

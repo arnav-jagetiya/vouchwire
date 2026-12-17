@@ -23,6 +23,7 @@ export interface RecoveryPanelProps {
   canRecover: boolean;
   actionBusy: boolean;
   horizonExpired: boolean;
+  applicationEnabled?: boolean;
   onRetryNow: () => Promise<void>;
   onReplayDelivery: () => Promise<void>;
   onReactivateEndpoint: (endpointId: string) => Promise<void>;
@@ -39,6 +40,7 @@ export function RecoveryPanel({
   canRecover,
   actionBusy,
   horizonExpired,
+  applicationEnabled = true,
   onRetryNow,
   onReplayDelivery,
   onReactivateEndpoint,
@@ -50,12 +52,14 @@ export function RecoveryPanel({
   const isTerminal = delivery.status === 'FAILED' || delivery.status === 'SUCCEEDED';
   const retryAttemptsExhausted = delivery.attemptCount >= delivery.maxAttempts;
   const canRetryPending =
+    applicationEnabled &&
     delivery.status === 'PENDING' &&
     delivery.endpointStatus === 'ACTIVE' &&
     !retryAttemptsExhausted &&
     !horizonExpired;
 
   const canReplayCurrent =
+    applicationEnabled &&
     isTerminal &&
     delivery.childReplayDeliveryId === null &&
     delivery.endpointStatus === 'ACTIVE' &&
@@ -107,6 +111,32 @@ export function RecoveryPanel({
         </div>
       </div>
 
+      {!applicationEnabled ? (
+        <div className="endpoint-disable-alert" role="note" id="inspector-app-disabled-note">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <div>
+            <strong>Application is disabled (APPLICATION_DISABLED)</strong>
+            <p>
+              Retry and replay actions are paused while the parent application is disabled.
+              Re-enable the application in the workspace console to resume recovery.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {delivery.endpointStatus === 'DELETED' ? (
+        <div className="endpoint-disable-alert" role="note">
+          <ShieldAlert size={16} aria-hidden="true" />
+          <div>
+            <strong>Target endpoint is DELETED (ENDPOINT_DELETED)</strong>
+            <p>
+              This endpoint has been soft-deleted. Queued pending deliveries are terminalized as
+              ENDPOINT_DELETED and retries, replays, or reactivation are no longer permitted.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {delivery.endpointStatus === 'DISABLED' ? (
         <div className="endpoint-disable-alert" role="note">
           <ShieldAlert size={16} aria-hidden="true" />
@@ -153,6 +183,7 @@ export function RecoveryPanel({
                 type="button"
                 className="button button-primary"
                 disabled={actionBusy || !canRetryPending}
+                aria-describedby={!applicationEnabled ? 'inspector-app-disabled-note' : undefined}
                 onClick={() => void onRetryNow()}
               >
                 <Clock3 size={15} aria-hidden="true" />
@@ -160,11 +191,15 @@ export function RecoveryPanel({
               </button>
               <p className="recovery-consequence-note">
                 {!canRetryPending
-                  ? horizonExpired
-                    ? 'Immutable retry horizon has elapsed — pending delivery can no longer be claimed.'
-                    : retryAttemptsExhausted
-                      ? `Maximum delivery attempts (${delivery.attemptCount}/${delivery.maxAttempts}) have already been exhausted.`
-                      : `Target endpoint is ${delivery.endpointStatus}; endpoint must be ACTIVE to claim.`
+                  ? !applicationEnabled
+                    ? 'Parent application is disabled — recovery is paused until re-enabled.'
+                    : horizonExpired
+                      ? 'Immutable retry horizon has elapsed — pending delivery can no longer be claimed.'
+                      : retryAttemptsExhausted
+                        ? `Maximum delivery attempts (${delivery.attemptCount}/${delivery.maxAttempts}) have already been exhausted.`
+                        : delivery.endpointStatus === 'DELETED'
+                          ? 'Target endpoint is DELETED — delivery cannot be retried.'
+                          : `Target endpoint is ${delivery.endpointStatus}; endpoint must be ACTIVE to claim.`
                   : `Immediate trigger sets next_attempt_at to now. The worker's subsequent claim consumes an ordinary attempt (${delivery.attemptCount + 1}/${delivery.maxAttempts}); existing attempt limits and retryHorizonAt remain enforced.`}
               </p>
             </div>
@@ -217,11 +252,15 @@ export function RecoveryPanel({
             ) : (
               <p className="recovery-consequence-note">
                 <AlertTriangle size={14} aria-hidden="true" />{' '}
-                {horizonExpired
-                  ? 'Immutable event retry horizon expired — replay is blocked.'
-                  : payload.purged
-                    ? 'Payload purged — replay unavailable.'
-                    : `Target endpoint is ${delivery.endpointStatus} — endpoint must be ACTIVE to queue a replay.`}
+                {!applicationEnabled
+                  ? 'Parent application is disabled — replay is blocked until re-enabled.'
+                  : horizonExpired
+                    ? 'Immutable event retry horizon expired — replay is blocked.'
+                    : payload.purged
+                      ? 'Payload purged — replay unavailable.'
+                      : delivery.endpointStatus === 'DELETED'
+                        ? 'Target endpoint is DELETED — replay is permanently unavailable.'
+                        : `Target endpoint is ${delivery.endpointStatus} — endpoint must be ACTIVE to queue a replay.`}
               </p>
             )
           ) : null}

@@ -204,9 +204,14 @@ public final class OutboundHttpDeliveryExecutor implements DeliveryExecutor, Aut
             delivery.endpointId(),
             delivery.workspaceId(),
             delivery.applicationId());
-    if (endpoints.isEmpty()
-        || !"ACTIVE".equals(endpoints.get(0).status())
-        || endpoints.get(0).deleted()) {
+    if (endpoints.isEmpty() || endpoints.get(0).deleted()) {
+      return DeliveryResult.terminalFailure(
+          null,
+          elapsedMillis(startedNanos),
+          DeliveryTransitions.ENDPOINT_DELETED,
+          DeliveryTransitions.ENDPOINT_DELETED);
+    }
+    if (!"ACTIVE".equals(endpoints.get(0).status())) {
       return DeliveryResult.terminalFailure(
           null,
           elapsedMillis(startedNanos),

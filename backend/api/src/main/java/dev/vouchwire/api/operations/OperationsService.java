@@ -6,6 +6,7 @@ import dev.vouchwire.api.foundation.AuditService;
 import dev.vouchwire.api.session.AuthenticatedUser;
 import dev.vouchwire.api.shared.api.ApiException;
 import dev.vouchwire.api.shared.api.KeysetCursor;
+import dev.vouchwire.api.shared.db.TransactionRetryExecutor;
 import dev.vouchwire.api.workspace.Role;
 import dev.vouchwire.api.workspace.WorkspaceService;
 import java.sql.ResultSet;
@@ -43,16 +44,19 @@ public class OperationsService {
   private final WorkspaceService workspaceService;
   private final AuditService audit;
   private final ObjectMapper objectMapper;
+  private final TransactionRetryExecutor retryExecutor;
 
   public OperationsService(
       JdbcTemplate jdbc,
       WorkspaceService workspaceService,
       AuditService audit,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      TransactionRetryExecutor retryExecutor) {
     this.jdbc = jdbc;
     this.workspaceService = workspaceService;
     this.audit = audit;
     this.objectMapper = objectMapper;
+    this.retryExecutor = retryExecutor;
   }
 
   public record EventSummaryView(
@@ -311,6 +315,7 @@ public class OperationsService {
               JOIN nexora.endpoint ep
                 ON ep.id = d.endpoint_id AND ep.workspace_id = d.workspace_id AND ep.application_id = d.application_id
              WHERE d.workspace_id = ?
+               AND ep.deleted_at IS NULL
                AND (d.status = 'FAILED' OR (d.status = 'PENDING' AND d.attempt_count > 0))
              ORDER BY d.updated_at DESC, d.id DESC
              LIMIT 6
@@ -859,11 +864,19 @@ public class OperationsService {
     return new DeliveryDetailView(summary, payload, attempts, lineage);
   }
 
-  @Transactional
   public DeliverySummaryView retryDelivery(
       AuthenticatedUser actor, UUID workspaceId, UUID applicationId, UUID deliveryId) {
     workspaceService.requireRole(actor, workspaceId, Role.MAINTAINER);
-    requireApplication(workspaceId, applicationId);
+    return retryExecutor.execute(
+        () -> retryDeliveryInTransaction(actor, workspaceId, applicationId, deliveryId));
+  }
+
+  private DeliverySummaryView retryDeliveryInTransaction(
+      AuthenticatedUser actor, UUID workspaceId, UUID applicationId, UUID deliveryId) {
+    requireEnabledApplicationForShare(
+        workspaceId,
+        applicationId,
+        "This application is disabled. Re-enable the application before retrying deliveries.");
 
     DeliveryGate gate = lockDeliveryWithGate(workspaceId, applicationId, deliveryId);
     if ("IN_FLIGHT".equals(gate.status())) {
@@ -885,7 +898,11 @@ public class OperationsService {
           "RETRY_HORIZON_EXHAUSTED",
           "The immutable event retry horizon has expired; this delivery can no longer be retried.");
     }
-    if (gate.endpointDeleted() || !"ACTIVE".equals(gate.endpointStatus())) {
+    if (gate.endpointDeleted()) {
+      throw ApiException.conflict(
+          "ENDPOINT_DELETED", "Cannot retry because the target endpoint has been deleted.");
+    }
+    if (!"ACTIVE".equals(gate.endpointStatus())) {
       throw ApiException.conflict(
           "ENDPOINT_NOT_ACTIVE",
           "Cannot retry while the target endpoint is " + gate.endpointStatus() + ".");
@@ -910,11 +927,19 @@ public class OperationsService {
     return findDeliverySummary(workspaceId, applicationId, deliveryId);
   }
 
-  @Transactional
   public DeliverySummaryView replayDelivery(
       AuthenticatedUser actor, UUID workspaceId, UUID applicationId, UUID deliveryId) {
     workspaceService.requireRole(actor, workspaceId, Role.MAINTAINER);
-    requireApplication(workspaceId, applicationId);
+    return retryExecutor.execute(
+        () -> replayDeliveryInTransaction(actor, workspaceId, applicationId, deliveryId));
+  }
+
+  private DeliverySummaryView replayDeliveryInTransaction(
+      AuthenticatedUser actor, UUID workspaceId, UUID applicationId, UUID deliveryId) {
+    requireEnabledApplicationForShare(
+        workspaceId,
+        applicationId,
+        "This application is disabled. Re-enable the application before replaying deliveries.");
 
     DeliveryGate gate = lockDeliveryWithGate(workspaceId, applicationId, deliveryId);
     if ("PENDING".equals(gate.status()) || "IN_FLIGHT".equals(gate.status())) {
@@ -922,7 +947,11 @@ public class OperationsService {
           "DELIVERY_NOT_TERMINAL",
           "Only terminal (FAILED or SUCCEEDED) deliveries can be replayed.");
     }
-    if (gate.endpointDeleted() || !"ACTIVE".equals(gate.endpointStatus())) {
+    if (gate.endpointDeleted()) {
+      throw ApiException.conflict(
+          "ENDPOINT_DELETED", "Cannot replay because the target endpoint has been deleted.");
+    }
+    if (!"ACTIVE".equals(gate.endpointStatus())) {
       String suffix =
           gate.endpointDisabledReason() != null ? " (" + gate.endpointDisabledReason() + ")" : "";
       throw ApiException.conflict(
@@ -961,7 +990,6 @@ public class OperationsService {
     return findDeliverySummary(workspaceId, applicationId, childId);
   }
 
-  @Transactional
   public BatchReplayResult replayEndpointFailures(
       AuthenticatedUser actor,
       UUID workspaceId,
@@ -971,13 +999,30 @@ public class OperationsService {
       Instant from,
       Instant to) {
     workspaceService.requireRole(actor, workspaceId, Role.MAINTAINER);
-    requireApplication(workspaceId, applicationId);
     int limit =
         KeysetCursor.normalizeLimit(rawLimit, DEFAULT_BATCH_REPLAY_LIMIT, MAX_BATCH_REPLAY_LIMIT);
     if (from != null && to != null && from.isAfter(to)) {
       throw ApiException.badRequest(
           "INVALID_TIME_RANGE", "'from' must not be after 'to'.", List.of());
     }
+    return retryExecutor.execute(
+        () ->
+            replayEndpointFailuresInTransaction(
+                actor, workspaceId, applicationId, endpointId, limit, from, to));
+  }
+
+  private BatchReplayResult replayEndpointFailuresInTransaction(
+      AuthenticatedUser actor,
+      UUID workspaceId,
+      UUID applicationId,
+      UUID endpointId,
+      int limit,
+      Instant from,
+      Instant to) {
+    requireEnabledApplicationForShare(
+        workspaceId,
+        applicationId,
+        "This application is disabled. Re-enable the application before running batch replay.");
 
     record EndpointRow(String status, String disabledReason, boolean deleted) {}
     List<EndpointRow> endpoints =
@@ -1000,7 +1045,11 @@ public class OperationsService {
       throw ApiException.notFound("ENDPOINT_NOT_FOUND", "No such endpoint.");
     }
     EndpointRow ep = endpoints.get(0);
-    if (ep.deleted() || !"ACTIVE".equals(ep.status())) {
+    if (ep.deleted()) {
+      throw ApiException.conflict(
+          "ENDPOINT_DELETED", "Cannot batch-replay because the target endpoint has been deleted.");
+    }
+    if (!"ACTIVE".equals(ep.status())) {
       String suffix = ep.disabledReason() != null ? " (" + ep.disabledReason() + ")" : "";
       throw ApiException.conflict(
           "ENDPOINT_NOT_ACTIVE",
@@ -1217,19 +1266,52 @@ public class OperationsService {
       Instant dbNow) {}
 
   private DeliveryGate lockDeliveryWithGate(UUID workspaceId, UUID applicationId, UUID deliveryId) {
+    // Acquire locks strictly in canonical hierarchy (application FOR SHARE -> endpoint FOR SHARE
+    // -> delivery FOR UPDATE) across separate statements so planner join ordering cannot invert
+    // locks against worker or endpoint-deletion paths.
+    List<UUID> endpointRefs =
+        jdbc.queryForList(
+            "SELECT endpoint_id FROM nexora.delivery WHERE id = ? AND workspace_id = ? AND application_id = ?",
+            UUID.class,
+            deliveryId,
+            workspaceId,
+            applicationId);
+    if (endpointRefs.isEmpty()) {
+      throw ApiException.notFound("DELIVERY_NOT_FOUND", "No such delivery was found.");
+    }
+    UUID endpointId = endpointRefs.get(0);
+
+    record LockedEndpoint(String status, String disabledReason, boolean deleted) {}
+    List<LockedEndpoint> endpoints =
+        jdbc.query(
+            """
+            SELECT status, disabled_reason, (deleted_at IS NOT NULL) AS deleted
+              FROM nexora.endpoint
+             WHERE id = ? AND workspace_id = ? AND application_id = ?
+             FOR SHARE
+            """,
+            (rs, i) ->
+                new LockedEndpoint(
+                    rs.getString("status"),
+                    rs.getString("disabled_reason"),
+                    rs.getBoolean("deleted")),
+            endpointId,
+            workspaceId,
+            applicationId);
+    if (endpoints.isEmpty()) {
+      throw ApiException.notFound("ENDPOINT_NOT_FOUND", "No such endpoint.");
+    }
+    LockedEndpoint ep = endpoints.get(0);
+
     List<DeliveryGate> found =
         jdbc.query(
             """
             SELECT d.id, d.event_id, d.endpoint_id, d.status, d.attempt_count, d.max_attempts,
                    e.retry_horizon_at, (e.payload_purged_at IS NOT NULL OR e.payload IS NULL) AS payload_purged,
-                   ep.status AS endpoint_status, ep.disabled_reason AS endpoint_disabled_reason,
-                   (ep.deleted_at IS NOT NULL) AS endpoint_deleted,
                    clock_timestamp() AS db_now
               FROM nexora.delivery d
               JOIN nexora.event e
                 ON e.id = d.event_id AND e.workspace_id = d.workspace_id AND e.application_id = d.application_id
-              JOIN nexora.endpoint ep
-                ON ep.id = d.endpoint_id AND ep.workspace_id = d.workspace_id AND ep.application_id = d.application_id
              WHERE d.id = ? AND d.workspace_id = ? AND d.application_id = ?
              FOR UPDATE OF d
             """,
@@ -1243,9 +1325,9 @@ public class OperationsService {
                     rs.getInt("max_attempts"),
                     rs.getTimestamp("retry_horizon_at").toInstant(),
                     rs.getBoolean("payload_purged"),
-                    rs.getString("endpoint_status"),
-                    rs.getString("endpoint_disabled_reason"),
-                    rs.getBoolean("endpoint_deleted"),
+                    ep.status(),
+                    ep.disabledReason(),
+                    ep.deleted(),
                     rs.getTimestamp("db_now").toInstant()),
             deliveryId,
             workspaceId,
@@ -1281,6 +1363,22 @@ public class OperationsService {
             workspaceId);
     if (found == null || found == 0) {
       throw ApiException.notFound("APPLICATION_NOT_FOUND", "No such application was found.");
+    }
+  }
+
+  private void requireEnabledApplicationForShare(
+      UUID workspaceId, UUID applicationId, String disabledMessage) {
+    List<Boolean> states =
+        jdbc.queryForList(
+            "SELECT enabled FROM nexora.application WHERE id = ? AND workspace_id = ? FOR SHARE",
+            Boolean.class,
+            applicationId,
+            workspaceId);
+    if (states.isEmpty()) {
+      throw ApiException.notFound("APPLICATION_NOT_FOUND", "No such application was found.");
+    }
+    if (!Boolean.TRUE.equals(states.get(0))) {
+      throw ApiException.conflict("APPLICATION_DISABLED", disabledMessage);
     }
   }
 

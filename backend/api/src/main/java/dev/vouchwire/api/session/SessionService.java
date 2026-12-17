@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,13 +29,21 @@ public class SessionService {
 
   public record IssuedSession(String rawToken, UUID sessionId, Instant expiresAt) {}
 
-  private record StoredSession(
+  @FunctionalInterface
+  interface VerifyRaceHook {
+    VerifyRaceHook NOOP = willTouch -> {};
+
+    void afterInitialLookup(boolean willTouch);
+  }
+
+  private record InitialSessionLookup(
       UUID sessionId,
       UUID userId,
       String username,
       Instant expiresAt,
-      Instant lastSeenAt,
-      Instant createdAt) {}
+      boolean absValid,
+      boolean idleValid,
+      boolean needsTouch) {}
 
   private static final int MAX_ACTIVE_SESSIONS_PER_USER = 10;
   private static final int EXPIRED_PURGE_BATCH_SIZE = 250;
@@ -42,10 +51,15 @@ public class SessionService {
 
   private final JdbcTemplate jdbcTemplate;
   private final AuthProperties authProperties;
+  private volatile VerifyRaceHook verifyRaceHook = VerifyRaceHook.NOOP;
 
   public SessionService(JdbcTemplate jdbcTemplate, AuthProperties authProperties) {
     this.jdbcTemplate = jdbcTemplate;
     this.authProperties = authProperties;
+  }
+
+  void setVerifyRaceHook(VerifyRaceHook hook) {
+    this.verifyRaceHook = hook == null ? VerifyRaceHook.NOOP : hook;
   }
 
   /** Creates a new session row and returns the one raw token that will ever exist for it. */
@@ -103,52 +117,120 @@ public class SessionService {
   }
 
   /**
-   * Resolves a raw token to its authenticated principal. Expired sessions are deleted here rather
-   * than left behind; the caller receives an empty result and the request stays anonymous.
+   * Resolves a raw token to its authenticated principal. Uses PostgreSQL {@code clock_timestamp()}
+   * and independent {@code READ COMMITTED} statements so neither the throttled no-update branch nor
+   * the conditional {@code last_seen_at} update branch can authenticate a session after
+   * idle/absolute expiry or concurrent logout.
    */
-  @Transactional
   public Optional<AuthenticatedUser> verify(String rawToken) {
     if (rawToken == null || !rawToken.matches("^[0-9a-f]{64}$")) {
       return Optional.empty();
     }
-    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-    Optional<StoredSession> stored =
+    int idleMinutes = authProperties.sessionIdleMinutes();
+    long throttleSeconds = authProperties.sessionActivityUpdateInterval().toSeconds();
+
+    Optional<InitialSessionLookup> initialOpt =
         jdbcTemplate
             .query(
                 """
-                SELECT s.id, s.user_id, u.username, s.expires_at, s.last_seen_at, s.created_at
-                FROM nexora.user_session s
-                JOIN nexora.user_account u ON u.id = s.user_id
-                WHERE s.token_hash = ?
+                SELECT s.id, s.user_id, u.username, s.expires_at,
+                       (clock_timestamp() <= s.expires_at) AS abs_valid,
+                       (clock_timestamp() <= s.last_seen_at + (? * interval '1 minute')) AS idle_valid,
+                       (? = 0 OR s.last_seen_at <= clock_timestamp() - (? * interval '1 second')) AS needs_touch
+                  FROM nexora.user_session s
+                  JOIN nexora.user_account u ON u.id = s.user_id
+                 WHERE s.token_hash = ?
                 """,
                 (rs, rowNum) ->
-                    new StoredSession(
+                    new InitialSessionLookup(
                         rs.getObject("id", UUID.class),
                         rs.getObject("user_id", UUID.class),
                         rs.getString("username"),
                         instant(rs, 4),
-                        instant(rs, 5),
-                        instant(rs, 6)),
+                        rs.getBoolean("abs_valid"),
+                        rs.getBoolean("idle_valid"),
+                        rs.getBoolean("needs_touch")),
+                idleMinutes,
+                throttleSeconds,
+                throttleSeconds,
                 sha256Hex(rawToken))
             .stream()
             .findFirst();
-    if (stored.isEmpty()) {
+    if (initialOpt.isEmpty()) {
       return Optional.empty();
     }
-    StoredSession session = stored.get();
-    Instant idleDeadline =
-        session.lastSeenAt().plus(authProperties.sessionIdleMinutes(), ChronoUnit.MINUTES);
-    if (now.isAfter(session.expiresAt()) || now.isAfter(idleDeadline)) {
-      revoke(session.sessionId());
+    InitialSessionLookup lookup = initialOpt.get();
+    if (!lookup.absValid() || !lookup.idleValid()) {
+      deleteIfExpired(lookup.sessionId(), idleMinutes);
       return Optional.empty();
     }
-    jdbcTemplate.update(
-        "UPDATE nexora.user_session SET last_seen_at = ? WHERE id = ?",
-        Timestamp.from(now),
-        session.sessionId());
+
+    verifyRaceHook.afterInitialLookup(lookup.needsTouch());
+
+    if (lookup.needsTouch()) {
+      List<Instant> touchedExpiresAt =
+          jdbcTemplate.query(
+              """
+              UPDATE nexora.user_session
+                 SET last_seen_at = clock_timestamp()
+               WHERE id = ?
+                 AND clock_timestamp() <= expires_at
+                 AND clock_timestamp() <= last_seen_at + (? * interval '1 minute')
+                 AND (? = 0 OR last_seen_at <= clock_timestamp() - (? * interval '1 second'))
+              RETURNING expires_at
+              """,
+              (rs, rowNum) -> instant(rs, 1),
+              lookup.sessionId(),
+              idleMinutes,
+              throttleSeconds,
+              throttleSeconds);
+      if (!touchedExpiresAt.isEmpty()) {
+        return Optional.of(
+            new AuthenticatedUser(
+                lookup.userId(), lookup.username(), lookup.sessionId(), touchedExpiresAt.get(0)));
+      }
+      // Either a concurrent request refreshed last_seen_at ahead of us, or the session expired /
+      // was logged out in the window between SELECT and UPDATE. Fall through to decision check.
+    }
+
+    record DecisionState(Instant expiresAt, boolean stillValid) {}
+    Optional<DecisionState> decision =
+        jdbcTemplate
+            .query(
+                """
+                SELECT expires_at,
+                       (clock_timestamp() <= expires_at
+                        AND clock_timestamp() <= last_seen_at + (? * interval '1 minute')) AS still_valid
+                  FROM nexora.user_session
+                 WHERE id = ?
+                """,
+                (rs, rowNum) -> new DecisionState(instant(rs, 1), rs.getBoolean("still_valid")),
+                idleMinutes,
+                lookup.sessionId())
+            .stream()
+            .findFirst();
+    if (decision.isEmpty()) {
+      return Optional.empty();
+    }
+    if (!decision.get().stillValid()) {
+      deleteIfExpired(lookup.sessionId(), idleMinutes);
+      return Optional.empty();
+    }
     return Optional.of(
         new AuthenticatedUser(
-            session.userId(), session.username(), session.sessionId(), session.expiresAt()));
+            lookup.userId(), lookup.username(), lookup.sessionId(), decision.get().expiresAt()));
+  }
+
+  private void deleteIfExpired(UUID sessionId, int idleMinutes) {
+    jdbcTemplate.update(
+        """
+        DELETE FROM nexora.user_session
+         WHERE id = ?
+           AND (clock_timestamp() > expires_at
+                OR clock_timestamp() > last_seen_at + (? * interval '1 minute'))
+        """,
+        sessionId,
+        idleMinutes);
   }
 
   @Transactional

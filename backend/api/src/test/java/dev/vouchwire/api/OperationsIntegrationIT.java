@@ -778,4 +778,156 @@ class OperationsIntegrationIT {
     assertThat(auditJson).contains("application.created");
     assertThat(auditJson).contains("endpoint.created");
   }
+
+  @Test
+  void disabledAppAndDeletedEndpointEnforceRecoveryBlocksAndExcludeAttentionNoise()
+      throws Exception {
+    String owner = register("ops_life_owner");
+    String workspaceId = createWorkspace(owner, "Ops Life WS", "ops-life-ws");
+    String appId = createApplication(owner, workspaceId, "ops-life-app");
+    String apiKey = createApiKey(owner, workspaceId, appId);
+    String epId =
+        createEndpoint(owner, workspaceId, appId, "Ops Life Hook", "https://93.184.216.34/ops");
+
+    MvcResult evRes =
+        mockMvc
+            .perform(
+                post("/api/v1/events")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+                    .header("Idempotency-Key", "ops-life-1")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"type\":\"ops.life\"}"))
+            .andExpect(status().isAccepted())
+            .andReturn();
+    UUID eventId = UUID.fromString(json(evRes).path("eventId").asText());
+    UUID deliveryId =
+        jdbc.queryForObject(
+            "SELECT id FROM nexora.delivery WHERE event_id = ?", UUID.class, eventId);
+
+    // Disable application -> read views remain available; retry/replay/batchReplay return 409
+    // APPLICATION_DISABLED.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    "/api/v1/workspaces/" + workspaceId + "/applications/" + appId)
+                .with(csrf())
+                .cookie(parse(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Ops App\",\"slug\":\"" + appId + "\",\"enabled\":false}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.enabled").value(false));
+
+    mockMvc
+        .perform(
+            get("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/deliveries/"
+                    + deliveryId)
+                .cookie(parse(owner)))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/deliveries/"
+                    + deliveryId
+                    + "/retry")
+                .with(csrf())
+                .cookie(parse(owner)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("APPLICATION_DISABLED"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/deliveries/"
+                    + deliveryId
+                    + "/replay")
+                .with(csrf())
+                .cookie(parse(owner)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("APPLICATION_DISABLED"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/endpoints/"
+                    + epId
+                    + "/deliveries/replay")
+                .with(csrf())
+                .cookie(parse(owner)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("APPLICATION_DISABLED"));
+
+    // Re-enable application -> delete endpoint -> pending delivery is FAILED/ENDPOINT_DELETED and
+    // excluded from summary pending/attention queues, while recovery returns 409 ENDPOINT_DELETED.
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                    "/api/v1/workspaces/" + workspaceId + "/applications/" + appId)
+                .with(csrf())
+                .cookie(parse(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Ops App\",\"slug\":\"" + appId + "\",\"enabled\":true}"))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    "/api/v1/workspaces/"
+                        + workspaceId
+                        + "/applications/"
+                        + appId
+                        + "/endpoints/"
+                        + epId)
+                .with(csrf())
+                .cookie(parse(owner)))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/v1/workspaces/" + workspaceId + "/summary").cookie(parse(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.deliveriesLast24h.pending").value(0))
+        .andExpect(jsonPath("$.deliveriesLast24h.failed").value(1))
+        .andExpect(jsonPath("$.attentionDeliveries").isEmpty());
+
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/deliveries/"
+                    + deliveryId
+                    + "/replay")
+                .with(csrf())
+                .cookie(parse(owner)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("ENDPOINT_DELETED"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/workspaces/"
+                    + workspaceId
+                    + "/applications/"
+                    + appId
+                    + "/endpoints/"
+                    + epId
+                    + "/deliveries/replay")
+                .with(csrf())
+                .cookie(parse(owner)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("ENDPOINT_DELETED"));
+  }
 }

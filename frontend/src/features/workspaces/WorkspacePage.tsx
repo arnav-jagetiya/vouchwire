@@ -354,6 +354,10 @@ export function WorkspacePage({ user }: { user: UserDto }) {
                 {pageState.applications.length} registered
               </span>
             </div>
+            <p className="vw-field-help">
+              Disabling an application pauses new ingestion, Test Ping, claims, retry, and replay;
+              already-in-flight deliveries finish normally and pending rows resume on enable.
+            </p>
             {pageState.applications.length === 0 ? (
               <p className="vw-note">No applications registered in this workspace yet.</p>
             ) : (

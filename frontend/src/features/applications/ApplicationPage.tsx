@@ -944,6 +944,16 @@ export function ApplicationPage({ user }: { user: UserDto }) {
         }
       />
 
+      {!application.enabled ? (
+        <div id="app-disabled-notice" className="vw-banner" role="status" aria-live="polite">
+          <p>
+            This application is disabled — new event ingestion, Test Ping, retry, and replay are
+            paused until re-enabled in the workspace console. In-flight webhooks finish normally and
+            queued pending deliveries remain preserved.
+          </p>
+        </div>
+      ) : null}
+
       {banner ? (
         <div
           className={`vw-banner ${banner.kind === 'error' ? 'vw-banner--error' : 'vw-banner--success'}`}
@@ -1092,7 +1102,17 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                                           <button
                                             type="button"
                                             className="button button-small button-outline"
-                                            disabled={pingBusyId === ep.id}
+                                            disabled={pingBusyId === ep.id || !application.enabled}
+                                            aria-describedby={
+                                              !application.enabled
+                                                ? 'app-disabled-notice'
+                                                : undefined
+                                            }
+                                            title={
+                                              !application.enabled
+                                                ? 'Enable application to run Test Ping'
+                                                : undefined
+                                            }
                                             onClick={() => void onPingEndpoint(ep)}
                                           >
                                             <Activity size={13} aria-hidden="true" />{' '}
@@ -1234,8 +1254,10 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                                           <div>
                                             <h3 className="drawer-subtitle">Event Subscriptions</h3>
                                             <p className="vw-field-help">
-                                              Empty subscriptions receive all application event
-                                              types (wildcard by absence).
+                                              Leave empty for wildcard-by-absence, or add{' '}
+                                              <code>*</code> explicitly alongside or instead of
+                                              named event types (for example{' '}
+                                              <code>order.created</code>).
                                             </p>
                                             <ul className="subscription-pills">
                                               {extras?.subscriptions.length === 0 ? (
@@ -1938,7 +1960,10 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                         <button
                           type="submit"
                           className="button button-primary"
-                          disabled={ingestBusy}
+                          disabled={ingestBusy || !application.enabled}
+                          aria-describedby={
+                            !application.enabled ? 'app-disabled-notice' : undefined
+                          }
                         >
                           <Send size={15} aria-hidden="true" />
                           {ingestBusy ? 'Ingesting…' : 'Send event'}
@@ -2039,7 +2064,7 @@ export function ApplicationPage({ user }: { user: UserDto }) {
         }
         description={
           confirmAction?.kind === 'delete-endpoint'
-            ? 'Soft-deleting an endpoint stops future fanout and worker dispatch while keeping historical delivery traces intact.'
+            ? 'Soft-deleting an endpoint stops future fanout and worker claims, immediately marks queued PENDING deliveries FAILED (ENDPOINT_DELETED), and keeps immutable attempt and audit history intact.'
             : confirmAction?.kind === 'rotate-key'
               ? 'Rotating issues a replacement key and immediately revokes the previous prefix.'
               : 'Revoking an API key immediately stops ingestion requests signed with it.'

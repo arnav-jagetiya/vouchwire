@@ -12,10 +12,13 @@ import java.util.Objects;
 public final class DeliveryTransitions {
 
   /**
-   * Terminal reason used when the endpoint is not ACTIVE (or is deleted) at finalisation or reaping
-   * time.
+   * Terminal reason used when the endpoint is PAUSED or DISABLED (not deleted) at finalisation or
+   * reaping time.
    */
   public static final String ENDPOINT_INACTIVE = "ENDPOINT_INACTIVE";
+
+  /** Terminal reason used when a target endpoint has been soft-deleted. */
+  public static final String ENDPOINT_DELETED = "ENDPOINT_DELETED";
 
   /** Error category written when a lease expires and the attempt is abandoned. */
   public static final String LEASE_EXPIRED = "LEASE_EXPIRED";
@@ -65,9 +68,32 @@ public final class DeliveryTransitions {
       int maxAttempts,
       Instant now,
       Instant retryHorizonAt) {
+    return complete(
+        result,
+        endpointActive,
+        false,
+        retryPolicy,
+        completedAttempts,
+        maxAttempts,
+        now,
+        retryHorizonAt);
+  }
+
+  public static Plan complete(
+      DeliveryResult result,
+      boolean endpointActive,
+      boolean endpointDeleted,
+      RetryPolicy retryPolicy,
+      int completedAttempts,
+      int maxAttempts,
+      Instant now,
+      Instant retryHorizonAt) {
     Objects.requireNonNull(result, "result");
     if (result.success()) {
       return new Plan(DeliveryStatus.SUCCEEDED, null, null, AttemptOutcome.SUCCEEDED);
+    }
+    if (endpointDeleted) {
+      return new Plan(DeliveryStatus.FAILED, ENDPOINT_DELETED, null, AttemptOutcome.FAILED);
     }
     if (!endpointActive) {
       return new Plan(DeliveryStatus.FAILED, ENDPOINT_INACTIVE, null, AttemptOutcome.FAILED);
@@ -83,11 +109,8 @@ public final class DeliveryTransitions {
   /**
    * Decides the row state after the reaper abandons an expired lease.
    *
-   * <p>An inactive endpoint is terminal even when attempts remain, mirroring finalisation, so the
-   * reaper never requeues onto an endpoint that can no longer receive claims. Otherwise the attempt
-   * was consumed at claim, so the same approved policy schedules the next attempt; attempts
-   * exhausted or a crossed horizon is terminal, which prevents a PENDING row that could never be
-   * claimed again.
+   * <p>An inactive or deleted endpoint is terminal even when attempts remain, mirroring
+   * finalisation, so the reaper never requeues onto an endpoint that can no longer receive claims.
    */
   public static Plan abandon(
       RetryPolicy retryPolicy,
@@ -96,6 +119,21 @@ public final class DeliveryTransitions {
       int maxAttempts,
       Instant now,
       Instant retryHorizonAt) {
+    return abandon(
+        retryPolicy, endpointActive, false, completedAttempts, maxAttempts, now, retryHorizonAt);
+  }
+
+  public static Plan abandon(
+      RetryPolicy retryPolicy,
+      boolean endpointActive,
+      boolean endpointDeleted,
+      int completedAttempts,
+      int maxAttempts,
+      Instant now,
+      Instant retryHorizonAt) {
+    if (endpointDeleted) {
+      return new Plan(DeliveryStatus.FAILED, ENDPOINT_DELETED, null, AttemptOutcome.ABANDONED);
+    }
     if (!endpointActive) {
       return new Plan(DeliveryStatus.FAILED, ENDPOINT_INACTIVE, null, AttemptOutcome.ABANDONED);
     }

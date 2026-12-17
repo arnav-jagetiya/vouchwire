@@ -1,6 +1,7 @@
 package dev.vouchwire.api.foundation;
 
-import org.springframework.beans.factory.annotation.Value;
+import dev.vouchwire.core.security.EncryptionKeyRing;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /** Spring-managed adapter delegating endpoint secret encryption to {@code vouchwire-core}. */
@@ -11,11 +12,20 @@ public class SecretCipher {
 
   private final dev.vouchwire.core.security.SecretCipher delegate;
 
-  public SecretCipher(@Value("${vouchwire.b0.secrets.encryption-key:}") String encodedKey) {
+  @Autowired
+  public SecretCipher(EncryptionKeyRing keyRing) {
+    this.delegate = new dev.vouchwire.core.security.SecretCipher(keyRing);
+  }
+
+  public SecretCipher(String encodedKey) {
     this.delegate = new dev.vouchwire.core.security.SecretCipher(encodedKey);
   }
 
   public record Sealed(byte[] nonce, byte[] ciphertext, int keyVersion) {}
+
+  public int activeKeyVersion() {
+    return delegate.activeKeyVersion();
+  }
 
   public Sealed seal(byte[] plaintext) {
     dev.vouchwire.core.security.SecretCipher.Sealed sealed = delegate.seal(plaintext);

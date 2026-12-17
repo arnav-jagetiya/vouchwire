@@ -7,38 +7,74 @@
     "openGates": [
       {
         "id": "GATE-EGRESS-FW",
-        "title": "Production Network Egress Firewalling",
-        "detail": "Mandatory VPC Security Groups / Kubernetes NetworkPolicy blocking RFC1918, CGNAT, loopback, IMDS (169.254.169.254, fd00:ec2::254), and ULA ranges outside application-layer SSRF checks.",
-        "sourceDoc": "docs/security/threat-model.md"
-      },
-      {
-        "id": "GATE-NX-DEF-007",
-        "title": "External TLS XSRF-TOKEN Customizer (NX-DEF-007)",
-        "detail": "Configure Secure cookie attribute and trusted reverse-proxy allowlists when terminating TLS at an external proxy.",
-        "sourceDoc": "docs/security/threat-model.md"
-      },
-      {
-        "id": "GATE-NX-DEF-003",
-        "title": "Throttled Session-Touch Write Optimization (NX-DEF-003)",
-        "detail": "Throttle last_seen_at writes under high sustained concurrency prior to multi-replica horizontal scaling.",
+        "status": "OPEN",
+        "title": "Production Network Egress Firewall",
+        "detail": "Deploy VPC Security Groups / Kubernetes NetworkPolicy blocking RFC1918, CGNAT, loopback, link-local / cloud IMDS (169.254.169.254, fd00:ec2::254), and ULA ranges outside application-layer SSRF checks. Evidence required: applied IaC/NetworkPolicy manifests and live blocked-egress probe.",
+        "requiredEvidence": "Applied VPC/NetworkPolicy manifests + live worker egress deny probe.",
         "sourceDoc": "docs/security/threat-model.md"
       },
       {
         "id": "GATE-DISTRIBUTED-LIMITS",
-        "title": "Multi-Replica Rate-Limit & Backup Coordination",
-        "detail": "Add distributed rate-limit storage and tested backup/restore drills (RTO/RPO) before multi-replica production rollout.",
+        "status": "OPEN",
+        "title": "Distributed Rate Limiting",
+        "detail": "Replace single-JVM SlidingWindowRateLimiter and IngestionService ConcurrentHashMap windows with shared Redis/edge coordination before multi-replica scaling. Evidence required: shared limiter config and multi-replica load test.",
+        "requiredEvidence": "Shared distributed limiter implementation + multi-instance rate-limit verification.",
         "sourceDoc": "docs/security/threat-model.md"
       },
       {
+        "id": "GATE-PAYLOAD-RETENTION",
+        "status": "OPEN",
+        "title": "Payload Retention and Scheduled Purge",
+        "detail": "Implement scheduled retention enforcement and payload cleanup setting payload_purged_at and clearing stored payloads within approved retention bounds while preserving metadata/audit lineage. Evidence required: purge job implementation, ITs, and operator schedule config.",
+        "requiredEvidence": "Scheduled purge job + integration tests verifying payload_purged_at & replay guard.",
+        "sourceDoc": "docs/architecture/adr/ADR-0010-tenant-lifecycle-key-ring-and-proxy-hardening.md"
+      },
+      {
+        "id": "GATE-OBS-ALERTING",
+        "status": "OPEN",
+        "title": "Metrics, Worker Health and Alerting",
+        "detail": "Configure Micrometer/Prometheus telemetry export, delivery-worker heartbeat/lag health indicators, queue-depth and failure-rate alert rules, and on-call alert routing. Evidence required: dashboard/alert definitions, worker liveness checks, and test alert firing log.",
+        "requiredEvidence": "Metrics scrape config, worker health/lag probes, alert rules, and test alert output.",
+        "sourceDoc": "docs/quality/verification.md"
+      },
+      {
+        "id": "GATE-BACKUP-DRILL",
+        "status": "OPEN",
+        "title": "Backup and Restore Drills with Defined RTO/RPO",
+        "detail": "Establish automated PostgreSQL WAL/snapshot backups with written RTO/RPO targets and execute repeatable restore drills covering schema V1-V13 and encrypted endpoint_secret rows. Evidence required: signed RTO/RPO targets and timed restore drill verification report.",
+        "requiredEvidence": "Documented RTO/RPO SLA + timed PostgreSQL restore drill report with integrity checks.",
+        "sourceDoc": "docs/security/threat-model.md"
+      },
+      {
+        "id": "GATE-PROD-DEPLOY-TLS",
+        "status": "OPEN",
+        "title": "Production Deployment Configuration, TLS and Operational Runbooks",
+        "detail": "Finalize production deployment manifests, external TLS certificate termination, PROXY_TRUSTED_CIDRS / PROXY_ALLOWED_HOSTS allowlists, AUTH_COOKIE_SECURE=true, secret-injection wiring, and full deployment/incident runbooks beyond local key-rotation/proxy notes. Evidence required: reviewed prod manifests, TLS ingress verification, and runbooks.",
+        "requiredEvidence": "Production manifests, TLS ingress + proxy header verification, and full ops runbooks.",
+        "sourceDoc": "docs/development/key-rotation-runbook.md"
+      },
+      {
+        "id": "GATE-ACCOUNT-SELF-SERVICE",
+        "status": "OPEN",
+        "title": "Account Self-Service and Workspace Invitations",
+        "detail": "Deliver email/token workspace invitations, password reset / recovery, and self-service profile lifecycle controls replacing username-only direct grant flows. Evidence required: threat review, RBAC/token expiry ITs, and E2E verification.",
+        "requiredEvidence": "Invite/reset flows + token expiry/RBAC integration tests and Playwright E2E.",
+        "sourceDoc": "docs/quality/verification.md"
+      },
+      {
         "id": "GATE-MANUAL-AT",
+        "status": "OPEN",
         "title": "Interactive Spoken Screen-Reader Walkthrough",
-        "detail": "Manual Windows Narrator or NVDA desktop walkthrough remains open outside the non-interactive UIA_NO_DOC agent sandbox.",
+        "detail": "Execute interactive desktop walkthrough using Windows Narrator or NVDA across public, Workbench, Docs, Console, Events, Secrets, and Delivery Inspector routes. Evidence required: signed human assistive-technology test log.",
+        "requiredEvidence": "Signed Narrator/NVDA desktop walkthrough report across public and console flows.",
         "sourceDoc": "docs/quality/verification.md"
       },
       {
         "id": "GATE-HOSTED-CI-HEAD",
-        "title": "Hosted GitHub Actions Run on Current HEAD",
-        "detail": "Every push after CI #11 (f199d630) requires a clean green hosted CI run across backend, frontend, compose, and browser-e2e jobs.",
+        "status": "OPEN",
+        "title": "Hosted GitHub Actions CI on Published Batch C Commit",
+        "detail": "Push the reviewed Batch C commit to GitHub and achieve a clean green hosted CI run across Backend / Java 21, Demo Seeder, Frontend / Node 24, Compose Config, and Browser E2E / Playwright jobs. Evidence required: hosted GitHub Actions run URL pinned to the published commit SHA.",
+        "requiredEvidence": "Green GitHub Actions workflow URL covering all jobs on published Batch C SHA.",
         "sourceDoc": ".github/workflows/ci.yml"
       }
     ]
@@ -243,6 +279,106 @@
         }
       ],
       "qualifications": "Executed post-edit on uncommitted Batch B delta atop 1b514895 (`DIRTY_UNCOMMITTED_DELTA`, not a clean committed-checkout run). Compose Playwright (19 passed, 1 intentional desktop skip across public-docs-playground, operations-flow, and accessibility specs) and separate Demo Stack E2E counts are kept strictly uncombined; earlier full 5-spec compose.yaml achieved 35/36 passed (1 skip) prior to final provenance/API-URL polish."
+    },
+    {
+      "id": "batch-c-backend-reactor",
+      "milestone": "Batch C",
+      "title": "Full Backend Reactor Verification (Core, API & Delivery Worker)",
+      "category": "backend",
+      "environment": "local",
+      "executionBaseCommit": "d86e79e33bdb6e0485a2f820de3cbb1a5f139bca",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-16T22:19:48Z",
+      "executionEnvironment": "Windows 11; Java 21; Maven 3.9.16; Testcontainers PostgreSQL 17.12",
+      "command": "mvn -B -ntp -f backend/pom.xml \"-Dmaven.clean.failOnError=false\" clean verify",
+      "result": "PASS",
+      "sourceDocHeading": "Batch C — Tenant Integrity, Encryption Key Ring & Security Gate Hardening (2026-12-17)",
+      "metrics": [
+        { "label": "Total Reactor Tests", "value": "356 / 356 passed (0 failures, 0 skipped)" },
+        { "label": "Core / API / Worker", "value": "126 / 127 / 103" },
+        { "label": "Schema", "value": "V1–V13 verified" }
+      ],
+      "qualifications": "Executed pre-commit on uncommitted Batch C working tree atop d86e79e3 prior to the focused P2 FOR SHARE OF e fix; IngestionIntegrationIT, EndpointIntegrationIT, Core/API/Worker unit tests, and DeliveryEngineIntegrationIT were re-executed cleanly afterward in batch-c-p2-ingestion-deletion-race (other unmodified IT suites are reused from this run)."
+    },
+    {
+      "id": "batch-c-p2-ingestion-deletion-race",
+      "milestone": "Batch C (P2 Correction)",
+      "title": "Targeted Ingestion vs. Endpoint Deletion Concurrency & Affected Suites",
+      "category": "backend",
+      "environment": "local",
+      "executionBaseCommit": "d86e79e33bdb6e0485a2f820de3cbb1a5f139bca",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-17T11:32:29Z",
+      "executionEnvironment": "Windows 11; Java 21; Maven 3.9.16; Testcontainers PostgreSQL 17.12",
+      "command": "mvn -B -ntp -f backend/pom.xml -pl api -am \"-Dit.test=IngestionDeletionRaceIntegrationIT,EndpointDeletionIngestionRaceIntegrationIT,IngestionIntegrationIT,EndpointIntegrationIT\" \"-Dfailsafe.failIfNoSpecifiedTests=false\" verify; mvn -B -ntp -f backend/pom.xml -pl delivery-worker \"-Dit.test=DeliveryEngineIntegrationIT\" \"-Dfailsafe.failIfNoSpecifiedTests=false\" verify",
+      "result": "PASS",
+      "sourceDocHeading": "Batch C — Tenant Integrity, Encryption Key Ring & Security Gate Hardening (2026-12-17)",
+      "metrics": [
+        { "label": "Core / API / Worker Unit", "value": "126 / 54 / 56 passed (0 fail, 0 skip)" },
+        { "label": "Targeted API ITs (4 specs)", "value": "30 / 30 passed (incl. 2 new race ITs)" },
+        { "label": "Targeted Worker ITs", "value": "30 / 30 (DeliveryEngineIntegrationIT)" }
+      ],
+      "qualifications": "Executed post-edit after adding FOR SHARE OF e to IngestionService.ingestInTransaction. Proves deterministic Ordering 1 (ingestion locks endpoint first -> deletion waits on FOR UPDATE -> terminalizes newly inserted delivery as FAILED/ENDPOINT_DELETED) and Ordering 2 (deletion locks endpoint first -> ingestion waits on FOR SHARE OF e -> skips deleted endpoint) using PostgreSQL pg_stat_activity lock-wait observation. Remaining unmodified API/Worker ITs and demo-seeder (6/6) are reused from earlier pre-P2 Batch C runs."
+    },
+    {
+      "id": "batch-c-demo-seeder",
+      "milestone": "Batch C",
+      "title": "Standalone Demo Seeder Verification (V13 & SecretCipher)",
+      "category": "demo-seeder",
+      "environment": "local",
+      "executionBaseCommit": "d86e79e33bdb6e0485a2f820de3cbb1a5f139bca",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-16T22:21:42Z",
+      "executionEnvironment": "Windows 11; Java 21; Maven 3.9.16; Testcontainers PostgreSQL 17.12",
+      "command": "mvn -B -ntp -f backend/pom.xml -pl core -am -DskipTests install; mvn -B -ntp -f demo/seeder/pom.xml \"-Dmaven.clean.failOnError=false\" clean verify",
+      "result": "PASS",
+      "sourceDocHeading": "Batch C — Tenant Integrity, Encryption Key Ring & Security Gate Hardening (2026-12-17)",
+      "metrics": [
+        { "label": "Unit / Integration Tests", "value": "4 / 2 (6 / 6 passed)" },
+        { "label": "Schema", "value": "V1–V13 clean migrate" }
+      ],
+      "qualifications": "Executed pre-commit atop dirty d86e79e3. Confirms standalone demo-seeder consumes updated vouchwire-core and migrates cleanly through V13; compose.demo.yaml configuration validated cleanly with config --quiet."
+    },
+    {
+      "id": "batch-c-frontend-quality",
+      "milestone": "Batch C",
+      "title": "Frontend Checks, Bundle Budget, Security, Contrast & Manifest Verification",
+      "category": "frontend",
+      "environment": "local",
+      "executionBaseCommit": "d86e79e33bdb6e0485a2f820de3cbb1a5f139bca",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-16T22:25:13Z",
+      "executionEnvironment": "Windows 11; Node.js 24.16.0; npm 11.13.0",
+      "command": "npm.cmd run check && npm.cmd run audit; node scripts/contrast-audit.mjs && node scripts/class-audit.mjs; node --test scripts/generate-evidence-manifest.test.mjs && node scripts/generate-evidence-manifest.mjs",
+      "result": "PASS",
+      "sourceDocHeading": "Batch C — Tenant Integrity, Encryption Key Ring & Security Gate Hardening (2026-12-17)",
+      "metrics": [
+        { "label": "Vitest", "value": "16 files / 75 tests passed" },
+        { "label": "Manifest Tests", "value": "5 / 5 passed" },
+        { "label": "Entry Bundle (gzip)", "value": "88.93 kB (<= 150 kB)" },
+        { "label": "Contrast / Classes / Vulns", "value": "176/176 pass / 0 missing / 0 high" }
+      ],
+      "qualifications": "Executed pre-commit atop dirty d86e79e3. Frontend check and evidence-manifest generation re-verified cleanly after final 9-gate P1 manifest and verification.md updates."
+    },
+    {
+      "id": "batch-c-compose-e2e",
+      "milestone": "Batch C",
+      "title": "Rebuilt Compose Nginx Playwright E2E, Lifecycle Flow, Axe & 200% Zoom",
+      "category": "e2e",
+      "environment": "local",
+      "executionBaseCommit": "d86e79e33bdb6e0485a2f820de3cbb1a5f139bca",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-16T22:20:06Z",
+      "executionEnvironment": "Windows 11; Docker Compose Nginx + API + Worker + Postgres; Desktop Chrome + Mobile iPhone 13 WebKit; Chromium 200% zoom",
+      "command": "docker compose --env-file .env up -d --build --wait; npx.cmd playwright test --workers=2; verify-batch-c-compose.mjs; docker compose --env-file .env down -v",
+      "result": "PASS",
+      "sourceDocHeading": "Batch C — Tenant Integrity, Encryption Key Ring & Security Gate Hardening (2026-12-17)",
+      "metrics": [
+        { "label": "Playwright Suite (5 specs)", "value": "35 passed, 1 intentional skip, 0 failed" },
+        { "label": "Axe Violations", "value": "0" },
+        { "label": "200% Zoom Overflow", "value": "0 px (dpr 2, iw 640)" }
+      ],
+      "qualifications": "Executed pre-commit atop dirty d86e79e3 against rebuilt Compose Nginx containers; single intentional skip (accessibility.spec.ts:102 desktop skip on mobile drawer). Covers live app disable/enable, disabled Test Ping gate, wildcard '*' fanout, and clean Compose teardown (down -v)."
     }
   ]
 }

@@ -32,11 +32,15 @@ public class SecurityConfig {
   public SecurityFilterChain securityFilterChain(
       HttpSecurity http,
       SessionAuthenticationFilter sessionAuthenticationFilter,
-      CanonicalErrorWriter canonicalErrorWriter)
+      CanonicalErrorWriter canonicalErrorWriter,
+      AuthProperties authProperties)
       throws Exception {
+    CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    csrfRepository.setCookieCustomizer(
+        cookie -> cookie.secure(authProperties.cookieSecure()).sameSite("Lax").path("/"));
     http.csrf(
             csrf ->
-                csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                csrf.csrfTokenRepository(csrfRepository)
                     // API-key ingestion carries no browser session, so CSRF does not apply.
                     .ignoringRequestMatchers("/api/v1/events"))
         .cors(AbstractHttpConfigurer::disable)

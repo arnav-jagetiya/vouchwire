@@ -97,7 +97,7 @@ class DeliveryEngineIntegrationIT {
     MigrationInfo current = flyway.info().current();
 
     assertThat(current).isNotNull();
-    assertThat(current.getVersion().getVersion()).isEqualTo("12");
+    assertThat(current.getVersion().getVersion()).isEqualTo("13");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
@@ -707,13 +707,13 @@ class DeliveryEngineIntegrationIT {
     Fixture deleted = seed(8);
     ClaimedDelivery deletedClaim = claims.claim(deleted.deliveryId()).orElseThrow();
     jdbc.update(
-        "UPDATE nexora.endpoint SET status = 'DELETED', deleted_at = now() WHERE id = ?",
+        "UPDATE nexora.endpoint SET status = 'DELETED', disabled_reason = NULL, deleted_at = now() WHERE id = ?",
         deleted.endpointId());
     assertThat(finaliser.finalise(deletedClaim, DeliveryResult.failure(500, 10, "HTTP_5XX")))
         .isEqualTo(DeliveryFinaliser.Result.APPLIED);
     assertThat(deliveryRow(deleted.deliveryId()).get("status")).isEqualTo("FAILED");
     assertThat(deliveryRow(deleted.deliveryId()).get("terminal_reason"))
-        .isEqualTo("ENDPOINT_INACTIVE");
+        .isEqualTo("ENDPOINT_DELETED");
 
     Fixture pausedMidFlight = seed(8);
     ClaimedDelivery succeededClaim = claims.claim(pausedMidFlight.deliveryId()).orElseThrow();
@@ -723,6 +723,86 @@ class DeliveryEngineIntegrationIT {
         .isEqualTo(DeliveryFinaliser.Result.APPLIED);
     assertThat(deliveryRow(pausedMidFlight.deliveryId()).get("status")).isEqualTo("SUCCEEDED");
     assertThat(outcomeCount(pausedMidFlight.deliveryId(), "SUCCEEDED")).isEqualTo(1);
+  }
+
+  @Test
+  void disabledApplicationBlocksClaimsPreservesPendingAndAllowsInFlightFinalisationAndReaping()
+      throws Exception {
+    Fixture fSuccess = seed(8);
+    ClaimedDelivery claimedSuccess = claims.claim(fSuccess.deliveryId()).orElseThrow();
+
+    Fixture fRetry = seed(8);
+    ClaimedDelivery claimedRetry = claims.claim(fRetry.deliveryId()).orElseThrow();
+
+    Fixture fReap = seed(8);
+    shortClaims.claim(fReap.deliveryId()).orElseThrow();
+
+    Fixture fQueued = seed(8);
+
+    // Disable all four applications while three deliveries are IN_FLIGHT and one is PENDING.
+    for (UUID appId :
+        List.of(
+            fSuccess.applicationId(),
+            fRetry.applicationId(),
+            fReap.applicationId(),
+            fQueued.applicationId())) {
+      jdbc.update("UPDATE nexora.application SET enabled = false WHERE id = ?", appId);
+    }
+
+    // Pending delivery on disabled app cannot be claimed.
+    assertThat(claims.claim(fQueued.deliveryId())).isEmpty();
+    assertThat(deliveryRow(fQueued.deliveryId()).get("status")).isEqualTo("PENDING");
+
+    // In-flight HTTP 200 and HTTP 500 still finalize legitimately without losing outcomes.
+    assertThat(finaliser.finalise(claimedSuccess, DeliveryResult.success(200, 11)))
+        .isEqualTo(DeliveryFinaliser.Result.APPLIED);
+    assertThat(deliveryRow(fSuccess.deliveryId()).get("status")).isEqualTo("SUCCEEDED");
+
+    assertThat(finaliser.finalise(claimedRetry, DeliveryResult.failure(503, 19, "HTTP_5XX")))
+        .isEqualTo(DeliveryFinaliser.Result.APPLIED);
+    assertThat(deliveryRow(fRetry.deliveryId()).get("status")).isEqualTo("PENDING");
+    assertThat(claims.claim(fRetry.deliveryId())).isEmpty();
+
+    // Expired lease on disabled app abandons back to PENDING (held until reactivation).
+    Thread.sleep(350);
+    assertThat(reaper.reapExpiredLeases(10)).isEqualTo(1);
+    assertThat(deliveryRow(fReap.deliveryId()).get("status")).isEqualTo("PENDING");
+    assertThat(outcomeCount(fReap.deliveryId(), "ABANDONED")).isEqualTo(1);
+    assertThat(claims.claim(fReap.deliveryId())).isEmpty();
+
+    // Reactivating resumes pending deliveries cleanly.
+    jdbc.update(
+        "UPDATE nexora.application SET enabled = true WHERE id = ?", fQueued.applicationId());
+    ClaimedDelivery resumed = claims.claim(fQueued.deliveryId()).orElseThrow();
+    assertThat(resumed.deliveryId()).isEqualTo(fQueued.deliveryId());
+  }
+
+  @Test
+  void reaperTerminatesExpiredLeaseOnDeletedEndpointAsEndpointDeletedWhileHttp2xxStaysSucceeded()
+      throws Exception {
+    Fixture fExpiredDeleted = seed(8);
+    shortClaims.claim(fExpiredDeleted.deliveryId()).orElseThrow();
+    jdbc.update(
+        "UPDATE nexora.endpoint SET status = 'DELETED', deleted_at = now() WHERE id = ?",
+        fExpiredDeleted.endpointId());
+    Thread.sleep(350);
+
+    assertThat(reaper.reapExpiredLeases(10)).isEqualTo(1);
+    Map<String, Object> reapedRow = deliveryRow(fExpiredDeleted.deliveryId());
+    assertThat(reapedRow.get("status")).isEqualTo("FAILED");
+    assertThat(reapedRow.get("terminal_reason")).isEqualTo("ENDPOINT_DELETED");
+    assertThat(reapedRow.get("next_attempt_at")).isNull();
+    assertThat(outcomeCount(fExpiredDeleted.deliveryId(), "ABANDONED")).isEqualTo(1);
+
+    Fixture fSuccessDeleted = seed(8);
+    ClaimedDelivery claimSuccess = claims.claim(fSuccessDeleted.deliveryId()).orElseThrow();
+    jdbc.update(
+        "UPDATE nexora.endpoint SET status = 'DELETED', deleted_at = now() WHERE id = ?",
+        fSuccessDeleted.endpointId());
+    assertThat(finaliser.finalise(claimSuccess, DeliveryResult.success(204, 7)))
+        .isEqualTo(DeliveryFinaliser.Result.APPLIED);
+    assertThat(deliveryRow(fSuccessDeleted.deliveryId()).get("status")).isEqualTo("SUCCEEDED");
+    assertThat(outcomeCount(fSuccessDeleted.deliveryId(), "SUCCEEDED")).isEqualTo(1);
   }
 
   private static Fixture seed(int maxAttempts) {

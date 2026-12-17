@@ -31,8 +31,14 @@ vouchwire:
     cookie-secure: ${AUTH_COOKIE_SECURE:true}
     session-idle-minutes: ${AUTH_SESSION_IDLE_MINUTES:30}
     session-absolute-hours: ${AUTH_SESSION_ABSOLUTE_HOURS:12}
+    session-activity-update-interval: ${AUTH_SESSION_ACTIVITY_UPDATE_INTERVAL:60s}
     # BCrypt work factor; explicit and bounded 10-15 (validated by AuthProperties).
     bcrypt-strength: ${AUTH_BCRYPT_STRENGTH:12}
+  proxy:
+    # Trusted reverse-proxy ingress rules (NX-DEF-007). Empty by default so forwarded headers
+    # are ignored and stripped unless operators explicitly specify trusted proxy CIDRs.
+    trusted-cidrs: ${PROXY_TRUSTED_CIDRS:}
+    allowed-hosts: ${PROXY_ALLOWED_HOSTS:}
   rate-limit:
     # In-process per-instance windows (audit D-6) sized for the single-instance deployment
     # (ADR-0001); see RateLimitProperties for the horizontal-scaling caveat.
@@ -52,9 +58,13 @@ vouchwire:
     endpoints:
       max-per-workspace: ${B0_MAX_ENDPOINTS_PER_WORKSPACE:50}
     secrets:
-      # Base64 32-byte AES-256 key for endpoint signing secrets. Production must set
-      # B0_SECRET_ENCRYPTION_KEY; application-local.yml provides a convenience dev key only.
+      # Base64 32-byte AES-256 key (v1) for endpoint signing secrets. Production must set
+      # B0_SECRET_ENCRYPTION_KEY and/or B0_SECRET_ENCRYPTION_KEYS; application-local.yml provides
+      # a convenience dev key only.
       encryption-key: ${B0_SECRET_ENCRYPTION_KEY:}
+      keys-encoded: ${B0_SECRET_ENCRYPTION_KEYS:}
+      active-key-version: ${B0_SECRET_ACTIVE_KEY_VERSION:1}
+      fail-on-missing-retired-keys: ${B0_SECRET_FAIL_ON_MISSING_RETIRED_KEYS:false}
 
 server:
   port: ${SERVER_PORT:8080}

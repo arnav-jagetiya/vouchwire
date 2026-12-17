@@ -492,4 +492,49 @@ describe('ReplayLineageGraph & InspectorPage', () => {
       ),
     );
   });
+
+  it('blocks recovery controls clearly for disabled applications and DELETED endpoints', async () => {
+    mockBaseInspectorApis('OWNER', {
+      ...DELIVERY_SUMMARY,
+      endpointStatus: 'DELETED',
+      endpointDisabledReason: null,
+      terminalReason: 'ENDPOINT_DELETED',
+    });
+    vi.spyOn(api, 'listApplications').mockResolvedValue([{ ...APP, enabled: false }]);
+    vi.spyOn(api, 'getDeliveryDetail').mockResolvedValue({
+      delivery: {
+        ...DELIVERY_SUMMARY,
+        endpointStatus: 'DELETED',
+        endpointDisabledReason: null,
+        terminalReason: 'ENDPOINT_DELETED',
+      },
+      payload: {
+        purged: false,
+        binary: false,
+        truncated: false,
+        prettyJson: true,
+        text: '{}',
+      },
+      attempts: [],
+      lineage: [],
+    });
+
+    renderWithTheme(
+      <MemoryRouter
+        initialEntries={['/inspector?workspaceId=ws-1&applicationId=app-1&deliveryId=del-1']}
+      >
+        <SessionContext.Provider value={makeSession()}>
+          <InspectorPage />
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(/Application is disabled \(APPLICATION_DISABLED\)/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Target endpoint is DELETED \(ENDPOINT_DELETED\)/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Replay delivery/i })).not.toBeInTheDocument();
+  });
 });
