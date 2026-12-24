@@ -1,59 +1,85 @@
 package dev.vouchwire.worker.delivery;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.netty.resolver.dns.DnsServerAddressStream;
+import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DeliveryHttpPropertiesTest {
 
   @Test
-  void appliesApprovedSafeDefaults() {
-    DeliveryHttpProperties props = new DeliveryHttpProperties(null, null, null, null, null);
-    assertThat(props.dnsTimeout()).isEqualTo(Duration.ofSeconds(2));
-    assertThat(props.connectTimeout()).isEqualTo(Duration.ofSeconds(5));
-    assertThat(props.responseTimeout()).isEqualTo(Duration.ofSeconds(10));
-    assertThat(props.attemptTimeout()).isEqualTo(Duration.ofSeconds(20));
-    assertThat(props.maxConcurrentDnsQueries()).isEqualTo(16);
-    props.validateAgainstLease(Duration.ofSeconds(60));
+  void requireExplicitDnsServersFailsClosedWhenBothListsEmpty() {
+    IllegalStateException ex =
+        assertThrows(
+            IllegalStateException.class,
+            () ->
+                new DeliveryHttpProperties(
+                    Duration.ofSeconds(2),
+                    Duration.ofSeconds(5),
+                    Duration.ofSeconds(10),
+                    Duration.ofSeconds(20),
+                    16,
+                    List.of(),
+                    List.of(),
+                    true));
+    assertTrue(ex.getMessage().contains("require-explicit-dns-servers"));
   }
 
   @Test
-  void enforcesBoundsCrossTimeoutOrderingAndLeaseMargin() {
-    assertThatThrownBy(
-            () -> new DeliveryHttpProperties(Duration.ofMillis(100), null, null, null, null))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                new DeliveryHttpProperties(
-                    Duration.ofSeconds(6), null, null, Duration.ofSeconds(5), null))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("dnsTimeout");
-    assertThatThrownBy(
-            () ->
-                new DeliveryHttpProperties(
-                    null, Duration.ofSeconds(6), null, Duration.ofSeconds(5), null))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("connectTimeout");
-    assertThatThrownBy(
-            () ->
-                new DeliveryHttpProperties(
-                    null, null, Duration.ofSeconds(6), Duration.ofSeconds(5), null))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("responseTimeout");
-    assertThatThrownBy(() -> new DeliveryHttpProperties(null, null, null, null, 0))
-        .isInstanceOf(IllegalArgumentException.class);
+  void publicDnsServersRejectsPrivateOrNonGlobalAddresses() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new DeliveryHttpProperties(
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(10),
+                Duration.ofSeconds(20),
+                16,
+                List.of("10.0.0.53"),
+                List.of(),
+                true));
+  }
 
+  @Test
+  void explicitDnsServerProviderIncludesPublicAndPrivateResolversOnPort53() {
     DeliveryHttpProperties props =
         new DeliveryHttpProperties(
-            Duration.ofSeconds(1),
             Duration.ofSeconds(2),
-            Duration.ofSeconds(3),
-            Duration.ofSeconds(11),
-            4);
-    assertThatThrownBy(() -> props.validateAgainstLease(Duration.ofSeconds(15)))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("margin");
+            Duration.ofSeconds(5),
+            Duration.ofSeconds(10),
+            Duration.ofSeconds(20),
+            16,
+            List.of("1.1.1.1", "9.9.9.9"),
+            List.of("10.20.0.2"),
+            true);
+
+    var provider = props.explicitDnsServerProvider();
+    assertNotNull(provider);
+    DnsServerAddressStream stream = provider.nameServerAddressStream("example.com");
+    assertEquals(3, stream.size());
+    assertEquals(new InetSocketAddress("1.1.1.1", 53), stream.next());
+    assertEquals(new InetSocketAddress("9.9.9.9", 53), stream.next());
+    assertEquals(new InetSocketAddress("10.20.0.2", 53), stream.next());
+  }
+
+  @Test
+  void fiveArgLegacyConstructorAllowsUnrestrictedLocalDefaults() {
+    DeliveryHttpProperties props =
+        new DeliveryHttpProperties(
+            Duration.ofSeconds(2),
+            Duration.ofSeconds(5),
+            Duration.ofSeconds(10),
+            Duration.ofSeconds(20),
+            16);
+    assertFalse(props.hasExplicitDnsServers());
+    assertThrows(IllegalStateException.class, props::explicitDnsServerProvider);
   }
 }

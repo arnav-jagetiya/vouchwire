@@ -5,6 +5,8 @@ import dev.vouchwire.core.network.IpAddressPolicy;
 import dev.vouchwire.core.security.EncryptionKeyRing;
 import dev.vouchwire.core.security.SecretCipher;
 import dev.vouchwire.core.security.StandardWebhookSigner;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.netty.resolver.ResolvedAddressTypes;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -87,7 +89,8 @@ public class DeliveryWorkerConfiguration {
       ObjectProvider<DeliveryExecutor> executorProvider,
       DeliveryFinaliser finaliser,
       DeliveryReaper reaper,
-      DeliveryWorkerProperties properties) {
+      DeliveryWorkerProperties properties,
+      ObjectProvider<MeterRegistry> meterRegistryProvider) {
     DeliveryExecutor executor = executorProvider.getIfAvailable();
     if (Boolean.TRUE.equals(properties.enabled()) && executor == null) {
       throw new IllegalStateException(
@@ -95,7 +98,13 @@ public class DeliveryWorkerConfiguration {
               + " (set vouchwire.b0.secrets.encryption-key / B0_SECRET_ENCRYPTION_KEY or register one); "
               + "outbound transport is not configured.");
     }
-    return new DeliveryWorkerCoordinator(claimService, executor, finaliser, reaper, properties);
+    return new DeliveryWorkerCoordinator(
+        claimService,
+        executor,
+        finaliser,
+        reaper,
+        properties,
+        meterRegistryProvider.getIfAvailable());
   }
 
   @Configuration(proxyBeanMethods = false)
@@ -149,6 +158,15 @@ public class DeliveryWorkerConfiguration {
     @ConditionalOnMissingBean(DnsResolver.class)
     NettyBoundedDnsResolver nettyBoundedDnsResolver(
         IpAddressPolicy ipAddressPolicy, DeliveryHttpProperties httpProperties) {
+      if (Boolean.TRUE.equals(httpProperties.requireExplicitDnsServers())
+          || httpProperties.hasExplicitDnsServers()) {
+        return new NettyBoundedDnsResolver(
+            ipAddressPolicy,
+            httpProperties.dnsTimeout(),
+            httpProperties.maxConcurrentDnsQueries(),
+            httpProperties.explicitDnsServerProvider(),
+            ResolvedAddressTypes.IPV4_PREFERRED);
+      }
       return new NettyBoundedDnsResolver(
           ipAddressPolicy, httpProperties.dnsTimeout(), httpProperties.maxConcurrentDnsQueries());
     }

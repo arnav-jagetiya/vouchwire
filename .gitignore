@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.demo.example
+!.env.prod.example
 *.local
 
 # Java and Maven

@@ -1,7 +1,17 @@
 package dev.vouchwire.worker.delivery;
 
+import dev.vouchwire.core.network.CidrBlock;
+import dev.vouchwire.core.network.IpAddressPolicy;
+import io.netty.resolver.dns.DnsServerAddressStreamProvider;
+import io.netty.resolver.dns.SequentialDnsServerAddressStreamProvider;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 /**
  * Validated outbound HTTP transport timeouts and response/DNS bounds.
@@ -15,7 +25,10 @@ public record DeliveryHttpProperties(
     Duration connectTimeout,
     Duration responseTimeout,
     Duration attemptTimeout,
-    Integer maxConcurrentDnsQueries) {
+    Integer maxConcurrentDnsQueries,
+    List<String> publicDnsServers,
+    List<String> privateDnsServers,
+    Boolean requireExplicitDnsServers) {
 
   private static final Duration DEFAULT_DNS_TIMEOUT = Duration.ofSeconds(2);
   private static final Duration MIN_DNS_TIMEOUT = Duration.ofMillis(200);
@@ -39,6 +52,7 @@ public record DeliveryHttpProperties(
 
   public static final Duration LEASE_MARGIN = Duration.ofSeconds(5);
 
+  @ConstructorBinding
   public DeliveryHttpProperties {
     dnsTimeout = dnsTimeout == null ? DEFAULT_DNS_TIMEOUT : dnsTimeout;
     connectTimeout = connectTimeout == null ? DEFAULT_CONNECT_TIMEOUT : connectTimeout;
@@ -85,6 +99,90 @@ public record DeliveryHttpProperties(
               + attemptTimeout
               + ")");
     }
+    publicDnsServers = normalizeIpList(publicDnsServers, true);
+    privateDnsServers = normalizeIpList(privateDnsServers, false);
+    requireExplicitDnsServers = Boolean.TRUE.equals(requireExplicitDnsServers);
+    if (requireExplicitDnsServers && publicDnsServers.isEmpty() && privateDnsServers.isEmpty()) {
+      throw new IllegalStateException(
+          "vouchwire.delivery.http.require-explicit-dns-servers=true requires at least one"
+              + " configured IP in public-dns-servers or private-dns-servers.");
+    }
+  }
+
+  public DeliveryHttpProperties(
+      Duration dnsTimeout,
+      Duration connectTimeout,
+      Duration responseTimeout,
+      Duration attemptTimeout,
+      Integer maxConcurrentDnsQueries) {
+    this(
+        dnsTimeout,
+        connectTimeout,
+        responseTimeout,
+        attemptTimeout,
+        maxConcurrentDnsQueries,
+        List.of(),
+        List.of(),
+        Boolean.FALSE);
+  }
+
+  public boolean hasExplicitDnsServers() {
+    return !publicDnsServers.isEmpty() || !privateDnsServers.isEmpty();
+  }
+
+  public DnsServerAddressStreamProvider explicitDnsServerProvider() {
+    List<InetSocketAddress> resolvers = new ArrayList<>();
+    for (String ip : publicDnsServers) {
+      resolvers.add(toDnsSocketAddress(ip));
+    }
+    for (String ip : privateDnsServers) {
+      resolvers.add(toDnsSocketAddress(ip));
+    }
+    if (resolvers.isEmpty()) {
+      throw new IllegalStateException("No explicit DNS servers are configured.");
+    }
+    return new SequentialDnsServerAddressStreamProvider(resolvers);
+  }
+
+  private static InetSocketAddress toDnsSocketAddress(String ip) {
+    try {
+      byte[] bytes = CidrBlock.parseIpLiteralBytes(ip);
+      return new InetSocketAddress(InetAddress.getByAddress(bytes), 53);
+    } catch (IllegalArgumentException | UnknownHostException ex) {
+      throw new IllegalArgumentException("Invalid DNS server IP literal: " + ip, ex);
+    }
+  }
+
+  private static List<String> normalizeIpList(List<String> raw, boolean requirePublic) {
+    if (raw == null || raw.isEmpty()) {
+      return List.of();
+    }
+    IpAddressPolicy policy = requirePublic ? IpAddressPolicy.defaultPolicy() : null;
+    List<String> normalized = new ArrayList<>();
+    for (String entry : raw) {
+      if (entry == null) {
+        continue;
+      }
+      String trimmed = entry.trim();
+      if (trimmed.isEmpty()) {
+        continue;
+      }
+      byte[] bytes;
+      InetAddress addr;
+      try {
+        bytes = CidrBlock.parseIpLiteralBytes(trimmed);
+        addr = InetAddress.getByAddress(bytes);
+      } catch (IllegalArgumentException | UnknownHostException ex) {
+        throw new IllegalArgumentException(
+            "Configured DNS server must be a valid IP literal: " + trimmed, ex);
+      }
+      if (policy != null && !policy.isEligibleDestination(addr)) {
+        throw new IllegalArgumentException(
+            "Public DNS server IP is not globally reachable: " + trimmed);
+      }
+      normalized.add(trimmed);
+    }
+    return List.copyOf(normalized);
   }
 
   public void validateAgainstLease(Duration leaseDuration) {

@@ -2,7 +2,10 @@ package dev.vouchwire.api.shared.security;
 
 import dev.vouchwire.api.session.SessionAuthenticationFilter;
 import dev.vouchwire.api.shared.api.CanonicalErrorWriter;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.boot.web.context.WebServerInitializedEvent;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -14,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * Stateless browser-session security (ADR-0005). Sessions live in the database behind an HttpOnly
@@ -29,11 +33,17 @@ public class SecurityConfig {
   }
 
   @Bean
+  public ManagementPrometheusRequestMatcher managementPrometheusRequestMatcher() {
+    return new ManagementPrometheusRequestMatcher();
+  }
+
+  @Bean
   public SecurityFilterChain securityFilterChain(
       HttpSecurity http,
       SessionAuthenticationFilter sessionAuthenticationFilter,
       CanonicalErrorWriter canonicalErrorWriter,
-      AuthProperties authProperties)
+      AuthProperties authProperties,
+      ManagementPrometheusRequestMatcher managementPrometheusRequestMatcher)
       throws Exception {
     CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
     csrfRepository.setCookieCustomizer(
@@ -58,6 +68,8 @@ public class SecurityConfig {
                         "/api/v1/auth/login",
                         "/api/v1/auth/csrf",
                         "/api/v1/events")
+                    .permitAll()
+                    .requestMatchers(managementPrometheusRequestMatcher)
                     .permitAll()
                     .anyRequest()
                     .authenticated())
@@ -94,5 +106,37 @@ public class SecurityConfig {
         new FilterRegistrationBean<>(sessionAuthenticationFilter);
     registration.setEnabled(false);
     return registration;
+  }
+
+  /**
+   * Permits unauthenticated {@code /actuator/prometheus} scraping only when a separate management
+   * server port is active and the request arrives on that management port, never on the main API
+   * port.
+   */
+  static final class ManagementPrometheusRequestMatcher
+      implements RequestMatcher, ApplicationListener<WebServerInitializedEvent> {
+
+    private volatile int mainPort = -1;
+    private volatile int managementPort = -1;
+
+    @Override
+    public void onApplicationEvent(WebServerInitializedEvent event) {
+      String namespace = event.getApplicationContext().getServerNamespace();
+      int port = event.getWebServer().getPort();
+      if ("management".equals(namespace)) {
+        this.managementPort = port;
+      } else if (namespace == null) {
+        this.mainPort = port;
+      }
+    }
+
+    @Override
+    public boolean matches(HttpServletRequest request) {
+      int mgmtPort = this.managementPort;
+      return mgmtPort > 0
+          && mgmtPort != this.mainPort
+          && request.getLocalPort() == mgmtPort
+          && "/actuator/prometheus".equals(request.getRequestURI());
+    }
   }
 }

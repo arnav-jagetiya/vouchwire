@@ -92,6 +92,14 @@ public final class IpAddressPolicy {
     return DEFAULT_INSTANCE;
   }
 
+  static List<CidrBlock> conservativeIpv4ExclusionCidrs() {
+    return CONSERVATIVE_IPV4_EXCLUSIONS.stream().map(ConservativeBlock::cidr).toList();
+  }
+
+  static List<CidrBlock> conservativeIpv6ExclusionCidrs() {
+    return CONSERVATIVE_IPV6_EXCLUSIONS.stream().map(ConservativeBlock::cidr).toList();
+  }
+
   public static IpAddressPolicy loadFromClasspath() {
     ClassLoader loader = IpAddressPolicy.class.getClassLoader();
     try (Reader v4Alloc = openResource(loader, IPV4_SPACE_RESOURCE);

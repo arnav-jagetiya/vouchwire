@@ -1,0 +1,61 @@
+groups:
+  - name: vouchwire-production-alerts
+    rules:
+      - alert: VouchwireApiDown
+        expr: up{job="vouchwire-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vouchwire API metrics target is unreachable"
+          description: "Prometheus cannot scrape vouchwire-api on api:8081 for more than 1 minute."
+
+      - alert: VouchwireWorkerDown
+        expr: up{job="vouchwire-delivery-worker"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vouchwire delivery-worker metrics target is unreachable"
+          description: "Prometheus cannot scrape vouchwire-delivery-worker on delivery-worker:8081 for more than 1 minute."
+
+      - alert: WorkerHeartbeatStale
+        expr: (time() - vouchwire_worker_heartbeat_timestamp_seconds) > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Delivery worker polling heartbeat is stale"
+          description: "Delivery worker dispatch loop has not recorded a poll heartbeat in over 60 seconds."
+
+      - alert: OldestPendingLagHigh
+        expr: vouchwire_oldest_pending_age_seconds > 120
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Oldest pending webhook delivery lag exceeds 120s"
+          description: "Overdue PENDING deliveries have waited longer than 120 seconds for 5 minutes."
+
+      - alert: ApiErrorRateHigh
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="vouchwire-api",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count{job="vouchwire-api"}[5m])), 0.001)
+          ) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vouchwire API 5xx error rate exceeds 1%"
+          description: "More than 1% of API HTTP requests returned 5xx over the last 5 minutes."
+
+      - alert: SsrfBlockedSpike
+        expr: increase(vouchwire_worker_ssrf_blocked_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated SSRF destination blocks in delivery-worker"
+          description: "More than 10 outbound delivery attempts were blocked by SSRF policy in 5 minutes."

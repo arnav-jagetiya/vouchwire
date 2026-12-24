@@ -1,0 +1,12 @@
+vouchwire:
+  delivery:
+    http:
+      require-explicit-dns-servers: true
+      public-dns-servers: ${VOUCHWIRE_PUBLIC_DNS_SERVERS:}
+      private-dns-servers: ${VOUCHWIRE_PRIVATE_DNS_SERVERS:}
+    worker:
+      enabled: ${DELIVERY_WORKER_ENABLED:true}
+    ops:
+      enabled: true
+      bind-address: ${DELIVERY_WORKER_OPS_BIND_ADDRESS:}
+      port: ${DELIVERY_WORKER_OPS_PORT:8081}

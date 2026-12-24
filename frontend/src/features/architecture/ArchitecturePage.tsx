@@ -56,7 +56,7 @@ export default function ArchitecturePage() {
         actions={
           <a
             className="button button-quiet"
-            href="https://github.com/arnav-jagetiya/nexora"
+            href="https://github.com/arnav-jagetiya/vouchwire"
             target="_blank"
             rel="noreferrer"
           >

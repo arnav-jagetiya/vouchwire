@@ -3,7 +3,7 @@
 ## 1. Project identity and tier
 
 - **Project:** Vouchwire (formerly NEXORA prior to B3; Flagship Project 02)
-- **Repository:** https://github.com/arnav-jagetiya/nexora.git (rename checklist prepared in [github-repository-rename-checklist.md](../development/github-repository-rename-checklist.md))
+- **Repository:** https://github.com/arnav-jagetiya/vouchwire.git (renamed from `arnav-jagetiya/nexora`; checklist in [github-repository-rename-checklist.md](../development/github-repository-rename-checklist.md))
 - **Current implemented stage:** B0.1–B0.4 + B1–B4 + Signal Loom II + Batch A/B/C + Reset 06 M1–M5 + M7.1 (`v0.1.0` pre-release local verified; never production-deployed)
 - **Environment target:** Local Development & CI verification; no production go-live claim without deployment egress controls and operational readiness gates
 - **Selected tier:** **Tier 3 — Enterprise-Grade**

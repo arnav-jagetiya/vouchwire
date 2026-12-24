@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "repository": "arnav-jagetiya/nexora",
+  "repository": "arnav-jagetiya/vouchwire",
   "productionPosture": {
     "status": "NOT_DEPLOYED",
     "summary": "Local verification and sandboxed Compose stacks do not establish production readiness or authorize go-live.",

@@ -1,5 +1,9 @@
 package dev.vouchwire.worker.delivery;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
@@ -55,6 +59,9 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
   private final AtomicLong interruptedCount = new AtomicLong(0);
   private final AtomicLong finaliseErrorCount = new AtomicLong(0);
   private final AtomicLong reapedCount = new AtomicLong(0);
+  private final AtomicLong lastPollEpochMillis = new AtomicLong(0);
+  private final MeterRegistry meterRegistry;
+  private final Counter ssrfBlockedCounter;
 
   private Semaphore permits;
   private ExecutorService executionPool;
@@ -67,6 +74,16 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
       DeliveryFinaliser finaliser,
       DeliveryReaper reaper,
       DeliveryWorkerProperties properties) {
+    this(claimService, executor, finaliser, reaper, properties, null);
+  }
+
+  public DeliveryWorkerCoordinator(
+      DeliveryClaimService claimService,
+      DeliveryExecutor executor,
+      DeliveryFinaliser finaliser,
+      DeliveryReaper reaper,
+      DeliveryWorkerProperties properties,
+      MeterRegistry meterRegistry) {
     this.claimService = Objects.requireNonNull(claimService, "claimService");
     this.finaliser = Objects.requireNonNull(finaliser, "finaliser");
     this.reaper = Objects.requireNonNull(reaper, "reaper");
@@ -77,6 +94,21 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
               + " outbound transport is not configured.");
     }
     this.executor = executor;
+    this.meterRegistry = meterRegistry;
+    if (meterRegistry != null) {
+      Gauge.builder(
+              "vouchwire_worker_heartbeat_timestamp_seconds",
+              lastPollEpochMillis,
+              v -> v.get() / 1000.0d)
+          .description("Epoch seconds of the most recent delivery worker poll iteration")
+          .register(meterRegistry);
+      this.ssrfBlockedCounter =
+          Counter.builder("vouchwire_worker_ssrf_blocked_total")
+              .description("Total outbound deliveries blocked by SSRF policy")
+              .register(meterRegistry);
+    } else {
+      this.ssrfBlockedCounter = null;
+    }
   }
 
   @Override
@@ -218,9 +250,26 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
         inFlight.get());
   }
 
+  public long lastPollEpochMillis() {
+    return lastPollEpochMillis.get();
+  }
+
+  public boolean isDispatcherHealthy(Duration maxStale) {
+    if (!running.get()) {
+      return false;
+    }
+    Thread dispatcher = this.dispatcherThread;
+    if (dispatcher == null || !dispatcher.isAlive()) {
+      return false;
+    }
+    long last = lastPollEpochMillis.get();
+    return last > 0 && (System.currentTimeMillis() - last) <= maxStale.toMillis();
+  }
+
   private void dispatchLoop() {
     long pollMillis = properties.pollInterval().toMillis();
     while (running.get() && !Thread.currentThread().isInterrupted()) {
+      lastPollEpochMillis.set(System.currentTimeMillis());
       boolean acquired;
       try {
         acquired = permits.tryAcquire(pollMillis, TimeUnit.MILLISECONDS);
@@ -338,6 +387,24 @@ public final class DeliveryWorkerCoordinator implements SmartLifecycle {
 
       try {
         DeliveryFinaliser.Result finaliseResult = finaliser.finalise(delivery, result);
+        if (meterRegistry != null) {
+          String outcomeTag =
+              finaliseResult == DeliveryFinaliser.Result.LATE_SEND
+                  ? "LATE_SEND"
+                  : (result.success() ? "SUCCEEDED" : "FAILED");
+          String errorCatTag = result.errorCategory() != null ? result.errorCategory() : "NONE";
+          meterRegistry
+              .counter(
+                  "vouchwire_worker_deliveries_total",
+                  "outcome",
+                  outcomeTag,
+                  "error_category",
+                  errorCatTag)
+              .increment();
+          if ("SSRF_BLOCKED".equals(result.errorCategory()) && ssrfBlockedCounter != null) {
+            ssrfBlockedCounter.increment();
+          }
+        }
         if (finaliseResult == DeliveryFinaliser.Result.LATE_SEND) {
           lateSendCount.incrementAndGet();
           log.atWarn()

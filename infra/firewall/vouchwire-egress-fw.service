@@ -1,0 +1,16 @@
+[Unit]
+Description=Vouchwire Delivery Worker Egress Firewall (DOCKER-USER)
+Documentation=file:///opt/vouchwire/docs/operations/egress-firewall.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/opt/vouchwire/.env.prod
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do docker network ls --format "{{.Name}}" | grep -qE "(^|_)worker-egress-net$" && exit 0; sleep 1; done; exit 1'
+ExecStart=/opt/vouchwire/infra/firewall/vouchwire-egress.sh apply
+ExecStop=/opt/vouchwire/infra/firewall/vouchwire-egress.sh --remove
+
+[Install]
+WantedBy=multi-user.target
