@@ -187,26 +187,48 @@ export function HourlyBucketsVisualization({
     >
       <div className="telemetry-chart-shell">
         <svg
-          viewBox="0 0 720 138"
+          viewBox="0 0 720 148"
           className="telemetry-bars-svg"
           role="img"
           aria-label={`${title}: 24 contiguous UTC-hour stacked outcome bars summing to ${bucketSum} deliveries`}
         >
-          <line x1="16" y1="110" x2="704" y2="110" stroke="var(--chart-axis)" strokeWidth="1" />
+          <text x="16" y="16" fill="var(--text-faint)" fontSize="10" fontFamily="var(--font-mono)">
+            Peak {maxTotal.toLocaleString('en-US')}/h
+          </text>
+          <text
+            x="704"
+            y="16"
+            textAnchor="end"
+            fill="var(--text-faint)"
+            fontSize="10"
+            fontFamily="var(--font-mono)"
+          >
+            {bucketSum.toLocaleString('en-US')} total in 24h UTC grid
+          </text>
           <line
             x1="16"
-            y1="22"
+            y1="26"
             x2="704"
-            y2="22"
+            y2="26"
             stroke="var(--chart-grid)"
             strokeWidth="1"
             strokeDasharray="3 4"
           />
+          <line
+            x1="16"
+            y1="68"
+            x2="704"
+            y2="68"
+            stroke="var(--chart-grid)"
+            strokeWidth="1"
+            strokeDasharray="2 5"
+          />
+          <line x1="16" y1="112" x2="704" y2="112" stroke="var(--chart-axis)" strokeWidth="1" />
           {validBuckets.map((bucket, idx) => {
             const slotWidth = 28.5;
             const x = 18 + idx * slotWidth;
             const barWidth = 19;
-            const chartHeight = 86;
+            const chartHeight = 84;
             const total = bucket.succeeded + bucket.inFlight + bucket.pending + bucket.failed;
             const scale = (n: number) =>
               n === 0 ? 0 : Math.max(2, Math.round((n / maxTotal) * chartHeight));
@@ -216,7 +238,7 @@ export function HourlyBucketsVisualization({
             const hPending = scale(bucket.pending);
             const hFail = scale(bucket.failed);
 
-            let yCursor = 110;
+            let yCursor = 112;
             const yOk = yCursor - hOk;
             yCursor = yOk;
             const yFlight = yCursor - hFlight;
@@ -229,25 +251,40 @@ export function HourlyBucketsVisualization({
             const showTick = idx === 0 || idx === 6 || idx === 12 || idx === 18 || idx === 23;
 
             return (
-              <g key={bucket.bucketStart}>
+              <g
+                key={bucket.bucketStart}
+                className="telemetry-bar-slot"
+                onClick={() => setSelectedIndex(idx)}
+              >
                 {isSelected ? (
-                  <rect
-                    x={x - 3}
-                    y="16"
-                    width={barWidth + 6}
-                    height="94"
-                    rx="2"
-                    fill="color-mix(in srgb, var(--chart-highlight) 12%, transparent)"
-                    stroke="var(--chart-highlight)"
-                    strokeWidth="1"
-                  />
+                  <>
+                    <line
+                      x1={x + barWidth / 2}
+                      y1="22"
+                      x2={x + barWidth / 2}
+                      y2="116"
+                      stroke="var(--chart-highlight)"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                    />
+                    <rect
+                      x={x - 3}
+                      y="22"
+                      width={barWidth + 6}
+                      height="90"
+                      rx="2"
+                      fill="color-mix(in srgb, var(--chart-highlight) 12%, transparent)"
+                      stroke="var(--chart-highlight)"
+                      strokeWidth="1"
+                    />
+                  </>
                 ) : null}
                 {total === 0 ? (
                   <line
                     x1={x}
-                    y1="109"
+                    y1="111"
                     x2={x + barWidth}
-                    y2="109"
+                    y2="111"
                     stroke="var(--border-hairline)"
                     strokeWidth="2"
                   />
@@ -283,16 +320,27 @@ export function HourlyBucketsVisualization({
                   />
                 ) : null}
                 {showTick ? (
-                  <text
-                    x={x + barWidth / 2}
-                    y="128"
-                    textAnchor="middle"
-                    fill="var(--text-secondary)"
-                    fontSize="10"
-                    fontFamily="var(--font-mono)"
-                  >
-                    {formatUtcHourShort(bucket.bucketStart)}
-                  </text>
+                  <>
+                    <line
+                      x1={x + barWidth / 2}
+                      y1="112"
+                      x2={x + barWidth / 2}
+                      y2="117"
+                      stroke="var(--chart-axis)"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={x + barWidth / 2}
+                      y="132"
+                      textAnchor={idx === 0 ? 'start' : idx === 23 ? 'end' : 'middle'}
+                      fill={isSelected ? 'var(--text-primary)' : 'var(--text-secondary)'}
+                      fontSize="10"
+                      fontFamily="var(--font-mono)"
+                      fontWeight={isSelected ? '600' : '400'}
+                    >
+                      {formatUtcHourShort(bucket.bucketStart)}
+                    </text>
+                  </>
                 ) : null}
               </g>
             );
@@ -320,14 +368,22 @@ export function HourlyBucketsVisualization({
 
         {inspected ? (
           <div className="telemetry-bucket-readout tabular-nums" aria-live="polite">
-            <TechnicalLabel tone="signal">Selected Bucket</TechnicalLabel>
-            <MonospaceValue as="time" dateTime={inspected.bucketStart}>
-              {inspected.bucketStart}
-            </MonospaceValue>
-            <span className="meta-pill">Succeeded: {inspected.succeeded}</span>
-            <span className="meta-pill">In Flight: {inspected.inFlight}</span>
-            <span className="meta-pill">Pending: {inspected.pending}</span>
-            <span className="meta-pill">Failed: {inspected.failed}</span>
+            <div className="telemetry-bucket-stamp">
+              <TechnicalLabel tone="signal">Selected Bucket</TechnicalLabel>
+              <MonospaceValue as="time" dateTime={inspected.bucketStart}>
+                {inspected.bucketStart}
+              </MonospaceValue>
+            </div>
+            <div className="telemetry-bucket-metrics">
+              <span className="meta-pill">Succeeded: {inspected.succeeded}</span>
+              <span className="meta-pill">In Flight: {inspected.inFlight}</span>
+              <span className="meta-pill">Pending: {inspected.pending}</span>
+              <span className="meta-pill">Failed: {inspected.failed}</span>
+              <span className="meta-pill">
+                Total:{' '}
+                {inspected.succeeded + inspected.inFlight + inspected.pending + inspected.failed}
+              </span>
+            </div>
           </div>
         ) : null}
       </div>

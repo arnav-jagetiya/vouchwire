@@ -921,14 +921,20 @@ export function ApplicationPage({ user }: { user: UserDto }) {
         <Link to={`/workspaces/${workspaceId}`} className="text-link">
           <ArrowLeft size={14} aria-hidden="true" /> Workspace
         </Link>
-        <span className="meta-pill">Role: {myRole ?? 'NONE'}</span>
+        <div className="console-back-badges">
+          <SignalStatus
+            status={application.enabled ? 'succeeded' : 'abandoned'}
+            label={application.enabled ? 'Application Enabled' : 'Application Disabled'}
+            compact
+          />
+          <span className="meta-pill">Role: {myRole ?? 'NONE'}</span>
+        </div>
       </div>
 
       <PageHeader
         eyebrow="APPLICATION OPERATIONS CONSOLE"
         title={application.name}
         description={`Slug "${application.slug}" — Manage outbound webhook endpoints, signing secrets, API keys, and audit history.`}
-        marker="03"
         actions={
           <>
             <Link
@@ -968,7 +974,6 @@ export function ApplicationPage({ user }: { user: UserDto }) {
           as="section"
           tone="plane"
           density="standard"
-          accentEdge
           className="console-telemetry-band"
           ariaLabel="Application 24-hour telemetry"
         >
@@ -1038,7 +1043,25 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                       </InstrumentSurface>
                     ) : (
                       <>
-                        <h2 className="sr-only">Configured Endpoints</h2>
+                        <div className="endpoint-ledger-head">
+                          <h2 className="panel-title">Configured Endpoints</h2>
+                          <div className="endpoint-ledger-summary tabular-nums">
+                            <span className="meta-pill">{endpoints.length} total</span>
+                            <span className="meta-pill">
+                              {endpoints.filter((ep) => ep.status === 'ACTIVE').length} active
+                            </span>
+                            {endpoints.some((ep) => ep.status === 'PAUSED') ? (
+                              <span className="meta-pill">
+                                {endpoints.filter((ep) => ep.status === 'PAUSED').length} paused
+                              </span>
+                            ) : null}
+                            {endpoints.some((ep) => ep.status === 'DISABLED') ? (
+                              <span className="meta-pill">
+                                {endpoints.filter((ep) => ep.status === 'DISABLED').length} disabled
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                         <ul className="endpoint-list">
                           {endpoints.map((ep) => {
                             const disableNote = describeDisableReason(ep.disabledReason);
@@ -1453,6 +1476,18 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                         />
                         Has deliveries only
                       </label>
+                      {eventsSearch || eventsDeliveredOnly ? (
+                        <button
+                          type="button"
+                          className="button button-small button-outline"
+                          onClick={() => {
+                            setEventsSearch('');
+                            setEventsDeliveredOnly(false);
+                          }}
+                        >
+                          Reset
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -1665,6 +1700,29 @@ export function ApplicationPage({ user }: { user: UserDto }) {
                       </p>
                     </div>
                     <div className="audit-filter-group">
+                      <div
+                        className="audit-quick-chips"
+                        role="group"
+                        aria-label="Quick audit filters"
+                      >
+                        {[
+                          { label: 'All', value: '' },
+                          { label: 'Endpoints', value: 'endpoint.' },
+                          { label: 'Secrets', value: 'endpoint.secret.' },
+                          { label: 'API Keys', value: 'api_key.' },
+                          { label: 'Deliveries', value: 'delivery.' },
+                        ].map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            className={`filter-chip ${auditActionFilter === preset.value ? 'filter-chip--active' : ''}`}
+                            aria-pressed={auditActionFilter === preset.value}
+                            onClick={() => setAuditActionFilter(preset.value)}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
                       <label htmlFor="audit-action-filter" className="sr-only">
                         Filter by action
                       </label>

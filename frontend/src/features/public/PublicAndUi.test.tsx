@@ -80,7 +80,7 @@ describe('UI primitives and public routes', () => {
     expect(screen.getByText('Second panel body')).toBeInTheDocument();
   });
 
-  it('renders LandingPage Signal Workbench, Reliability Ledger, and Preview Fixtures without network calls', async () => {
+  it('renders Reset 06 LandingPage seven sections and interactive controls without network calls', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
@@ -99,72 +99,85 @@ describe('UI primitives and public routes', () => {
       }),
     ).toBeInTheDocument();
 
-    // Hero optical signal region toggles canonical evt_invoice_9921 and isolated SSRF paths cleanly
-    const heroSignalRegion = screen.getByRole('region', {
-      name: /Simulated Fixture/i,
-    });
+    // EditorialIndexRail: all 5 scenarios + keyboard navigation + EventFolio sync
+    const rail = screen.getByRole('tablist', { name: 'Select webhook scenario' });
+    const fencedTab = within(rail).getByRole('tab', { name: /01\s*Fenced recovery/i });
+    const cleanTab = within(rail).getByRole('tab', { name: /02\s*Clean delivery/i });
+    const backoffTab = within(rail).getByRole('tab', { name: /03\s*429 backoff/i });
+    const ssrfTab = within(rail).getByRole('tab', { name: /04\s*SSRF blocked/i });
+    const replayTab = within(rail).getByRole('tab', { name: /05\s*Replay D1/i });
+
+    expect(fencedTab).toHaveAttribute('aria-selected', 'true');
+    const folio = screen.getByRole('tabpanel');
+    expect(within(folio).getByText(/evt_invoice_9921 -> dlv_01JFM99210/)).toBeInTheDocument();
+    expect(within(folio).getByText(/FENCED · LATE_SEND/)).toBeInTheDocument();
+
+    fencedTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cleanTab).toHaveAttribute('aria-selected', 'true');
+    expect(cleanTab).toHaveFocus();
+
+    await user.keyboard('{End}');
+    expect(replayTab).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByRole('tabpanel')).getByText(/CHILD D1 · 200 OK/)).toBeInTheDocument();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(ssrfTab).toHaveAttribute('aria-selected', 'true');
     expect(
-      within(heroSignalRegion).getByText(/evt_invoice_9921 -> dlv_01JFM99210/),
-    ).toBeInTheDocument();
-    await user.click(
-      within(heroSignalRegion).getByRole('button', { name: /169\.254 · SSRF Gate/i }),
-    );
-    expect(
-      within(heroSignalRegion).getByText(/evt_ssrf_probe_09 -> dlv_01JFMS009/),
-    ).toBeInTheDocument();
-    await user.click(within(heroSignalRegion).getByRole('button', { name: /200 · Pinned TLS/i }));
-
-    // Signal Workbench scenarios update pipeline, explanation, and wire cleanly without fetch()
-    const workbench = screen.getByRole('region', { name: 'Public Live Signal Workbench' });
-    expect(within(workbench).getByText(/Client-Side Simulation Only/i)).toBeInTheDocument();
-    expect(within(workbench).getByText(/msg_01JFM99210/)).toBeInTheDocument();
-    await user.click(within(workbench).getByRole('button', { name: '169.254.169.254 SSRF Block' }));
-    expect(within(workbench).getByText(/SSRF_BLOCKED/)).toBeInTheDocument();
-    expect(within(workbench).getByText(/REVALIDATION_REQUIRED/)).toBeInTheDocument();
-
-    await user.click(within(workbench).getByRole('button', { name: 'Lease Reaper -> LATE_SEND' }));
-    expect(within(workbench).getByText(/LATE_SEND \(fenced\)/)).toBeInTheDocument();
-    expect(within(workbench).getAllByText(/14:02:00\.000Z/).length).toBeGreaterThanOrEqual(1);
-    expect(within(workbench).getAllByText(/14:02:00\.051Z/).length).toBeGreaterThanOrEqual(1);
-    expect(within(workbench).getByText(/seeded LATE_SEND latency 65,000 ms/i)).toBeInTheDocument();
-
-    await user.click(within(workbench).getByRole('button', { name: 'Dual-secret rotation' }));
-    expect(within(workbench).getByText(/Secret rotation \(dual v1\)/i)).toBeInTheDocument();
-
-    // Editorial Reliability Ledger chapter selection switches diagram caption/stage
-    await user.click(
-      screen.getByRole('button', { name: /Positive IANA Allocation \+ TLS Pinning/i }),
-    );
-    expect(
-      screen.getByRole('img', { name: /Positive IANA Allocation and TLS Pinning diagram/i }),
+      within(screen.getByRole('tabpanel')).getByText(/SSRF_BLOCKED · 0 B SENT/),
     ).toBeInTheDocument();
 
-    // Product Previews explicitly disclose Preview Fixture, distinguish Claim v2 from completion, and render all 24 chronological UTC buckets
-    expect(screen.getByText('14:02:00.000Z')).toBeInTheDocument();
+    await user.click(backoffTab);
+    expect(
+      within(screen.getByRole('tabpanel')).getByText(/429 BACKOFF · \+30s/),
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Home}');
+    expect(fencedTab).toHaveAttribute('aria-selected', 'true');
+
+    // Claim & wire progressive disclosure
+    const detailToggle = screen.getByRole('button', { name: /Inspect claim & wire details/i });
+    expect(detailToggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(detailToggle);
+    expect(detailToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByText(/Claim #2 \(claim_version=2\) acquired at 14:02:00\.000Z/),
+    ).toBeVisible();
+
+    // Section 3: Fenced Recovery Chronology
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'How fenced recovery prevents stale delivery writes.',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('14:00:00.000Z')).toBeInTheDocument();
+    expect(screen.getByText('14:01:00.000Z')).toBeInTheDocument();
     expect(screen.getByText('14:02:00.051Z')).toBeInTheDocument();
-    expect(screen.getByText(/Worker B Claim v2 \(CLAIM_RESULT\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Claim v2 SUCCEEDED HTTP 200 \(seeded 51 ms\)/i)).toBeInTheDocument();
-    const expectedFixtureTotal = PREVIEW_HOURLY_BUCKETS_24H.reduce(
-      (sum, b) => sum + b.succeeded + b.pending + b.inFlight + b.failed,
-      0,
-    ).toLocaleString('en-US');
-    expect(screen.getAllByText('Preview Fixture').length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText(expectedFixtureTotal)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Inspect data table' }));
-    const table = screen.getByRole('table', { name: 'Preview Fixture 24h UTC sample buckets' });
-    expect(table).toBeInTheDocument();
-    expect(within(table).getAllByRole('row')).toHaveLength(25); // 1 header + 24 UTC hour rows
-    expect(within(table).getByText('2026-12-14T14:00:00Z')).toBeInTheDocument();
-    expect(within(table).getByText('2026-12-15T13:00:00Z')).toBeInTheDocument();
 
-    // Live Workbench wire panel renders real WebCrypto space-delimited dual v1 signatures without dispatch
-    await waitFor(() =>
-      expect(
-        within(workbench).getByText(/webhook-signature:\s+v1,[A-Za-z0-9+/]+ v1,[A-Za-z0-9+/]+/),
-      ).toBeInTheDocument(),
-    );
+    // Section 4: Pre-socket egress protection & Replay lineage D0 -> D1
+    await user.click(screen.getByRole('button', { name: 'Probe 93.184.216.34' }));
     expect(
-      within(workbench).getByText(/Simulated browser signature only \(no webhook is dispatched\)/i),
+      screen.getByText(/93\.184\.216\.34 -> PUBLIC IP VERIFIED · PINNED TLS 1\.3/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Probe 169.254.169.254' }));
+    expect(screen.getByText(/169\.254\.169\.254 -> SSRF_BLOCKED/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Simulate Replay D0 -> D1' }));
+    expect(
+      screen.getByText(/Replay simulated: Parent D0 history preserved untouched/),
+    ).toBeInTheDocument();
+
+    // Sections 5, 6, 7: Playground disclosure, provenance badges & closing CTA
+    expect(
+      screen.getAllByRole('link', { name: /Open Live Playground/i }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/WebCrypto Standard Webhooks signatures/i)).toBeInTheDocument();
+    expect(screen.getByText('POSTURE · NOT_DEPLOYED')).toBeInTheDocument();
+    expect(screen.getByText('VERIFICATION · COMMIT-PINNED')).toBeInTheDocument();
+    expect(screen.getByText('GUARANTEE · AT-LEAST-ONCE')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Deliver with proof, not guesswork.' }),
     ).toBeInTheDocument();
 
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -245,10 +258,11 @@ describe('UI primitives and public routes', () => {
     expect(await verifyWithSecret(SANDBOX_ACTIVE_SECRET, parts[1]!, canonicalInput)).toBe(false);
   });
 
-  it('discloses client-side simulation on PlaygroundPage and steps scenarios', async () => {
+  it('discloses client-side simulation on PlaygroundPage, supports 5 scenarios, stepwise prev/next/reset, and live eventType WebCrypto signing', async () => {
     const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
     renderWithTheme(
-      <MemoryRouter initialEntries={['/playground']}>
+      <MemoryRouter initialEntries={['/playground?scenario=429_503_backoff']}>
         <SessionContext.Provider value={anonymousSession}>
           <PlaygroundPage />
         </SessionContext.Provider>
@@ -256,9 +270,65 @@ describe('UI primitives and public routes', () => {
     );
 
     expect(screen.getByText(/Client-Side Simulation Only/i)).toBeInTheDocument();
+    expect(screen.getByText(/Simulated Fixture · Zero Live Secrets/i)).toBeInTheDocument();
+
+    // Deep-linked scenario 429/503 Backoff starts at Step 1 of 3
+    expect(screen.getByText('Step 1 / 3')).toBeInTheDocument();
+
+    // Verify all 5 scenario buttons are exposed
+    for (const label of [
+      '200 Pinned TLS',
+      '429/503 Backoff',
+      'HTTP 410 auto-disable',
+      '169.254.169.254 SSRF Block',
+      'Lease Reaper -> LATE_SEND',
+    ]) {
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    }
+
+    // Switch to HTTP 410 scenario, step forward, step back, and reset
     await user.click(screen.getByRole('button', { name: 'HTTP 410 auto-disable' }));
+    expect(screen.getByText('Step 1 / 2')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Step next transition' }));
-    await waitFor(() => expect(screen.getByText('ENDPOINT_DISABLED_HTTP_410')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getAllByText('ENDPOINT_DISABLED_HTTP_410').length).toBeGreaterThanOrEqual(1),
+    );
+    expect(screen.getByText('Step 2 / 2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Previous step' }));
+    expect(screen.getByText('Step 1 / 2')).toBeInTheDocument();
+
+    // Capture initial single signature and confirm live eventType edit changes signature & rotation adds dual v1
+    await waitFor(() =>
+      expect(screen.getByText(/webhook-signature:\s+v1,[A-Za-z0-9+/]+/)).toBeInTheDocument(),
+    );
+    const sigMatchInitial = screen
+      .getByText(/webhook-signature:\s+v1,[A-Za-z0-9+/]+/)
+      .textContent?.match(/webhook-signature:\s+(v1,[A-Za-z0-9+/]+)/)?.[1];
+    expect(sigMatchInitial).toBeTruthy();
+
+    const eventTypeInput = screen.getByLabelText(/Simulated eventType/i);
+    await user.clear(eventTypeInput);
+    await user.type(eventTypeInput, 'checkout.session.completed');
+
+    await waitFor(() => {
+      const updatedSig = screen
+        .getByText(/webhook-signature:\s+v1,[A-Za-z0-9+/]+/)
+        .textContent?.match(/webhook-signature:\s+(v1,[A-Za-z0-9+/]+)/)?.[1];
+      expect(updatedSig).toBeTruthy();
+      expect(updatedSig).not.toBe(sigMatchInitial);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Dual-secret rotation' }));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/webhook-signature:\s+v1,[A-Za-z0-9+/]+ v1,[A-Za-z0-9+/]+/),
+      ).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reset timeline' }));
+    expect(screen.getByLabelText(/Simulated eventType/i)).toHaveValue('order.created');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('filters guides dynamically in DocsPage', async () => {
@@ -463,13 +533,17 @@ describe('UI primitives and public routes', () => {
     const collapse = document.getElementById('public-header-menu')!;
     expect(collapse).toHaveClass('public-header-collapse--open');
     const nav = within(collapse).getByRole('navigation', { name: 'Public navigation' });
-    expect(within(nav).getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Architecture' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Playground' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Docs' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Documentation' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Evidence' })).toBeInTheDocument();
     expect(within(collapse).getByLabelText('Color theme')).toBeInTheDocument();
-    expect(within(collapse).getByLabelText('Color palette')).toBeInTheDocument();
+    expect(within(collapse).queryByLabelText('Color palette')).not.toBeInTheDocument();
     expect(within(collapse).getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
-    expect(within(collapse).getByRole('link', { name: 'Create account' })).toBeInTheDocument();
+    expect(
+      within(collapse).queryByRole('link', { name: 'Create account' }),
+    ).not.toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

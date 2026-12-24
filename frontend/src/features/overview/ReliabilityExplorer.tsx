@@ -187,9 +187,8 @@ export function ReliabilityExplorer({ workspace, applications, role }: Reliabili
   return (
     <InstrumentSurface
       as="section"
-      tone="rail"
+      tone="plane"
       density="standard"
-      accentEdge
       className="explorer-section"
       ariaLabel="Workflow and forensic explorer"
     >
@@ -302,6 +301,7 @@ export function ReliabilityExplorer({ workspace, applications, role }: Reliabili
 
           <div className="explorer-demo-head">
             <div>
+              <TechnicalLabel tone="faint">ISOLATED DEMO WORKSPACE BOUNDARY</TechnicalLabel>
               <h3>Forensic Scenarios &amp; Live Sandbox Triggers</h3>
               <p className="vw-field-help">
                 Discovered from live PostgreSQL records in <code>meridian-commerce-sandbox</code>{' '}

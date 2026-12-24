@@ -2,8 +2,186 @@ import { Fragment, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicLayout } from '../../components/PublicLayout';
 import { CodeFrame } from '../../components/ui/CodeFrame';
-import { StatusBadge } from '../../components/ui/StatusBadge';
+import { MonospaceValue } from '../../components/ui/MonospaceValue';
 import { DOC_GUIDES } from './docsData';
+
+function OrthographicEgressChamber() {
+  const [probeIp, setProbeIp] = useState<'169.254.169.254' | '93.184.216.34'>('169.254.169.254');
+  const blocked = probeIp === '169.254.169.254';
+  const roleColor = blocked ? 'var(--role-crimson)' : 'var(--role-emerald)';
+
+  return (
+    <section className="docs-chamber" aria-label="Interactive outbound boundary demonstration">
+      <div className="docs-chamber-head">
+        <div>
+          <p className="page-eyebrow">INTERACTIVE BOUNDARY PROBE</p>
+          <p style={{ color: roleColor }}>
+            <MonospaceValue as="span">
+              {blocked
+                ? `VERDICT: SSRF_BLOCKED (${probeIp}) · 0 B SENT`
+                : `VERDICT: PINNED PUBLIC IP (${probeIp}) · TLS 1.3 OK`}
+            </MonospaceValue>
+          </p>
+        </div>
+        <div className="docs-chamber-actions" role="group" aria-label="Select destination IP">
+          <button
+            type="button"
+            className={`vw-button vw-button--sm${blocked ? '' : ' vw-button--ghost'}`}
+            aria-pressed={blocked}
+            onClick={() => setProbeIp('169.254.169.254')}
+          >
+            169.254.169.254
+          </button>
+          <button
+            type="button"
+            className={`vw-button vw-button--sm${!blocked ? '' : ' vw-button--ghost'}`}
+            aria-pressed={!blocked}
+            onClick={() => setProbeIp('93.184.216.34')}
+          >
+            93.184.216.34
+          </button>
+        </div>
+      </div>
+
+      <svg
+        viewBox="0 0 600 220"
+        className="docs-chamber-svg"
+        role="img"
+        aria-label={`Outbound egress wireframe diagram for ${probeIp}`}
+      >
+        <line
+          x1="155"
+          y1="96"
+          x2={blocked ? 220 : 415}
+          y2="96"
+          stroke={roleColor}
+          strokeWidth="2.5"
+        />
+        {blocked ? (
+          <path
+            d="M 290 140 L 290 178 L 415 178"
+            fill="none"
+            stroke="var(--role-crimson)"
+            strokeWidth="2.2"
+            strokeDasharray="5 4"
+          />
+        ) : null}
+        <rect
+          x="20"
+          y="54"
+          width="135"
+          height="82"
+          fill="var(--bg-surface)"
+          stroke="var(--role-cyan)"
+          strokeWidth="1.8"
+        />
+        <text
+          x="87"
+          y="91"
+          textAnchor="middle"
+          fill="var(--text-primary)"
+          fontFamily="monospace"
+          fontSize="11"
+          fontWeight="700"
+        >
+          01 DNS RESOLVE
+        </text>
+        <text
+          x="87"
+          y="109"
+          textAnchor="middle"
+          fill="var(--role-cyan)"
+          fontFamily="monospace"
+          fontSize="10"
+        >
+          {probeIp}
+        </text>
+
+        <rect
+          x="215"
+          y="54"
+          width="150"
+          height="82"
+          fill="var(--bg-surface)"
+          stroke={roleColor}
+          strokeWidth="2"
+        />
+        <text
+          x="290"
+          y="91"
+          textAnchor="middle"
+          fill="var(--text-primary)"
+          fontFamily="monospace"
+          fontSize="11"
+          fontWeight="700"
+        >
+          02 IANA ALLOWLIST
+        </text>
+        <text
+          x="290"
+          y="109"
+          textAnchor="middle"
+          fill={roleColor}
+          fontFamily="monospace"
+          fontSize="10"
+        >
+          {blocked ? 'DENY LINK-LOCAL' : 'ALLOW PUBLIC'}
+        </text>
+
+        <rect
+          x="415"
+          y="54"
+          width="150"
+          height="82"
+          fill="var(--bg-surface)"
+          stroke={blocked ? 'var(--border-subtle)' : 'var(--role-emerald)'}
+          strokeWidth="1.8"
+        />
+        <text
+          x="490"
+          y="91"
+          textAnchor="middle"
+          fill="var(--text-primary)"
+          fontFamily="monospace"
+          fontSize="11"
+          fontWeight="700"
+        >
+          03 PINNED TLS
+        </text>
+        <text
+          x="490"
+          y="109"
+          textAnchor="middle"
+          fill={blocked ? 'var(--text-faint)' : 'var(--role-emerald)'}
+          fontFamily="monospace"
+          fontSize="10"
+        >
+          {blocked ? 'NEVER OPENED' : 'SNI PINNED'}
+        </text>
+
+        <rect
+          x="415"
+          y="156"
+          width="150"
+          height="44"
+          fill="var(--bg-surface)"
+          stroke={blocked ? 'var(--role-crimson)' : 'var(--border-subtle)'}
+          strokeWidth="1.6"
+        />
+        <text
+          x="490"
+          y="182"
+          textAnchor="middle"
+          fill={blocked ? 'var(--role-crimson)' : 'var(--text-faint)'}
+          fontFamily="monospace"
+          fontSize="10.5"
+        >
+          {blocked ? '0 B TRAP · DISABLED' : '0 B TRAP · STANDBY'}
+        </text>
+      </svg>
+    </section>
+  );
+}
 
 function renderInlineCode(text: string) {
   const parts = text.split(/(`[^`]+`)/g);
@@ -89,13 +267,14 @@ export default function DocsPage() {
           <header className="page-header-copy">
             <div className="panel-head-inline">
               <p className="page-eyebrow">{activeGuide.category}</p>
-              <StatusBadge tone="neutral">B4 Reference</StatusBadge>
             </div>
             <h1 id="page-title" tabIndex={-1}>
               {activeGuide.title}
             </h1>
             <p className="page-subtitle">{activeGuide.summary}</p>
           </header>
+
+          <OrthographicEgressChamber />
 
           {activeGuide.sections.map((section) => (
             <section key={section.id} id={section.id} aria-labelledby={`heading-${section.id}`}>

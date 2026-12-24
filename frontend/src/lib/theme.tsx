@@ -1,22 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { ThemeContext } from './theme-context';
-import type { Palette, ResolvedTheme, ThemePreference } from './theme-context';
+import type { ResolvedTheme, ThemePreference } from './theme-context';
 
 const THEME_STORAGE_KEY = 'vouchwire-theme';
-const PALETTE_STORAGE_KEY = 'vouchwire-palette';
+const LEGACY_PALETTE_STORAGE_KEY = 'vouchwire-palette';
 
-const groundCanvas: Record<Palette, Record<ResolvedTheme, string>> = {
-  abyssal: { dark: '#080a16', light: '#f6f7fc' },
-  glacier: { dark: '#061019', light: '#f3f9fc' },
+const groundCanvas: Record<ResolvedTheme, string> = {
+  dark: '#0D0E11',
+  light: '#F5F3EE',
 };
 
 function isThemePreference(value: string | null): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
-}
-
-function isPalette(value: string | null): value is Palette {
-  return value === 'abyssal' || value === 'glacier';
 }
 
 function readStoredPreference(): ThemePreference {
@@ -28,12 +24,11 @@ function readStoredPreference(): ThemePreference {
   }
 }
 
-function readStoredPalette(): Palette {
+function cleanupLegacyPaletteStorage(): void {
   try {
-    const value = window.localStorage.getItem(PALETTE_STORAGE_KEY);
-    return isPalette(value) ? value : 'abyssal';
+    window.localStorage.removeItem(LEGACY_PALETTE_STORAGE_KEY);
   } catch {
-    return 'abyssal';
+    // Storage cleanup is best-effort when storage is unavailable or restricted.
   }
 }
 
@@ -43,9 +38,12 @@ function readSystemTheme(): ResolvedTheme {
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
-  const [palette, setPaletteState] = useState<Palette>(readStoredPalette);
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(readSystemTheme);
   const resolvedTheme = preference === 'system' ? systemTheme : preference;
+
+  useEffect(() => {
+    cleanupLegacyPaletteStorage();
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -58,12 +56,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
-    root.dataset.palette = palette;
+    delete root.dataset.palette;
     root.style.colorScheme = resolvedTheme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', groundCanvas[palette][resolvedTheme]);
-  }, [resolvedTheme, palette]);
+      ?.setAttribute('content', groundCanvas[resolvedTheme]);
+  }, [resolvedTheme]);
 
   const setPreference = useCallback((nextPreference: ThemePreference) => {
     setPreferenceState(nextPreference);
@@ -74,18 +72,9 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
-  const setPalette = useCallback((nextPalette: Palette) => {
-    setPaletteState(nextPalette);
-    try {
-      window.localStorage.setItem(PALETTE_STORAGE_KEY, nextPalette);
-    } catch {
-      // Palette changes still apply when storage is unavailable.
-    }
-  }, []);
-
   const value = useMemo(
-    () => ({ preference, resolvedTheme, palette, setPreference, setPalette }),
-    [preference, resolvedTheme, palette, setPreference, setPalette],
+    () => ({ preference, resolvedTheme, setPreference }),
+    [preference, resolvedTheme, setPreference],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

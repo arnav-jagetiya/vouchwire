@@ -9,7 +9,6 @@ export default function NotFoundPage() {
         eyebrow="SIGNAL LOST"
         title="This route is off the map"
         description="The page you requested does not exist in your Vouchwire workspace."
-        marker="04"
         actions={
           <Link className="button button-primary" to="/">
             <ArrowLeft size={16} aria-hidden="true" /> Return to overview

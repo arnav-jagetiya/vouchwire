@@ -1,6 +1,6 @@
 # ADR-0009: Smart Public Entry, Strict Two-Layer Tokens, Telemetry & Endpoint Pinning Ping
 
-- **Status:** Accepted
+- **Status:** Accepted *(UI shell navigation layout and token ground selection amended by [ADR-0011](ADR-0011-signalline-shell-and-surveyor-tokens.md); telemetry, ping, and backend security provisions remain unchanged)*
 - **Date:** 2026-12-14
 - **Tier:** Tier 3 — Enterprise-Grade
 - **Owner / Reviewer Status:** Product Owner approved (B4 scope); independent implementation review executed with B4 verification.

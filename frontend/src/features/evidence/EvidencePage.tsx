@@ -13,7 +13,12 @@ import { SignalStatus, type SignalStatusKind } from '../../components/ui/SignalS
 import { StatusBadge, type StatusTone } from '../../components/ui/StatusBadge';
 import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import { ensureEditorialFontsLoaded } from '../../lib/editorial-fonts';
-import type { EvidenceFreshness, EvidenceManifest, EvidenceRecord } from './evidenceTypes';
+import {
+  selectLatestRecord,
+  type EvidenceFreshness,
+  type EvidenceManifest,
+  type EvidenceRecord,
+} from './evidenceTypes';
 
 type FilterCategory = 'all' | EvidenceRecord['category'];
 
@@ -67,8 +72,14 @@ export function EvidenceCentreView({ manifest }: { manifest: EvidenceManifest })
   }, [category, manifest.records]);
 
   const { provenance, schemaLedger, adrLedger, ciWorkflow, productionPosture } = manifest;
-  const hostedCiRecords = manifest.records.filter((r) => r.environment === 'hosted-ci');
-  const latestLocalBackend = manifest.records.find((r) => r.category === 'backend');
+  const latestHostedCi = selectLatestRecord(
+    manifest.records,
+    (r) => r.environment === 'hosted-ci' && Boolean(r.ciRun),
+  );
+  const latestLocalBackend = selectLatestRecord(
+    manifest.records,
+    (r) => r.category === 'backend' && r.environment === 'local',
+  );
 
   const dirtyCheckout = provenance.workingTreeDirty === true;
   const missingGit = provenance.provenanceStatus === 'MISSING_GIT_METADATA';
@@ -195,14 +206,14 @@ export function EvidenceCentreView({ manifest }: { manifest: EvidenceManifest })
             titleAs="h2"
           />
           <p className="vw-field-help">
-            {hostedCiRecords.length > 0 && hostedCiRecords[0]?.ciRun ? (
+            {latestHostedCi?.ciRun ? (
               <>
-                Last recorded workflow run was CI #{hostedCiRecords[0].ciRun.runNumber} on commit{' '}
+                Last recorded workflow run was CI #{latestHostedCi.ciRun.runNumber} on commit{' '}
                 <MonospaceValue as="code" tone="signal">
-                  {hostedCiRecords[0].executionBaseCommitShort}
+                  {latestHostedCi.executionBaseCommitShort}
                 </MonospaceValue>{' '}
-                ({hostedCiRecords[0].verifiedAt}). Does <strong>not</strong> assert green hosted CI
-                for subsequent commits ({provenance.commitShortSha ?? 'current build'}).
+                ({latestHostedCi.verifiedAt}). Does <strong>not</strong> assert green hosted CI for
+                subsequent commits ({provenance.commitShortSha ?? 'current build'}).
               </>
             ) : (
               'No hosted CI run metadata recorded.'
@@ -212,15 +223,15 @@ export function EvidenceCentreView({ manifest }: { manifest: EvidenceManifest })
             Configured jobs in <code>{ciWorkflow.path}</code>:{' '}
             {ciWorkflow.jobs.map((job) => `${job.name} (${job.runsOn})`).join(', ')}.
           </p>
-          {hostedCiRecords[0]?.ciRun ? (
+          {latestHostedCi?.ciRun ? (
             <a
               className="text-link"
-              href={hostedCiRecords[0].ciRun.url}
+              href={latestHostedCi.ciRun.url}
               target="_blank"
               rel="noreferrer"
             >
-              View CI Run #{hostedCiRecords[0].ciRun.runNumber} (
-              {hostedCiRecords[0].executionBaseCommitShort}){' '}
+              View CI Run #{latestHostedCi.ciRun.runNumber} (
+              {latestHostedCi.executionBaseCommitShort}){' '}
               <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           ) : null}
@@ -265,6 +276,99 @@ export function EvidenceCentreView({ manifest }: { manifest: EvidenceManifest })
             ))}
           </ul>
         </InstrumentSurface>
+      </section>
+
+      <section className="evidence-section" aria-label="Chain-of-custody trunk and delta horizon">
+        <div className="evidence-custody-map">
+          <div className="evidence-custody-head">
+            <TechnicalLabel tone="signal">CHAIN-OF-CUSTODY HORIZON</TechnicalLabel>
+            <MonospaceValue as="span" tone="secondary">
+              {filteredRecords.filter((r) => r.treeStateAtExecution === 'CLEAN').length} CLEAN ·{' '}
+              {
+                filteredRecords.filter((r) => r.treeStateAtExecution === 'DIRTY_UNCOMMITTED_DELTA')
+                  .length
+              }{' '}
+              DIRTY DELTA
+            </MonospaceValue>
+          </div>
+          <svg
+            viewBox="0 0 960 170"
+            className="evidence-custody-svg"
+            role="img"
+            aria-label="Clean CI mainline versus dirty uncommitted delta verification lineage"
+          >
+            <text
+              x="12"
+              y="34"
+              fill="var(--role-emerald)"
+              fontFamily="monospace"
+              fontSize="10.5"
+              fontWeight="700"
+            >
+              CLEAN MAINLINE (CI)
+            </text>
+            <text
+              x="12"
+              y="136"
+              fill="var(--role-amber)"
+              fontFamily="monospace"
+              fontSize="10.5"
+              fontWeight="700"
+            >
+              DIRTY DELTA (LOCAL)
+            </text>
+            <line
+              x1="150"
+              y1="44"
+              x2="920"
+              y2="44"
+              stroke="var(--role-emerald)"
+              strokeWidth="2.4"
+            />
+            <path
+              d="M 220 44 C 275 44, 290 124, 360 124 L 480 124 C 540 124, 555 44, 610 44"
+              fill="none"
+              stroke="var(--role-amber)"
+              strokeWidth="2"
+              strokeDasharray="6 4"
+            />
+            <path
+              d="M 610 44 C 660 44, 675 124, 745 124 L 845 124 C 885 124, 900 44, 920 44"
+              fill="none"
+              stroke="var(--role-amber)"
+              strokeWidth="2"
+              strokeDasharray="6 4"
+            />
+            {filteredRecords.slice(0, 6).map((rec, idx) => {
+              const x = 180 + idx * 140;
+              const isClean = rec.treeStateAtExecution === 'CLEAN';
+              const y = isClean ? 44 : 124;
+              const col = isClean ? 'var(--role-emerald)' : 'var(--role-amber)';
+              return (
+                <g key={rec.id}>
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r="6.5"
+                    fill="var(--bg-surface)"
+                    stroke={col}
+                    strokeWidth="2.5"
+                  />
+                  <text
+                    x={x}
+                    y={isClean ? 22 : 154}
+                    textAnchor="middle"
+                    fill="var(--text-primary)"
+                    fontFamily="monospace"
+                    fontSize="10"
+                  >
+                    {rec.executionBaseCommitShort}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </section>
 
       <section className="evidence-section" aria-label="Verification execution ledger">

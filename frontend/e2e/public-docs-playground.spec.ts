@@ -14,17 +14,16 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
       }),
     ).toBeVisible();
 
-    // Verify Signal Workbench interaction, Reliability Ledger selection, and Preview Fixture table toggle
-    const workbench = page.getByRole('region', { name: 'Public Live Signal Workbench' });
-    await workbench.getByRole('button', { name: '169.254.169.254 SSRF Block' }).click();
-    await expect(workbench.getByText('SSRF_BLOCKED')).toBeVisible();
-    await page.getByRole('button', { name: /Fenced SKIP LOCKED Leases/i }).click();
+    // Verify Reset 06 EditorialIndexRail, EventFolio disclosure, egress probe, and replay D0 -> D1
+    await page.getByRole('tab', { name: /04\s*SSRF blocked/i }).click();
+    await expect(page.getByRole('tabpanel').getByText(/SSRF_BLOCKED · 0 B SENT/)).toBeVisible();
+    await page.getByRole('button', { name: /Inspect claim & wire details/i }).click();
+    await expect(page.getByText(/NO WIRE DISPATCH · 0 B TRANSMITTED/)).toBeVisible();
+    await page.getByRole('button', { name: 'Probe 93.184.216.34' }).click();
+    await expect(page.getByText(/93\.184\.216\.34 -> PUBLIC IP VERIFIED/)).toBeVisible();
+    await page.getByRole('button', { name: 'Simulate Replay D0 -> D1' }).click();
     await expect(
-      page.getByRole('img', { name: /Fenced SKIP LOCKED Leases diagram/i }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Inspect data table' }).click();
-    await expect(
-      page.getByRole('table', { name: 'Preview Fixture 24h UTC sample buckets' }),
+      page.getByText(/Replay simulated: Parent D0 history preserved untouched/),
     ).toBeVisible();
 
     const homeAxe = await new AxeBuilder({ page }).analyze();
@@ -33,7 +32,10 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     if (testInfo.project.name === 'mobile') {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
     }
-    await page.getByRole('link', { name: 'Playground', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Public navigation' })
+      .getByRole('link', { name: 'Playground', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/playground$/);
     await expect(page.getByText(/Client-Side Simulation Only/i)).toBeVisible();
     await page.getByRole('button', { name: '169.254.169.254 SSRF block' }).click();
@@ -45,7 +47,10 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     if (testInfo.project.name === 'mobile') {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
     }
-    await page.getByRole('link', { name: 'Docs', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Public navigation' })
+      .getByRole('link', { name: 'Documentation', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/docs$/);
     await page.getByLabel('Filter documentation guides').fill('Signing');
     await page.getByRole('link', { name: /Standard Webhooks Signing/i }).click();
@@ -61,7 +66,10 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     if (testInfo.project.name === 'mobile') {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
     }
-    await page.getByRole('link', { name: 'Evidence', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Public navigation' })
+      .getByRole('link', { name: 'Evidence', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/evidence$/);
     await expect(
       page.getByRole('heading', {
@@ -73,6 +81,17 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     await expect(page.getByRole('table', { name: 'Flyway migrations' })).toBeVisible();
     const evidenceAxe = await new AxeBuilder({ page }).analyze();
     expect(evidenceAxe.violations).toEqual([]);
+
+    // Anonymous unknown URL renders public 404 without redirecting to /login
+    await page.goto('/nonexistent-public-route');
+    await expect(page).toHaveURL(/\/nonexistent-public-route$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: /This route is off the map/i }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: /Return to overview/i })).toHaveAttribute(
+      'href',
+      '/',
+    );
   });
 
   test('authenticated root redirects cleanly to /console and narrow 375px + 640px have zero horizontal overflow', async ({

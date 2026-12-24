@@ -22,6 +22,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { MetricReadout } from '../../components/ui/MetricReadout';
 import { MonospaceValue } from '../../components/ui/MonospaceValue';
 import { SignalStatus } from '../../components/ui/SignalStatus';
 import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
@@ -252,7 +253,6 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           eyebrow="WORKSPACE TENANT"
           title="Workspace"
           description="Loading applications, memberships, and role boundaries…"
-          marker="02"
         />
         <InstrumentSurface tone="plane" density="standard" className="console-skeleton">
           <LoadingSkeleton lines={3} label="Loading workspace" />
@@ -268,7 +268,6 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           eyebrow="WORKSPACE TENANT"
           title="Workspace"
           description="This workspace either does not exist or belongs to another tenant you cannot access."
-          marker="02"
           actions={
             <Link className="button button-outline" to="/workspaces">
               All workspaces
@@ -293,7 +292,6 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           eyebrow="WORKSPACE TENANT"
           title="Workspace"
           description="Could not load workspace details."
-          marker="02"
         />
         <div className="vw-banner vw-banner--error" role="alert">
           <p>
@@ -321,7 +319,6 @@ export function WorkspacePage({ user }: { user: UserDto }) {
         eyebrow="WORKSPACE TENANT"
         title={workspaceTitle}
         description={workspaceDescription}
-        marker="02"
         actions={
           <Link className="button button-outline" to="/workspaces">
             All workspaces
@@ -335,13 +332,46 @@ export function WorkspacePage({ user }: { user: UserDto }) {
         </div>
       ) : null}
 
+      <div className="overview-readout-grid overview-readout-rail workspace-posture-rail">
+        <MetricReadout
+          label="Access Role"
+          value={myRole ?? 'NONE'}
+          tone={myRole === 'OWNER' ? 'signal' : myRole === 'MAINTAINER' ? 'succeeded' : 'neutral'}
+          hint={
+            myRole === 'OWNER'
+              ? 'Full tenant, key & member control'
+              : myRole === 'MAINTAINER'
+                ? 'Application & endpoint operations'
+                : 'Read-only tenant visibility'
+          }
+        />
+        <MetricReadout
+          label="Enabled Services"
+          value={pageState.applications.filter((app) => app.enabled).length}
+          unit={`/ ${pageState.applications.length}`}
+          tone={pageState.applications.some((app) => !app.enabled) ? 'pending' : 'succeeded'}
+          hint="Active vs disabled applications"
+        />
+        <MetricReadout
+          label="Tenant Members"
+          value={pageState.members.length}
+          tone="neutral"
+          hint={`${pageState.members.filter((m) => m.role === 'OWNER').length} owner(s)`}
+        />
+        <MetricReadout
+          label="Isolation Scope"
+          value={pageState.workspace?.slug ?? workspaceId ?? '—'}
+          tone="signal"
+          hint="Tenant boundary enforced on every query"
+        />
+      </div>
+
       <div className="console-grid">
         <div className="console-main-stack">
           <InstrumentSurface
             as="section"
             tone="plane"
             density="standard"
-            accentEdge
             ariaLabelledBy="apps-heading"
             className="vw-panel"
           >
@@ -484,9 +514,17 @@ export function WorkspacePage({ user }: { user: UserDto }) {
             <ul className="vw-member-list">
               {pageState.members.map((member) => (
                 <li key={member.userId} className="vw-member-row">
-                  <span>
-                    {member.displayName} (@{member.username}) — <strong>{member.role}</strong>
-                  </span>
+                  <div className="vw-member-identity">
+                    <span>
+                      {member.displayName} (@{member.username}) — <strong>{member.role}</strong>
+                    </span>
+                    <span className="vw-ws-meta tabular-nums">
+                      Joined{' '}
+                      <time dateTime={member.joinedAt}>
+                        {new Date(member.joinedAt).toISOString().replace('.000Z', 'Z')}
+                      </time>
+                    </span>
+                  </div>
                   {myRole === 'OWNER' && member.userId !== user.id ? (
                     <button
                       type="button"
@@ -506,7 +544,6 @@ export function WorkspacePage({ user }: { user: UserDto }) {
           as="aside"
           tone="rail"
           density="standard"
-          accentEdge
           className="console-side-form vw-workspace-side"
           ariaLabel="Tenant administration"
         >

@@ -1,5 +1,6 @@
 import { PageHeader } from '../../components/PageHeader';
 import { ThemeSwitcher } from '../../components/ThemeSwitcher';
+import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
 import { useSession } from '../session/session-context';
 
 export function SettingsPage() {
@@ -12,16 +13,27 @@ export function SettingsPage() {
         eyebrow="ACCOUNT"
         title="Settings"
         description="Appearance and account controls for this device and session."
-        marker="06"
       />
 
-      <section className="settings-section" aria-labelledby="settings-appearance">
+      <InstrumentSurface
+        as="section"
+        tone="plane"
+        density="standard"
+        className="settings-section"
+        ariaLabelledBy="settings-appearance"
+      >
         <h2 id="settings-appearance">Appearance</h2>
-        <p>Palette and theme apply immediately and are stored on this device.</p>
+        <p>Light, Dark, or System appearance applies immediately and is stored on this device.</p>
         <ThemeSwitcher idPrefix="settings-theme" />
-      </section>
+      </InstrumentSurface>
 
-      <section className="settings-section" aria-labelledby="settings-account">
+      <InstrumentSurface
+        as="section"
+        tone="rail"
+        density="standard"
+        className="settings-section"
+        ariaLabelledBy="settings-account"
+      >
         <h2 id="settings-account">Account</h2>
         {user ? (
           <dl className="settings-list">
@@ -46,7 +58,7 @@ export function SettingsPage() {
         >
           Sign out
         </button>
-      </section>
+      </InstrumentSurface>
     </div>
   );
 }

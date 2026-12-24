@@ -18,30 +18,30 @@ import { PageHeader } from '../../components/PageHeader';
 const layers = [
   {
     icon: Smartphone,
-    label: 'Experience',
-    title: 'React + TypeScript',
-    text: 'Feature routes, shared primitives, and a centralized API client.',
+    label: 'Boundary 01',
+    title: 'Event Ingestion & Authorization',
+    text: 'Tenant-scoped workspace credentials, payload schema checks, and atomic idempotency enforcement.',
     color: 'violet',
   },
   {
     icon: Braces,
-    label: 'Contract',
-    title: '/api/v1',
-    text: 'Allowlisted DTOs and safe, correlated error envelopes.',
+    label: 'Boundary 02',
+    title: 'Versioned Delivery Contract',
+    text: 'Stable operational schemas, correlated error envelopes, and zero plaintext secret re-exposure.',
     color: 'teal',
   },
   {
     icon: Server,
-    label: 'Application',
-    title: 'Modular monolith',
-    text: 'Clear domain ownership without premature distributed complexity.',
+    label: 'Boundary 03',
+    title: 'Leased Delivery & Claim Fencing',
+    text: 'Concurrent worker leasing with 60s expiry recovery and monotonic claim fencing against stale results.',
     color: 'amber',
   },
   {
     icon: Database,
-    label: 'Authority',
-    title: 'PostgreSQL + Flyway',
-    text: 'Forward-only migrations and a durable system of record.',
+    label: 'Boundary 04',
+    title: 'Immutable History & Replay Store',
+    text: 'Append-only attempt records, bounded retry horizons, and strict single-child replay lineage.',
     color: 'blue',
   },
 ];
@@ -53,7 +53,6 @@ export default function ArchitecturePage() {
         eyebrow="THE SYSTEM UNDER THE SURFACE"
         title="Designed for trust"
         description="Vouchwire’s foundation makes boundaries visible—from a browser preference to a database-backed readiness probe."
-        marker="03"
         actions={
           <a
             className="button button-quiet"
@@ -140,8 +139,8 @@ export default function ArchitecturePage() {
           <div className="security-note">
             <Palette size={15} aria-hidden="true" />
             <span>
-              Aurora Instrument tokens make the same rigor visible in Light, Dark, and System themes
-              across Abyssal and Glacier grounds.
+              Reset 06 design tokens make the same operational rigor legible across Charcoal Slate
+              (Dark) and Warm Alabaster (Light) themes.
             </span>
           </div>
         </div>
@@ -151,8 +150,8 @@ export default function ArchitecturePage() {
           <p className="micro-label">PLATFORM INVARIANTS</p>
           <h2>Built for durable, auditable event operations.</h2>
           <p>
-            Leased worker dispatch, IANA SSRF enforcement, single-child replay lineage, and live
-            event inspection operate together across PostgreSQL and Vouchwire APIs.
+            Leased worker dispatch, positive destination allowlists, single-child replay lineage,
+            and zero-byte response non-disclosure enforce reliability at every boundary.
           </p>
         </div>
         <div className="page-actions">

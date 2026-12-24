@@ -27,8 +27,16 @@ export const DOC_GUIDES: DocGuide[] = [
         id: 'modular-monolith',
         heading: 'API + Independent Delivery Worker',
         paragraphs: [
-          'Vouchwire runs as a Java 21 Spring Boot modular monolith paired with an independently executable delivery-worker process over a shared PostgreSQL 17 transactional boundary.',
-          'Events accepted by the API are persisted alongside their initial delivery records inside one database transaction before returning 202 Accepted.',
+          'Vouchwire runs as a Java 21 Spring Boot modular monolith paired with an independently executable delivery-worker process over a shared PostgreSQL 17 transactional boundary governed by forward-only Flyway migrations (V1–V13).',
+          'Events accepted by the API are persisted alongside their initial delivery records inside one database transaction before returning 202 Accepted. Delivery is explicitly at-least-once—never exactly-once.',
+        ],
+      },
+      {
+        id: 'disabled-app-and-rbac',
+        heading: 'Workspace RBAC & Application Lifecycle Gating',
+        paragraphs: [
+          'Workspace access is enforced per request against workspace_member with three roles: OWNER (full tenant, API key, and member control), MAINTAINER (application, endpoint, subscription, and delivery recovery control), and VIEWER (read-only visibility).',
+          'Disabling an application rejects new event ingestion (APPLICATION_DISABLED), Test Ping, new worker claims, retry, and replay while letting already-claimed IN_FLIGHT deliveries finish and preserving pending rows until re-enabled.',
         ],
       },
       {
@@ -50,16 +58,16 @@ export const DOC_GUIDES: DocGuide[] = [
     sections: [
       {
         id: 'ingest-request',
-        heading: 'Publishing Events via API Key',
+        heading: 'Publishing Events via API Key & Wildcard Subscriptions',
         paragraphs: [
-          'Authenticate machine producers with a workspace API key (Authorization: Bearer), specify X-Vouchwire-Event-Type, and provide an application-unique Idempotency-Key.',
-          'Payloads up to 256 KB (262,144 bytes) are persisted with their validated Content-Type header (application/json by default) and fanned out to every active subscribed endpoint.',
+          'Authenticate machine producers with an OWNER-issued workspace API key (`vwk_live_...`, stored only as a SHA-256 hash) via Authorization: Bearer, specify X-Vouchwire-Event-Type, and provide an application-unique Idempotency-Key.',
+          'Payloads up to 256 KB (262,144 bytes) are persisted with their validated Content-Type header (application/json by default) and fanned out to every active endpoint subscribed to the matching eventType or the wildcard `*` subscription (V13).',
         ],
         codeTitle: 'Publish webhook event',
         codeLanguage: 'bash',
         code: `curl -X POST https://vouchwire.example/api/v1/events \\
   -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer vw_live_..." \\
+  -H "Authorization: Bearer vwk_live_..." \\
   -H "X-Vouchwire-Event-Type: invoice.paid" \\
   -H "Idempotency-Key: evt_order_01JXYZ" \\
   -d '{ "invoiceId": "in_9042", "amountMinor": 4900 }'`,
@@ -83,10 +91,10 @@ export const DOC_GUIDES: DocGuide[] = [
     sections: [
       {
         id: 'signature-format',
-        heading: 'Canonical Signed Payload',
+        heading: 'Canonical Signed Payload & Multi-Version Secret Encryption',
         paragraphs: [
-          'Each delivery attempt signs `<webhook-id>.<webhook-timestamp>.<raw-body-bytes>` with HMAC-SHA256 using every active (non-retired) endpoint signing secret.',
-          'During zero-downtime key rotation, Vouchwire sends space-separated `v1,<base64>` signatures so receivers accept either the primary or secondary secret until rotation finishes.',
+          'Each delivery attempt signs `<webhook-id>.<webhook-timestamp>.<raw-body-bytes>` with HMAC-SHA256 using every active (non-retired) endpoint signing secret. Endpoint secrets are encrypted at rest with AES-256-GCM using `EncryptionKeyRing` (V12), separating `encryption_key_version` from the per-endpoint `key_version` rotation sequence.',
+          'During zero-downtime key rotation, Vouchwire sends space-separated `v1,<base64>` signatures so receivers accept either the primary or secondary secret until the older secret is retired.',
         ],
         codeTitle: 'Verify signature in Node.js',
         codeLanguage: 'javascript',

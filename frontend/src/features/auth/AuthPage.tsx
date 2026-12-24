@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { ThemeSwitcher } from '../../components/ThemeSwitcher';
 import { RouteAnnouncer } from '../../components/RouteAnnouncer';
+import { SkipLink } from '../../components/SkipLink';
 import { useSession } from '../session/session-context';
 
 // Mirrors the backend rule in AuthController (^[a-z0-9_]{3,32}$).
@@ -77,17 +78,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <div className="vw-auth-shell">
+      <SkipLink />
       <RouteAnnouncer />
       <header className="vw-auth-topbar">
         <Link to="/" className="vw-auth-brand" aria-label="Vouchwire home">
-          <span className="brand-symbol" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-          <span className="brand-word">
-            vouchwire<span className="brand-dot">®</span>
-          </span>
+          <span className="brand-word">VOUCHWIRE</span>
         </Link>
         <div className="topbar-actions">
           <Link to="/docs" className="vw-button vw-button--ghost">
@@ -96,7 +91,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <ThemeSwitcher />
         </div>
       </header>
-      <main className="vw-auth-card" aria-labelledby="page-title">
+      <main id="main-content" tabIndex={-1} className="vw-auth-card" aria-labelledby="page-title">
         <h1 id="page-title" tabIndex={-1}>
           {isRegister ? 'Create your account' : 'Sign in to Vouchwire'}
         </h1>

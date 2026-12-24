@@ -542,4 +542,48 @@ describe('ApplicationPage', () => {
     const sendBtn = await screen.findByRole('button', { name: /Send event/i });
     expect(sendBtn).toBeDisabled();
   });
+
+  it('supports quick audit action filter chips and surfaces application enabled state in the console header', async () => {
+    vi.spyOn(api, 'listMembers').mockResolvedValue([
+      {
+        userId: 'u-1',
+        username: 'alice',
+        displayName: 'Alice',
+        role: 'OWNER',
+        joinedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    const listAuditSpy = vi.spyOn(api, 'listAuditEvents');
+    const user = userEvent.setup();
+
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/applications/app-1?tab=audit']}>
+        <SessionContext.Provider value={makeSession()}>
+          <Routes>
+            <Route
+              path="/workspaces/:workspaceId/applications/:applicationId"
+              element={<ApplicationPage user={TEST_USER} />}
+            />
+          </Routes>
+        </SessionContext.Provider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('Application Enabled')).toBeInTheDocument());
+
+    const secretsChip = await screen.findByRole('button', { name: 'Secrets' });
+    await user.click(secretsChip);
+
+    expect(screen.getByLabelText('Filter by action')).toHaveValue('endpoint.secret.');
+    await waitFor(() =>
+      expect(listAuditSpy).toHaveBeenCalledWith(
+        'ws-1',
+        { action: 'endpoint.secret.', limit: 25 },
+        expect.anything(),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByLabelText('Filter by action')).toHaveValue('');
+  });
 });

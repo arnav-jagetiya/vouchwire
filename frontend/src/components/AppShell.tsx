@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
-  ArrowUpRight,
   BookOpen,
   Boxes,
   ChevronRight,
@@ -44,6 +43,10 @@ const navigation = [
   { to: '/architecture', label: 'Architecture', icon: BookOpen, end: false },
 ];
 
+/**
+ * SignalShell (exported as AppShell and SignalShell) provides the unified horizontal
+ * SignalLine masthead on desktop/laptop and an accessible collapsible drawer on tablet/mobile.
+ */
 export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBar?: ReactNode }>) {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -55,6 +58,7 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && navigationOpen) {
+        event.preventDefault();
         setNavigationOpen(false);
         menuButtonRef.current?.focus();
       }
@@ -67,92 +71,37 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
     <div className="app-shell">
       <SkipLink />
       <RouteAnnouncer />
-      <aside className={`sidebar ${navigationOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand-lockup">
-          <Link to="/console" className="brand" aria-label="Vouchwire overview">
-            <span className="brand-symbol" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span className="brand-word">
-              vouchwire<span className="brand-dot">®</span>
-            </span>
-          </Link>
-          <span className="brand-caption">EVENT OPERATIONS</span>
-        </div>
-        <div className="sidebar-rule" />
-        <WorkspaceSwitcher />
-        <nav id="primary-navigation" className="primary-nav" aria-label="Primary navigation">
-          {navigation.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setNavigationOpen(false)}
-              className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+
+      <header className="signal-masthead">
+        <div className="signal-masthead-row">
+          <div className="signal-masthead-start">
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="icon-button menu-button"
+              aria-label={navigationOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={navigationOpen}
+              aria-controls="signal-navigation-drawer"
+              onClick={() => setNavigationOpen((open) => !open)}
             >
-              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-              <span>{label}</span>
-              <ChevronRight className="nav-link-arrow" size={15} aria-hidden="true" />
-            </NavLink>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="foundation-card">
-            <span className="foundation-orbit" aria-hidden="true">
-              <span />
-            </span>
-            <p className="micro-label">AURORA INSTRUMENT</p>
-            <p>
-              Make the invisible
-              <br />
-              inspectable.
-            </p>
-            <Link to="/architecture" className="text-link">
-              Explore the system <ArrowUpRight size={14} aria-hidden="true" />
+              {navigationOpen ? (
+                <X size={20} aria-hidden="true" />
+              ) : (
+                <Menu size={20} aria-hidden="true" />
+              )}
+            </button>
+
+            <Link to="/console" className="brand" aria-label="Vouchwire overview">
+              <span className="brand-word">VOUCHWIRE</span>
             </Link>
-            <Link to="/evidence" className="text-link">
-              Evidence centre <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
+
+            <div className="breadcrumb signal-masthead-crumb">
+              <span>{breadcrumb.section}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+              <strong>{breadcrumb.current}</strong>
+            </div>
           </div>
-          <div className="sidebar-meta">
-            <span className="online-dot" aria-hidden="true" /> Event operations{' '}
-            <span className="meta-divider">/</span> v0.1.0
-          </div>
-        </div>
-      </aside>
-      {navigationOpen ? (
-        <button
-          className="navigation-scrim"
-          aria-label="Close navigation"
-          onClick={() => {
-            setNavigationOpen(false);
-            menuButtonRef.current?.focus();
-          }}
-        />
-      ) : null}
-      <div className="main-column">
-        <header className="topbar">
-          <button
-            ref={menuButtonRef}
-            className="icon-button menu-button"
-            aria-label={navigationOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={navigationOpen}
-            aria-controls="primary-navigation"
-            onClick={() => setNavigationOpen((open) => !open)}
-          >
-            {navigationOpen ? (
-              <X size={20} aria-hidden="true" />
-            ) : (
-              <Menu size={20} aria-hidden="true" />
-            )}
-          </button>
-          <div className="breadcrumb">
-            <span>{breadcrumb.section}</span>
-            <ChevronRight size={14} aria-hidden="true" />
-            <strong>{breadcrumb.current}</strong>
-          </div>
+
           <div className="topbar-actions">
             <button type="button" className="shell-command" onClick={() => setPaletteOpen(true)}>
               <Search size={15} aria-hidden="true" />
@@ -164,8 +113,67 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
             <ThemeSwitcher />
             <AccountMenu />
           </div>
-          <div className="session-bar-slot">{sessionBar}</div>
-        </header>
+        </div>
+
+        <div
+          id="signal-navigation-drawer"
+          className={`signal-nav-panel${navigationOpen ? ' signal-nav-panel--open' : ''}`}
+        >
+          <div className="signal-drawer-head">
+            <span className="micro-label">NAVIGATION</span>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Close navigation drawer"
+              onClick={() => {
+                setNavigationOpen(false);
+                menuButtonRef.current?.focus();
+              }}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+
+          <WorkspaceSwitcher />
+
+          <nav id="primary-navigation" className="primary-nav" aria-label="Primary navigation">
+            {navigation.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={() => setNavigationOpen(false)}
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+              >
+                <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
+                <span>{label}</span>
+                <ChevronRight className="nav-link-arrow" size={14} aria-hidden="true" />
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="signal-drawer-meta">
+            <span className="online-dot" aria-hidden="true" /> Event operations
+            <span className="meta-divider">/</span> Vouchwire
+          </div>
+
+          {sessionBar ? <div className="signal-session-slot">{sessionBar}</div> : null}
+        </div>
+      </header>
+
+      {navigationOpen ? (
+        <button
+          type="button"
+          className="navigation-scrim"
+          aria-label="Close navigation"
+          onClick={() => {
+            setNavigationOpen(false);
+            menuButtonRef.current?.focus();
+          }}
+        />
+      ) : null}
+
+      <div className="main-column">
         <main id="main-content" tabIndex={-1} className="main-content" aria-labelledby="page-title">
           {children}
         </main>
@@ -175,12 +183,15 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
             Know what happened. Understand what went wrong.{' '}
             <strong>Recover with confidence.</strong>
           </span>
-          <span className="footer-index">AURORA INSTRUMENT / 001</span>
+          <span className="footer-index">VOUCHWIRE · EVENT OPERATIONS</span>
         </footer>
       </div>
+
       <Suspense fallback={null}>
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </Suspense>
     </div>
   );
 }
+
+export const SignalShell = AppShell;

@@ -21,14 +21,25 @@
 
 ## 3. Alternatives Considered
 
-| Option | Summary | Pros | Cons / Why Not Chosen |
-| --- | --- | --- | --- |
-| **Netty DNS + Apache HttpClient 5 + `nexora-core` (Chosen)** | BOM-managed async NIO DNS + pinned-IP HttpClient 5 + shared pure-Java core | True NIO query cancellation, SNI preservation without URI rewriting, shared SSRF/crypto single source of truth | Slightly larger worker dependency graph (`httpclient5`, `netty-resolver-dns`) |
-| **JDK `HttpClient` + `InetAddress.getAllByName()` pool** | Standard library only | Zero new Maven dependencies | Native `getaddrinfo()` ignores `Thread.interrupt()` (pool exhaustion risk); `HttpClient` lacks per-request socket pinning without mutating URI/breaking SNI |
-| **Denylist-only SSRF check over `2000::/3`** | Block known special CIDRs only | Simpler code | Incorrectly permits unallocated/reserved `2000::/3` ranges and IANA-assigned non-RIR ranges (`2001::/23`, `2002::/16`) |
+| Option                                                       | Summary                                                                    | Pros                                                                                                           | Cons / Why Not Chosen                                                                                                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Netty DNS + Apache HttpClient 5 + `nexora-core` (Chosen)** | BOM-managed async NIO DNS + pinned-IP HttpClient 5 + shared pure-Java core | True NIO query cancellation, SNI preservation without URI rewriting, shared SSRF/crypto single source of truth | Slightly larger worker dependency graph (`httpclient5`, `netty-resolver-dns`)                                                                               |
+| **JDK `HttpClient` + `InetAddress.getAllByName()` pool**     | Standard library only                                                      | Zero new Maven dependencies                                                                                    | Native `getaddrinfo()` ignores `Thread.interrupt()` (pool exhaustion risk); `HttpClient` lacks per-request socket pinning without mutating URI/breaking SNI |
+| **Denylist-only SSRF check over `2000::/3`**                 | Block known special CIDRs only                                             | Simpler code                                                                                                   | Incorrectly permits unallocated/reserved `2000::/3` ranges and IANA-assigned non-RIR ranges (`2001::/23`, `2002::/16`)                                      |
 
 ## 4. Consequences & Safeguards
 
 - **Positive:** Eliminates `api`/`worker` policy drift; guarantees DNS rebinding/TOCTOU resistance at the JVM layer; preserves `B0.3` locking, fencing, and default-disabled fail-fast worker semantics.
 - **Negative / Limits:** In-JVM SSRF enforcement is still paired with mandatory production VPC/NetworkPolicy egress firewalling; `completeOncePreferredResolved(false)` fails lookups if an upstream resolver blackholes IPv6 `AAAA` queries without responding.
 - **No production go-live claim:** Production readiness requires mandatory egress firewalling, hosted CI execution, and deployment verification beyond local Testcontainers runs.
+
+## 5. Evidence & Provenance
+
+- **Outbound HTTP transport & DNS pinning (`B0.4` / `B3`):** Implemented in `vouchwire-core` (`DestinationUrlPolicy`, `IpAddressPolicy`, `CidrBlock`, `IanaCsvParser`, `BoundedNettyDnsResolver`), `vouchwire-api` (`EndpointUrlPolicy`, `EndpointPingService` for SSRF-pinned `POST .../ping` parity per `ADR-0007` and `ADR-0009`), and `vouchwire-delivery-worker` (`OutboundHttpDeliveryExecutor` configuring Apache HttpClient 5 socket-pinned DNS resolution, `TimeValue.ZERO_MILLISECONDS` TTL, disabled redirects, and non-reusable connections).
+- **Verification record:** Covered by `DestinationUrlPolicyTest`, `IpAddressPolicyTest`, `IanaCsvParserTest`, `OutboundHttpDeliveryTransportIT`, `EndpointPingServiceTest`, and `DeliveryEngineIntegrationIT` across local Testcontainers PostgreSQL and GitHub Actions CI (`docs/quality/verification.md`).
+
+## 6. Revisit Triggers
+
+- Adopting a dedicated outbound egress proxy or Envoy/Cilium L7 sidecar that supersedes in-JVM socket pinning while preserving identical IANA IPv4/IPv6 eligibility guarantees.
+- Supporting HTTP/2 or mTLS client-certificate authentication for outbound webhook targets.
+- Changes to JVM / Apache HttpClient 5.x DNS resolution hooks or Netty async resolver timeout/fallback behavior.

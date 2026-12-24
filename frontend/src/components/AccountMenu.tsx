@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, LogOut, Settings } from 'lucide-react';
+import { BookOpen, ChevronDown, LogOut, Settings } from 'lucide-react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Separator } from 'react-aria-components';
 import { useOptionalSession } from '../features/session/session-context';
 
@@ -22,9 +22,18 @@ export function AccountMenu() {
         <span className="account-avatar" aria-hidden="true">
           {initials(user.displayName)}
         </span>
-        <span className="sr-only">Account menu for {user.displayName}</span>
+        <span className="account-identity">
+          Signed in as <strong>{user.displayName}</strong>
+        </span>
+        <span className="sr-only"> (@{user.username}, account menu)</span>
+        <ChevronDown size={13} className="account-chevron" aria-hidden="true" />
       </Button>
       <Popover placement="bottom end" className="menu-popover">
+        <div className="menu-identity-head">
+          <div className="menu-identity-name">{user.displayName}</div>
+          <div className="menu-identity-handle">@{user.username}</div>
+        </div>
+        <Separator className="menu-separator" />
         <Menu
           className="menu"
           onAction={(key) => {

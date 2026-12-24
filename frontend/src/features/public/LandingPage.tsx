@@ -1,219 +1,286 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, GitBranch, ShieldAlert } from 'lucide-react';
 import { PublicLayout } from '../../components/PublicLayout';
-import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
-import { MonospaceValue } from '../../components/ui/MonospaceValue';
-import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import { ensureEditorialFontsLoaded } from '../../lib/editorial-fonts';
-import { HeroSignalVisual } from './HeroSignalVisual';
-import { ProductPreviews } from './ProductPreviews';
-import { ReliabilityLedger } from './ReliabilityLedger';
-import { SignalWorkbench } from './SignalWorkbench';
-import { WORKBENCH_SCENARIOS } from './signalWorkbenchData';
+import { EditorialIndexRail } from './EditorialIndexRail';
+import { EventFolio } from './EventFolio';
+import { LANDING_SCENARIOS, type LandingScenarioId } from './landingScenarios';
+import { RecoveryChronology } from './RecoveryChronology';
 
-const ARCHITECTURAL_GUARANTEES = [
-  'PostgreSQL 1-Tx Outbox',
-  'Positive IANA IPv4/IPv6 CSV Gate',
-  'ADR-0006 0B Response Persistence',
-  'AES-256-GCM Secret Rotation',
-  'Standard Webhooks v1 Co-Signing',
-  'WCAG 2.2 AA Semantic Parity',
+type EgressProbeTarget = 'ssrf' | 'public';
+
+const PRODUCT_SURFACES = [
+  {
+    name: 'Playground',
+    to: '/playground',
+    description:
+      'Five interactive failure scenarios with client-side WebCrypto Standard Webhooks signing.',
+  },
+  {
+    name: 'Operations Console',
+    to: '/console',
+    description:
+      'Workspace, endpoint, dual-active secret rotation, and 24-hour UTC delivery telemetry.',
+  },
+  {
+    name: 'Delivery Inspector',
+    to: '/inspector',
+    description:
+      'Chronological attempt waterfall, wire contract, retry controls, and confirmed D0 -> D1 replay.',
+  },
+  {
+    name: 'Documentation',
+    to: '/docs',
+    description:
+      'Technical guides covering Standard Webhooks signing, retry horizons, and egress rules.',
+  },
 ] as const;
 
-const DOC_PATHWAYS = [
+const PROVENANCE_ITEMS = [
   {
-    to: '/docs/overview',
-    code: '01 / ARCHITECTURE',
-    title: 'System Overview',
-    summary: 'Outbox durability, SKIP LOCKED claim loops, and lease reaper lifecycle.',
+    code: 'POSTURE · NOT_DEPLOYED',
+    tone: 'warning' as const,
+    summary:
+      'Pre-production status is disclosed explicitly—never obscured behind synthetic uptime or traffic claims.',
   },
   {
-    to: '/docs/signing',
-    code: '02 / CRYPTOGRAPHY',
-    title: 'Standard Webhooks Signing',
-    summary: 'Base64 whsec_ secrets, webhook-id.timestamp.payload HMAC-SHA256, and overlap.',
+    code: 'VERIFICATION · COMMIT-PINNED',
+    tone: 'succeeded' as const,
+    summary:
+      'Every backend, frontend, and Playwright verification record is pinned to its exact commit and tree state.',
   },
   {
-    to: '/docs/ssrf-and-egress',
-    code: '03 / EGRESS SECURITY',
-    title: 'SSRF & IP Pinning Model',
-    summary: 'Bounded Netty DNS, IANA CSV snapshots, socket pinning, and SNI verification.',
-  },
-  {
-    to: '/docs/reliability-and-replay',
-    code: '04 / RECOVERY',
-    title: 'Reliability & Replay',
-    summary: 'Immutable retry_horizon_at windows, uq_delivery_replay_source, and fencing.',
-  },
-  {
-    to: '/evidence',
-    code: '05 / EVIDENCE',
-    title: 'Engineering Evidence Centre',
-    summary: 'Commit-pinned verification results, Flyway V1–V12 ledger, ADRs, and open gates.',
+    code: 'GUARANTEE · AT-LEAST-ONCE',
+    tone: 'neutral' as const,
+    summary:
+      'Claim-version fencing prevents stale worker corruption in Vouchwire’s ledger while preserving full attempt history.',
   },
 ] as const;
 
 export default function LandingPage() {
+  const [scenarioId, setScenarioId] = useState<LandingScenarioId>('fenced');
+  const [egressProbe, setEgressProbe] = useState<EgressProbeTarget>('ssrf');
+  const [replayTriggered, setReplayTriggered] = useState(false);
+
+  const panelId = useId();
+  const getTabId = (id: LandingScenarioId) => `${panelId}-tab-${id}`;
+
   useEffect(() => {
     void ensureEditorialFontsLoaded().catch(() => undefined);
   }, []);
 
+  const activeScenario =
+    LANDING_SCENARIOS.find((item) => item.id === scenarioId) ?? LANDING_SCENARIOS[0];
+  if (!activeScenario) {
+    return null;
+  }
+
   return (
     <PublicLayout>
-      {/* 1. Open-Canvas Hero Split + Optical Prism Focal Signature */}
-      <section className="public-hero public-hero--signal">
-        <div className="public-hero-copy">
-          <div className="hero-eyebrow-line">
-            <span className="hero-eyebrow-dot" aria-hidden="true" />
-            <TechnicalLabel tone="signal">Outbound-First Event Operations</TechnicalLabel>
-          </div>
-
-          <h1 id="page-title" tabIndex={-1}>
-            Every event accounted for. Every <em className="editorial-display">delivery</em>{' '}
-            understood.
+      {/* Sections 1 & 2 — Hero, Architectural Event Folio & Editorial Index Rail */}
+      <section className="r06-hero-space" aria-label="Interactive webhook event demonstration">
+        <div className="r06-hero-top">
+          <h1 id="page-title" tabIndex={-1} className="r06-h1-lead">
+            Every event <em className="editorial-display">accounted for</em>. Every{' '}
+            <em className="editorial-display">delivery</em> understood.
           </h1>
-
-          <p className="public-lede">
-            Vouchwire pairs durable PostgreSQL outbox ingestion with fenced <code>SKIP LOCKED</code>{' '}
-            leases, positive IANA DNS pinning, and single-child replay lineage—turning opaque
-            webhook failures into inspectable operational truth.
+          <p className="r06-hero-aside">
+            Know what happened on the wire, understand why a stalled worker was fenced, and recover
+            with confidence across every outbound webhook delivery.
           </p>
-
-          <div className="public-cta-row">
-            <Link to="/playground" className="vw-button">
-              Try delivery simulator <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-            <Link to="/docs" className="vw-button vw-button--ghost">
-              Read technical docs
-            </Link>
-            <Link to="/register" className="vw-button vw-button--ghost">
-              Create account
-            </Link>
-          </div>
         </div>
 
-        <div className="public-hero-visual">
-          <HeroSignalVisual />
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {`Scenario ${activeScenario.index}: ${activeScenario.railLabel} — ${activeScenario.outcomeLabel}`}
         </div>
-      </section>
 
-      {/* 2. Unboxed 4-Invariant Datum Ribbon introducing canonical evt_invoice_9921 */}
-      <section className="hero-invariants-rail" aria-label="Core Vouchwire reliability invariants">
-        <dl className="hero-datum-grid">
-          <div className="hero-datum-cell">
-            <dt>
-              <TechnicalLabel tone="faint">01 / Outbox</TechnicalLabel>
-            </dt>
-            <dd>
-              <MonospaceValue as="span" tone="primary">
-                1-Tx HTTP 202 + Fanout
-              </MonospaceValue>
-            </dd>
-          </div>
-          <div className="hero-datum-cell">
-            <dt>
-              <TechnicalLabel tone="faint">02 / Fencing</TechnicalLabel>
-            </dt>
-            <dd>
-              <MonospaceValue as="span" tone="primary">
-                claim_version + LATE_SEND
-              </MonospaceValue>
-            </dd>
-          </div>
-          <div className="hero-datum-cell">
-            <dt>
-              <TechnicalLabel tone="faint">03 / Egress</TechnicalLabel>
-            </dt>
-            <dd>
-              <MonospaceValue as="span" tone="primary">
-                Positive IANA + TLS Pin
-              </MonospaceValue>
-            </dd>
-          </div>
-          <div className="hero-datum-cell">
-            <dt>
-              <TechnicalLabel tone="faint">04 / Recovery</TechnicalLabel>
-            </dt>
-            <dd>
-              <MonospaceValue as="span" tone="primary">
-                D0 -&gt; D1 Single Child
-              </MonospaceValue>
-            </dd>
-          </div>
-        </dl>
+        <EventFolio
+          key={activeScenario.id}
+          scenario={activeScenario}
+          panelId={panelId}
+          tabId={getTabId(activeScenario.id)}
+        />
 
-        <div className="signal-spine-rule" aria-hidden="true">
-          <span>CONTINUOUS SIGNAL SPINE · EVT_INVOICE_9921</span>
-          <hr />
-          <span>WORKBENCH → LEDGER → PREVIEWS</span>
+        <div className="r06-hero-bottom">
+          <EditorialIndexRail
+            scenarios={LANDING_SCENARIOS}
+            activeId={activeScenario.id}
+            onSelect={setScenarioId}
+            getTabId={getTabId}
+            panelId={panelId}
+          />
+          <p className="r06-h1-tail" aria-hidden="true">
+            for on <em className="editorial-display">the wire.</em>
+          </p>
         </div>
       </section>
 
-      {/* 3. Client-Side Interactive Signal Workbench */}
-      <SignalWorkbench scenarios={WORKBENCH_SCENARIOS} initialScenarioId="200_pinned_tls" />
+      {/* Section 3 — Fenced Recovery Chronology */}
+      <RecoveryChronology />
 
-      {/* 4. Scroll-Driven Sticky Reliability Ledger */}
-      <ReliabilityLedger />
-
-      {/* 5. Open-Canvas Product Previews (Preview Fixtures) */}
-      <ProductPreviews />
-
-      {/* 6. Engineering Credibility & Documentation Index */}
+      {/* Section 4 — Polarity-Inverted Capabilities & Differentiators */}
       <section
-        className="public-colophon-section"
-        aria-label="Architecture and documentation index"
+        id="capabilities"
+        className="r06-polarity-band"
+        aria-label="Pre-socket egress protection and replay lineage"
       >
-        <div className="colophon-bar">
-          <TechnicalLabel tone="faint">Verified Architecture Foundations</TechnicalLabel>
-          <ul className="colophon-list">
-            {ARCHITECTURAL_GUARANTEES.map((item) => (
-              <li key={item}>{item}</li>
+        <div className="r06-polarity-inner">
+          <div className="r06-polarity-col">
+            <span className="r06-polarity-kicker mono">A · PRE-SOCKET EGRESS PROTECTION</span>
+            <h2 className="r06-polarity-h2">Private networks halted at zero bytes.</h2>
+            <div
+              className={`r06-egress-readout r06-egress-readout--${egressProbe} mono`}
+              role="status"
+              aria-live="polite"
+            >
+              {egressProbe === 'ssrf' ? (
+                <>
+                  <ShieldAlert size={16} aria-hidden="true" />
+                  <span>169.254.169.254 -&gt; SSRF_BLOCKED (0 B SENT · ENDPOINT DISABLED)</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>
+                    93.184.216.34 -&gt; PUBLIC IP VERIFIED · PINNED TLS 1.3 (200 OK · 51 ms)
+                  </span>
+                </>
+              )}
+            </div>
+            <p className="r06-polarity-note">
+              Simulated client-side demonstration only—no sockets are opened and no network requests
+              leave your browser.
+            </p>
+            <div className="r06-polarity-actions">
+              <button
+                type="button"
+                className={`r06-ala-btn${egressProbe === 'ssrf' ? ' r06-ala-btn--active' : ''}`}
+                aria-pressed={egressProbe === 'ssrf'}
+                onClick={() => setEgressProbe('ssrf')}
+              >
+                Probe 169.254.169.254
+              </button>
+              <button
+                type="button"
+                className={`r06-ala-btn${egressProbe === 'public' ? ' r06-ala-btn--active' : ''}`}
+                aria-pressed={egressProbe === 'public'}
+                onClick={() => setEgressProbe('public')}
+              >
+                Probe 93.184.216.34
+              </button>
+            </div>
+          </div>
+
+          <div className="r06-polarity-col">
+            <span className="r06-polarity-kicker mono">B · REPLAY LINEAGE</span>
+            <h2 className="r06-polarity-h2">Immutable history, one child replay.</h2>
+            <div className="r06-replay-readout" role="status" aria-live="polite">
+              <GitBranch size={16} aria-hidden="true" />
+              <span>
+                {replayTriggered
+                  ? 'Replay simulated: Parent D0 history preserved untouched; single child D1 created (uq_delivery_replay_child) and delivered HTTP 200 (44 ms).'
+                  : 'Parent delivery D0 preserves every failed attempt immutably. Triggering Replay creates at most one traceable child delivery D1.'}
+              </span>
+            </div>
+            <p className="r06-polarity-note">
+              Simulated lineage preview—uq_delivery_replay_child enforces a single child per parent
+              inside PostgreSQL.
+            </p>
+            <div className="r06-polarity-actions">
+              <button
+                type="button"
+                className={`r06-ala-btn${replayTriggered ? ' r06-ala-btn--active' : ''}`}
+                aria-pressed={replayTriggered}
+                onClick={() => setReplayTriggered((prev) => !prev)}
+              >
+                {replayTriggered ? 'Reset D0 -> D1 preview' : 'Simulate Replay D0 -> D1'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 5 — Playground & Product Surface Entry */}
+      <section
+        id="playground-entry"
+        className="r06-sec-band"
+        aria-labelledby="playground-entry-heading"
+      >
+        <h2 id="playground-entry-heading" className="r06-sec-h2">
+          Simulate safely before wiring production traffic.
+        </h2>
+        <div className="r06-split-editorial">
+          <div>
+            <p className="r06-sec-copy">
+              The Playground runs entirely in your browser with simulated fixtures and WebCrypto
+              Standard Webhooks signatures. No live credentials are exposed and no outbound
+              production requests are made.
+            </p>
+            <div className="r06-cta-row">
+              <Link to="/playground" className="vw-button r06-cta-main">
+                <span>Open Live Playground</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <Link to="/evidence" className="vw-button vw-button--ghost r06-cta-ghost">
+                Inspect Verification Ledger
+              </Link>
+            </div>
+          </div>
+
+          <ul className="r06-sys-rows" aria-label="Vouchwire product surfaces">
+            {PRODUCT_SURFACES.map((surface) => (
+              <li key={surface.to} className="r06-sys-row">
+                <Link to={surface.to} className="r06-sys-link">
+                  <strong>{surface.name}</strong>
+                  <span>{surface.description}</span>
+                </Link>
+              </li>
             ))}
           </ul>
         </div>
-
-        <nav className="doc-pathways-grid" aria-label="Technical documentation guides">
-          {DOC_PATHWAYS.map((doc) => (
-            <Link key={doc.to} to={doc.to} className="doc-pathway-item">
-              <TechnicalLabel tone="signal">{doc.code}</TechnicalLabel>
-              <strong className="doc-pathway-title">{doc.title}</strong>
-              <span className="doc-pathway-desc">{doc.summary}</span>
-            </Link>
-          ))}
-        </nav>
       </section>
 
-      {/* 7. Open Horizon Closing Call to Action */}
-      <InstrumentSurface
-        as="section"
-        tone="plane"
-        density="spacious"
-        accentEdge
-        ariaLabel="Next steps"
-        className="closing-horizon-cta"
+      {/* Section 6 — Engineering Trust & Provenance */}
+      <section
+        id="evidence-trust"
+        className="r06-sec-band"
+        aria-labelledby="evidence-trust-heading"
       >
-        <div className="panel-head-inline">
-          <div>
-            <h2>Walk through failures in your browser or spin up the Compose stack</h2>
-            <p className="page-subtitle">
-              Test retry backoff, 169.254.169.254 SSRF containment, HTTP 410 auto-disablement, and
-              fenced late sends interactively without backend credentials.
-            </p>
-          </div>
-          <div className="public-cta-row">
-            <Link to="/playground" className="vw-button">
-              <RefreshCw size={15} aria-hidden="true" /> Launch Simulator
-            </Link>
-            <Link to="/evidence" className="vw-button vw-button--ghost">
-              Engineering Evidence
-            </Link>
-            <Link to="/docs/overview" className="vw-button vw-button--ghost">
-              Architecture Docs
-            </Link>
-          </div>
+        <div className="r06-sec-head-row">
+          <h2 id="evidence-trust-heading" className="r06-sec-h2">
+            Honest pre-production provenance.
+          </h2>
+          <Link to="/evidence" className="text-link">
+            Inspect Engineering Evidence
+          </Link>
         </div>
-      </InstrumentSurface>
+
+        <div className="r06-prov-strip">
+          {PROVENANCE_ITEMS.map((item) => (
+            <article key={item.code} className="r06-prov-cell">
+              <div className={`r06-prov-code r06-prov-code--${item.tone} mono`}>{item.code}</div>
+              <p className="r06-prov-copy">{item.summary}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 7 — Final Conversion */}
+      <section id="final-cta" className="r06-sec-close" aria-labelledby="final-cta-heading">
+        <h2 id="final-cta-heading" className="r06-close-h2">
+          Deliver with proof, not guesswork.
+        </h2>
+        <div className="r06-cta-row">
+          <Link to="/playground" className="vw-button r06-cta-main">
+            <span>Open Live Playground</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+          <Link to="/docs" className="vw-button vw-button--ghost r06-cta-ghost">
+            Read Documentation
+          </Link>
+        </div>
+      </section>
     </PublicLayout>
   );
 }

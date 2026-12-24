@@ -1,6 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithTheme } from '../../test/render';
+import { DualLensToggle, type LensMode } from './DualLensToggle';
 import { HairlineDivider } from './HairlineDivider';
 import { InstrumentHeader } from './InstrumentHeader';
 import { InstrumentSurface } from './InstrumentSurface';
@@ -9,6 +12,7 @@ import { MonospaceValue } from './MonospaceValue';
 import { SignalStatus, type SignalStatusKind } from './SignalStatus';
 import { TechnicalLabel } from './TechnicalLabel';
 import { TimelineMarker, type TimelineMarkerKind } from './TimelineMarker';
+import { TrackHorizonDiagram, type TrackHorizonNode } from './TrackHorizonDiagram';
 import { VisualizationFrame } from './VisualizationFrame';
 
 describe('Signal Loom instrument design primitives', () => {
@@ -235,5 +239,168 @@ describe('Signal Loom instrument design primitives', () => {
     const framedPlane = screen.getByRole('region', { name: 'Explicitly framed plane' });
     expect(framedPlane).toHaveClass('vw-surface', 'vw-surface--plane');
     expect(framedPlane).not.toHaveClass('vw-surface--unframed');
+  });
+
+  it('switches DualLensToggle via click and Arrow/Home/End keyboard controls with reduced-motion fallback', async () => {
+    const user = userEvent.setup();
+    const onChangeSpy = vi.fn();
+
+    function LensHarness() {
+      const [mode, setMode] = useState<LensMode>('human');
+      return (
+        <DualLensToggle
+          value={mode}
+          onChange={(next) => {
+            onChangeSpy(next);
+            setMode(next);
+          }}
+        />
+      );
+    }
+
+    renderWithTheme(<LensHarness />);
+    const group = screen.getByRole('group', { name: 'Explanation detail lens' });
+    const humanBtn = within(group).getByRole('button', { name: 'Human Lens' });
+    const machineBtn = within(group).getByRole('button', { name: 'Machine Spec' });
+
+    expect(humanBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(machineBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Clicking an already active option does not re-emit onChange
+    await user.click(humanBtn);
+    expect(onChangeSpy).not.toHaveBeenCalled();
+
+    await user.click(machineBtn);
+    expect(onChangeSpy).toHaveBeenCalledWith('machine');
+    expect(machineBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // ArrowLeft and End keyboard navigation move focus and toggle lens
+    machineBtn.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(humanBtn).toHaveFocus();
+    expect(humanBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await user.keyboard('{End}');
+    expect(machineBtn).toHaveFocus();
+    expect(machineBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await user.keyboard('{Home}');
+    expect(humanBtn).toHaveFocus();
+    expect(humanBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('renders TrackHorizonDiagram with desktop SVG, vertical conduit spine, stage selection, and semantic table fallback', async () => {
+    const user = userEvent.setup();
+    const nodes: TrackHorizonNode[] = [
+      {
+        id: 'n1',
+        label: 'Event Accepted',
+        kind: 'origin',
+        tone: 'in-flight',
+        timestamp: '14:00:00Z',
+        detail: 'Persisted outbox event row and D0 pending delivery.',
+        statusText: '202 Accepted',
+      },
+      {
+        id: 'n2',
+        label: 'Worker A v1 Claim',
+        kind: 'siding',
+        lane: 'siding',
+        tone: 'warning',
+        timestamp: '14:01:00Z',
+        durationMs: 65000,
+        detail: 'Reaped after lease timeout; late HTTP 504 fenced.',
+        statusText: 'LATE_SEND',
+      },
+      {
+        id: 'n3',
+        label: 'Worker B v2 HTTP 200',
+        kind: 'terminal',
+        tone: 'succeeded',
+        timestamp: '14:02:00.051Z',
+        durationMs: 51,
+        detail: 'Pinned TLS handshake succeeded cleanly.',
+        statusText: 'Succeeded',
+      },
+    ];
+
+    function TrackHarness() {
+      const [activeId, setActiveId] = useState('n1');
+      return (
+        <TrackHorizonDiagram
+          eyebrow="Execution Horizon"
+          title="evt_invoice_9921 Delivery Track"
+          subtitle="Monotonic claim fencing keeps stale Worker A results off the primary ledger."
+          statusLabel="200 OK"
+          nodes={nodes}
+          activeNodeId={activeId}
+          onSelectNode={setActiveId}
+        />
+      );
+    }
+
+    renderWithTheme(<TrackHarness />);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'evt_invoice_9921 Delivery Track' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('200 OK')).toBeInTheDocument();
+
+    // Vertical spine list shows explicit siding lane prefix & non-color status text
+    const spine = screen.getByRole('list', {
+      name: 'evt_invoice_9921 Delivery Track execution conduit timeline',
+    });
+    expect(within(spine).getByText('↳ SIDING:')).toBeInTheDocument();
+    expect(within(spine).getByText('65,000 ms')).toBeInTheDocument();
+
+    // Interactive selection updates pressed state and live trace readout
+    const stageBar = screen.getByRole('group', {
+      name: 'evt_invoice_9921 Delivery Track track stage selector',
+    });
+    const workerBBtn = within(stageBar).getByRole('button', { name: /Worker B v2 HTTP 200/i });
+    await user.click(workerBBtn);
+    expect(workerBBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/ACTIVE TRACE/i).parentElement).toHaveTextContent(
+      'Worker B v2 HTTP 200 (Succeeded) at 14:02:00.051Z — Pinned TLS handshake succeeded cleanly.',
+    );
+
+    // Semantic timeline table toggle exposes full tabular breakdown
+    const tableToggle = screen.getByRole('button', { name: 'Inspect track table' });
+    await user.click(tableToggle);
+    expect(tableToggle).toHaveAttribute('aria-expanded', 'true');
+    const table = screen.getByRole('table', {
+      name: 'evt_invoice_9921 Delivery Track chronological stages',
+    });
+    expect(within(table).getByText('Fenced Siding')).toBeInTheDocument();
+    expect(within(table).getByText('51 ms')).toBeInTheDocument();
+  });
+
+  it('renders non-interactive TrackHorizonDiagram with accessible SVG img label and handles empty nodes', () => {
+    const { rerender } = renderWithTheme(
+      <TrackHorizonDiagram
+        title="Static Proof Track"
+        orientation="horizontal"
+        showTimelineToggle={false}
+        nodes={[
+          {
+            id: 's1',
+            label: 'SSRF Preflight Stop',
+            kind: 'bumper',
+            tone: 'failed',
+            statusText: 'SSRF_BLOCKED',
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Static Proof Track delivery track: 1. SSRF Preflight Stop (SSRF_BLOCKED)',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inspect track table' })).not.toBeInTheDocument();
+
+    rerender(<TrackHorizonDiagram title="Empty Track" nodes={[]} />);
+    expect(screen.getByText('No track stages recorded.')).toBeInTheDocument();
   });
 });

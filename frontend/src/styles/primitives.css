@@ -53,10 +53,13 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .vw-divider-rule {
-  flex: 1 1 auto;
+  flex: 1 1 1rem;
+  min-width: 0.5rem;
   height: 1px;
   background: var(--border-hairline);
 }
@@ -67,7 +70,9 @@
   font-size: var(--type-caption);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 /* Technical Labels & Monospace Values */
@@ -405,31 +410,31 @@
 }
 
 .vw-timeline-marker--origin {
-  color: var(--chart-series-line);
+  color: var(--signal);
 }
 
 .vw-timeline-marker--claim {
-  color: var(--chart-in-flight);
+  color: var(--status-info);
 }
 
 .vw-timeline-marker--succeeded {
-  color: var(--chart-succeeded);
+  color: var(--status-success);
 }
 
 .vw-timeline-marker--failed {
-  color: var(--chart-failed);
+  color: var(--status-danger);
 }
 
 .vw-timeline-marker--abandoned {
-  color: var(--chart-abandoned);
+  color: var(--text-faint);
 }
 
 .vw-timeline-marker--late {
-  color: var(--chart-pending);
+  color: var(--status-warning);
 }
 
 .vw-timeline-marker--horizon {
-  color: var(--chart-highlight);
+  color: var(--accent);
 }
 
 .vw-timeline-marker-time {
@@ -627,9 +632,21 @@
   .vw-viz-frame,
   .vw-viz-stage,
   .vw-viz-table-toggle,
-  .vw-viz-table-wrap {
+  .vw-viz-table-wrap,
+  .vw-lens-toggle,
+  .vw-horizon,
+  .vw-horizon-node-btn,
+  .vw-horizon-status-pill,
+  .vw-horizon-spine-item {
     border: 1px solid ButtonText;
     forced-color-adjust: auto;
+  }
+
+  .vw-lens-option[aria-pressed='true'],
+  .vw-horizon-node-btn--active,
+  .vw-horizon-spine-trigger[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 
   .vw-surface--unframed,
@@ -654,8 +671,431 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+   DualLensToggle (Human Lens | Machine Spec)
+   -------------------------------------------------------------------------- */
+.vw-lens-toggle {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+}
+
+.vw-lens-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control-height-sm);
+  padding: 0 0.78rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-xs) - 1px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition:
+    background-color var(--duration-micro) var(--ease-instrument),
+    border-color var(--duration-micro) var(--ease-instrument),
+    color var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-lens-toggle--sm .vw-lens-option {
+  min-height: var(--target-dense);
+  padding: 0 0.58rem;
+}
+
+.vw-lens-option:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.vw-lens-option--active {
+  border-color: var(--border-interactive);
+  background: var(--bg-ledger);
+  color: var(--text-primary);
+}
+
+.vw-lens-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.vw-lens-option--active .vw-lens-indicator {
+  background: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   TrackHorizonDiagram (Signal Ledger Delivery Horizon + Vertical Spine)
+   -------------------------------------------------------------------------- */
+.vw-horizon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-instrument);
+}
+
+.vw-horizon-header {
+  display: block;
+}
+
+.vw-horizon-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-ledger);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vw-horizon-stage {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-ledger);
+}
+
+.vw-horizon-empty {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+}
+
+.vw-horizon-desktop {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.vw-horizon-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.vw-horizon-conduit {
+  stroke: var(--conduit-muted);
+  stroke-width: 1.5;
+}
+
+.vw-horizon-pulse-line {
+  stroke: var(--conduit-active);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 10;
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vw-horizon-pulse-line {
+    animation: vw-horizon-flow 2.4s linear infinite;
+  }
+}
+
+@keyframes vw-horizon-flow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.vw-horizon-branch-line {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+}
+
+.vw-horizon-svg-node {
+  transition: opacity var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-horizon-active-halo {
+  fill: none;
+  stroke: var(--focus-ring);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+
+.vw-horizon-svg-label {
+  fill: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vw-horizon-svg-meta {
+  fill: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.vw-horizon-selector-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+.vw-horizon-node-btn {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  min-height: var(--target-min);
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  text-align: left;
+  transition:
+    border-color var(--duration-micro) var(--ease-instrument),
+    background-color var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-horizon-node-btn:hover {
+  border-color: var(--border-interactive);
+  background: var(--bg-hover);
+}
+
+.vw-horizon-node-btn--active {
+  border-color: var(--accent);
+  background: var(--bg-ledger);
+}
+
+.vw-horizon-node-step {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+}
+
+.vw-horizon-node-name {
+  font-size: var(--type-small);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vw-horizon-node-status {
+  color: currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vw-horizon-mobile {
+  display: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
+  border-left: 2px solid var(--border-hairline);
+  gap: var(--space-3);
+}
+
+.vw-horizon--vertical .vw-horizon-desktop {
+  display: none;
+}
+
+.vw-horizon--vertical .vw-horizon-mobile {
+  display: grid;
+}
+
+.vw-horizon--horizontal .vw-horizon-desktop {
+  display: grid;
+}
+
+.vw-horizon--horizontal .vw-horizon-mobile {
+  display: none;
+}
+
+.vw-horizon-spine-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+}
+
+.vw-horizon-spine-item--siding {
+  margin-left: var(--space-4);
+  border-left: 2px solid var(--signal-fence-stroke);
+}
+
+.vw-horizon-spine-item--replay {
+  margin-left: var(--space-4);
+  border-left: 2px solid var(--accent);
+}
+
+.vw-horizon-spine-item--active {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.vw-horizon-spine-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.vw-horizon-spine-body {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.vw-horizon-lane-prefix {
+  color: currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.vw-horizon-spine-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.vw-horizon-spine-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: var(--type-small);
+  text-align: left;
+}
+
+.vw-horizon-spine-title {
+  color: var(--text-primary);
+  font-size: var(--type-small);
+}
+
+.vw-horizon-spine-status {
+  color: currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vw-horizon-spine-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.vw-horizon-spine-detail {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.vw-horizon-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--type-small);
+}
+
+.vw-horizon-readout-tag {
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.vw-horizon-readout-copy {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.vw-horizon-tone--neutral {
+  color: var(--text-secondary);
+}
+
+.vw-horizon-tone--in-flight {
+  color: var(--status-info);
+}
+
+.vw-horizon-tone--succeeded {
+  color: var(--status-success);
+}
+
+.vw-horizon-tone--warning {
+  color: var(--status-warning);
+}
+
+.vw-horizon-tone--failed {
+  color: var(--status-danger);
+}
+
+.vw-horizon-tone--highlight {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-lens-option,
+  .vw-horizon-svg-node,
+  .vw-horizon-node-btn {
+    transition: none;
+  }
+
+  .vw-horizon-pulse-line {
+    animation: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .vw-horizon--auto .vw-horizon-desktop {
+    display: none;
+  }
+
+  .vw-horizon--auto .vw-horizon-mobile {
+    display: grid;
+  }
+
+  .vw-lens-option {
+    min-height: var(--target-min);
+  }
+}
+
 @media (max-width: 640px) {
   .vw-viz-frame,
+  .vw-horizon,
   .vw-surface--standard,
   .vw-surface--spacious {
     padding: var(--space-3);

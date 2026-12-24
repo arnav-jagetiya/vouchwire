@@ -2,13 +2,13 @@
 
 **Project tier:** Tier 3  
 **Current environment:** Local Development  
-**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0010](adr/ADR-0010-tenant-lifecycle-key-ring-and-proxy-hardening.md)
+**Governing ADRs:** [ADR-0001](adr/ADR-0001-modular-monolith-with-independent-worker.md)–[ADR-0012](adr/ADR-0012-abyssal-observatory-tokens-and-shell.md)
 
 ## 1. Conceptual architecture
 
 ### Core capabilities
 
-Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and explicit `'*'` wildcard subscription filters (`V13`), signing-secret rotation/retirement backed by a multi-version AES-256-GCM `EncryptionKeyRing` (`V12`) with bounded idempotent re-encryption, application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), throttled database session validation (`NX-DEF-003`), fail-closed trusted-proxy ingress and `Secure` CSRF cookie handling (`NX-DEF-007`), `application.enabled` operational freeze and `ENDPOINT_DELETED` cleanup, idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming/fencing/reaping/retries (`V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), 24h UTC snapshot telemetry buckets (`V11`), the Signal Loom public workbench, Application Console, and Delivery Investigation Workbench UI (`B1`–`B6`), and an isolated local demonstration environment (`demo/`).
+Vouchwire implements: identity and workspace RBAC (`OWNER`, `MAINTAINER`, `VIEWER`), encrypted HTTPS endpoint management and explicit `'*'` wildcard subscription filters (`V13`), signing-secret rotation/retirement backed by a multi-version AES-256-GCM `EncryptionKeyRing` (`V12`) with bounded idempotent re-encryption (`DISABLED`/`DRY_RUN`/`EXECUTE`), application-scoped ingestion API keys (`vwk_live_*`, with pre-1.0 `nxk_live_*` read/auth bridge), throttled database session validation (`NX-DEF-003`), fail-closed trusted-proxy ingress and `Secure` CSRF cookie handling (`NX-DEF-007`), `application.enabled` operational freeze and `ENDPOINT_DELETED` cleanup, idempotent event ingestion, PostgreSQL-coordinated delivery fanout, reliable `SKIP LOCKED` worker claiming, `claim_version` fencing, `retry_horizon_at`, and `ABANDONED`/`LATE_SEND` attempt history (`V5`, `V7`), IANA/Netty SSRF-pinned HTTPS outbound dispatch (`V8`), operational keyset-paginated read models & recovery mutations (`V9`), Vouchwire prefix/identity updates (`V10`), 24h UTC snapshot telemetry buckets (`V11`), the build-time fail-closed `/evidence` Engineering Evidence Centre (`Batch B`), the Reset 06 design system (`M1`–`M5`, `Charcoal Slate` & `Warm Alabaster` tokens, `Space Grotesk` / `Newsreader` / `IBM Plex Mono`, unified public/operational chrome, building on `ADR-0012`), and an isolated local demonstration environment (`demo/`). Delivery is explicitly at-least-once; Vouchwire has never been deployed to production.
 
 ### Primary workflows
 
@@ -74,13 +74,13 @@ Bounded collection endpoints (`GET /api/v1/workspaces`, `GET /api/v1/workspaces/
 
 ### Repository domains
 
-| Domain | Location |
-| --- | --- |
-| Governance and metadata | Root manifests, `README.md`, `CHANGELOG.md`, `VERSION`, `LICENSE`, environment/editor configuration |
-| Core source | `backend/core`, `backend/api`, `backend/delivery-worker`, `frontend/src` |
-| Isolated demo (non-prod) | `demo/seeder`, `demo/runtime`, `demo/receiver`, `compose.demo.yaml` |
-| Supporting assets and templates | `docs/`, `assets/` registers, design tokens and media |
-| Verification and operations | Colocated tests, `.github/workflows/`, `compose.yaml`, Dockerfiles, verification docs |
+| Domain                          | Location                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Governance and metadata         | Root manifests, `README.md`, `CHANGELOG.md`, `VERSION`, `LICENSE`, environment/editor configuration |
+| Core source                     | `backend/core`, `backend/api`, `backend/delivery-worker`, `frontend/src`                            |
+| Isolated demo (non-prod)        | `demo/seeder`, `demo/runtime`, `demo/receiver`, `compose.demo.yaml`                                 |
+| Supporting assets and templates | `docs/`, `assets/` registers, design tokens and media                                               |
+| Verification and operations     | Colocated tests, `.github/workflows/`, `compose.yaml`, Dockerfiles, verification docs               |
 
 ### Runtime topology
 
@@ -100,4 +100,4 @@ PostgreSQL retains the internal `nexora` schema namespace across forward-only Fl
 
 ## 5. Current deployment and scale boundaries
 
-Application-level authentication, RBAC, AES-GCM secret encryption, `vwk_live_` keys, SSRF/IANA validation, bounded DNS pinning, reliable claiming, and operational recovery are implemented and verified locally. Network-level egress firewalling (`NetworkPolicy`/VPC), external TLS reverse-proxy trusted headers/`NX-DEF-007`, `NX-DEF-003` throttled session touches, and multi-replica rate-limit coordination remain mandatory pre-production deployment gates; see [Threat model and security boundaries](../security/threat-model.md).
+Application-level authentication, RBAC, AES-GCM `EncryptionKeyRing` secret encryption and re-encryption, `vwk_live_` keys, SSRF/IANA validation, bounded DNS pinning, reliable claiming, operational recovery, `NX-DEF-003` throttled session activity writes, and `NX-DEF-007` `TrustedProxyFilter` + `Secure` `XSRF-TOKEN` customizer are implemented and verified locally. Open pre-production infrastructure and operational gates remain: network-level egress firewalling (`GATE-EGRESS-FW`), production ingress CIDR/host/TLS deployment configuration (`GATE-PROD-DEPLOY-TLS`), multi-replica distributed rate-limit coordination (`GATE-DISTRIBUTED-LIMITS`), scheduled payload retention purge (`GATE-PAYLOAD-RETENTION`), metrics/worker-lag alerting (`GATE-OBS-ALERTING`), backup/restore RTO/RPO drills (`GATE-BACKUP-DRILL`), account self-service (`GATE-ACCOUNT-SELF-SERVICE`), and manual desktop screen-reader/200%-zoom verification (`GATE-MANUAL-AT` / `M6-GAP-06`); see [Threat model and security boundaries](../security/threat-model.md) and [Verification](../quality/verification.md).

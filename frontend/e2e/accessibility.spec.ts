@@ -3,23 +3,46 @@ import AxeBuilder from '@axe-core/playwright';
 import { registerAccount, uniqueTag } from './helpers';
 
 test.describe('foundation accessibility', () => {
-  test('login and register pages are accessible to anonymous visitors', async ({ page }) => {
-    await page.goto('/login');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Sign in to Vouchwire' }),
-    ).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+  test('login and register pages are accessible to anonymous visitors', async ({
+    page,
+  }, testInfo) => {
+    for (const route of [
+      { path: '/login', heading: 'Sign in to Vouchwire' },
+      { path: '/register', heading: 'Create your account' },
+    ]) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.heading })).toBeVisible();
+      await expect(page.locator('#main-content')).toHaveCount(1);
 
-    await page.goto('/register');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Create your account' }),
-    ).toBeVisible();
-    const results2 = await new AxeBuilder({ page }).analyze();
-    expect(results2.violations).toEqual([]);
+      const skip = page.getByRole('link', { name: 'Skip to main content' });
+      await expect(skip).toHaveAttribute('href', '#main-content');
+      if (testInfo.project.name === 'desktop') {
+        await page.keyboard.press('Tab');
+      } else {
+        await skip.focus();
+      }
+      await expect(skip).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#main-content')).toBeFocused();
+
+      const theme = page.getByLabel('Color theme');
+      await theme.selectOption('dark');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      const darkResults = await new AxeBuilder({ page }).analyze();
+      expect(darkResults.violations).toEqual([]);
+
+      await theme.selectOption('light');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      const lightResults = await new AxeBuilder({ page }).analyze();
+      expect(lightResults.violations).toEqual([]);
+
+      await theme.selectOption('system');
+    }
   });
 
-  test('protected routes have landmarks and an accessible theme control', async ({ page }) => {
+  test('protected routes have landmarks and an accessible theme control', async ({
+    page,
+  }, testInfo) => {
     await registerAccount(page);
 
     const routeHeadings: Record<string, string> = {
@@ -31,9 +54,17 @@ test.describe('foundation accessibility', () => {
     for (const route of Object.keys(routeHeadings)) {
       await page.goto(route);
       await expect(
-        page.getByRole('complementary').getByRole('link', { name: 'Vouchwire overview' }),
+        page.getByRole('banner').getByRole('link', { name: 'Vouchwire overview' }),
       ).toBeVisible();
-      await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+      if (testInfo.project.name === 'mobile') {
+        const menu = page.getByRole('button', { name: 'Open navigation menu' });
+        await expect(menu).toBeVisible();
+        await menu.click();
+        await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+        await page.keyboard.press('Escape');
+      } else {
+        await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+      }
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeVisible();
       // The shell renders while the lazy-route fallback is still mounted;

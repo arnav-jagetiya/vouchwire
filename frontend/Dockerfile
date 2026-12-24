@@ -1,7 +1,7 @@
 # Development image: containerized Vite dev server (HMR + API proxy).
 # Selected via the "dev" compose profile: docker compose --profile dev up frontend-dev
 # Expects repository-root build context (`context: .`, `dockerfile: frontend/Dockerfile`).
-FROM node:24-alpine AS dev
+FROM node:24-bookworm-slim AS dev
 WORKDIR /app/frontend
 RUN chown -R node:node /app
 COPY --chown=node:node frontend/package.json frontend/package-lock.json ./
@@ -19,7 +19,7 @@ EXPOSE 5173
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 
 # Build stage: static production bundle with the locked toolchain and explicit provenance args.
-FROM node:24-alpine AS build
+FROM node:24-bookworm-slim AS build
 WORKDIR /app/frontend
 ARG VOUCHWIRE_GIT_SHA=""
 ARG VOUCHWIRE_GIT_COMMIT_ISO=""

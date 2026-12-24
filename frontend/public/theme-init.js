@@ -1,21 +1,22 @@
 /* global document, window */
 (() => {
   const root = document.documentElement;
-  const storedTheme = window.localStorage.getItem('vouchwire-theme');
-  const storedPalette = window.localStorage.getItem('vouchwire-palette');
+  let storedTheme = null;
+  try {
+    storedTheme = window.localStorage.getItem('vouchwire-theme');
+    window.localStorage.removeItem('vouchwire-palette');
+  } catch {
+    storedTheme = null;
+  }
   const preference =
     storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
       ? storedTheme
       : 'system';
-  const palette = storedPalette === 'glacier' ? 'glacier' : 'abyssal';
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const resolved = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
-  const canvas = {
-    abyssal: { dark: '#080a16', light: '#f6f7fc' },
-    glacier: { dark: '#061019', light: '#f3f9fc' },
-  }[palette][resolved];
+  const canvas = resolved === 'dark' ? '#0D0E11' : '#F5F3EE';
   root.dataset.theme = resolved;
-  root.dataset.palette = palette;
+  delete root.dataset.palette;
   root.style.colorScheme = resolved;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
 })();

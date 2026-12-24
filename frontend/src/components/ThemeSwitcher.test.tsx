@@ -15,5 +15,6 @@ describe('ThemeSwitcher', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
     await user.selectOptions(select, 'light');
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.queryByRole('combobox', { name: 'Color palette' })).not.toBeInTheDocument();
   });
 });

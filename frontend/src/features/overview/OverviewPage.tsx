@@ -9,7 +9,6 @@ import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { MetricReadout } from '../../components/ui/MetricReadout';
 import { MonospaceValue } from '../../components/ui/MonospaceValue';
-import { SignalStatus } from '../../components/ui/SignalStatus';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import {
@@ -134,7 +133,6 @@ export default function OverviewPage() {
         eyebrow="WEBHOOK RELIABILITY / EVENT OPERATIONS"
         title="Clarity for every delivery"
         description="Operational command view across workspace delivery outcomes, endpoint posture, and PostgreSQL-backed readiness."
-        marker="01"
         actions={
           <>
             <Link className="button button-primary" to="/inspector">
@@ -146,6 +144,38 @@ export default function OverviewPage() {
           </>
         }
       />
+
+      {activeWorkspace ? (
+        <div className="overview-context-bar" aria-label="Active workspace context">
+          <div className="overview-context-identity">
+            <TechnicalLabel tone="signal">ACTIVE TENANT</TechnicalLabel>
+            <strong>{activeWorkspace.name}</strong>
+            <MonospaceValue as="code" tone="faint">
+              {activeWorkspace.slug}
+            </MonospaceValue>
+            {activeWsRole ? (
+              <span className="meta-pill tabular-nums">Role: {activeWsRole}</span>
+            ) : null}
+          </div>
+          <div className="overview-context-actions">
+            <span className="meta-pill tabular-nums">
+              {activeWsApps.length} {activeWsApps.length === 1 ? 'application' : 'applications'}
+            </span>
+            <Link
+              className="button button-small button-outline"
+              to={`/workspaces/${activeWorkspace.id}`}
+            >
+              Manage workspace
+            </Link>
+            <Link
+              className="button button-small button-outline"
+              to={`/inspector?workspaceId=${activeWorkspace.id}`}
+            >
+              Workspace traces
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       <section className="overview-command-grid" aria-label="Operational command surface">
         <InstrumentSurface
@@ -362,11 +392,16 @@ export default function OverviewPage() {
           <ul className="overview-ws-list" aria-label="Attention deliveries list">
             {summary.attentionDeliveries.map((item) => (
               <li key={item.id} className="overview-ws-item">
-                <div>
-                  <strong>{item.eventType}</strong>{' '}
-                  <span className="vw-ws-meta">
+                <div className="overview-item-lead">
+                  <div className="overview-item-title">
+                    <strong>{item.eventType}</strong>
+                    <MonospaceValue as="code" tone="faint">
+                      {item.id}
+                    </MonospaceValue>
+                  </div>
+                  <span className="vw-ws-meta tabular-nums">
                     {item.applicationName} → {item.endpointName} ({item.attemptCount}/
-                    {item.maxAttempts})
+                    {item.maxAttempts}){item.lastStatusCode ? ` · HTTP ${item.lastStatusCode}` : ''}
                   </span>
                 </div>
                 <div className="overview-ws-links">
@@ -454,7 +489,6 @@ export default function OverviewPage() {
           </p>
         </div>
         <div className="overview-foundation-actions">
-          <SignalStatus status="neutral" label="Aurora Instrument" compact />
           <Link className="button button-small button-outline" to="/evidence">
             Evidence centre <ArrowRight size={14} aria-hidden="true" />
           </Link>

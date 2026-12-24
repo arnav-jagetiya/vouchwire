@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ApiClientError,
   createWorkspace,
@@ -159,7 +159,6 @@ export function WorkspacesPage() {
         eyebrow="WORKSPACES"
         title="Workspaces"
         description="Workspaces are isolated tenants: members, applications and events never cross between them."
-        marker="01"
       />
 
       {pageState.kind === 'loading' ? (
@@ -194,7 +193,6 @@ export function WorkspacesPage() {
               as="section"
               tone="plane"
               density="standard"
-              accentEdge
               ariaLabel="Accessible workspaces"
               className="vw-panel"
             >
@@ -209,21 +207,27 @@ export function WorkspacesPage() {
                   </span>
                 }
               />
+              <div className="ledger-column-head ledger-column-head--workspaces" aria-hidden="true">
+                <span>Workspace &amp; Creation Timestamp</span>
+                <span>Operations</span>
+              </div>
               <ul className="vw-ws-list vw-ws-ledger">
                 {pageState.workspaces.map((workspace) => (
                   <li key={workspace.id} className="vw-ws-card">
-                    <div className="vw-ws-card-head">
-                      <h3>{workspace.name}</h3>
-                      <MonospaceValue as="code" tone="faint">
-                        {workspace.slug}
-                      </MonospaceValue>
+                    <div className="vw-ws-identity">
+                      <div className="vw-ws-card-head">
+                        <h3>{workspace.name}</h3>
+                        <MonospaceValue as="code" tone="faint">
+                          {workspace.slug}
+                        </MonospaceValue>
+                      </div>
+                      <p className="vw-ws-meta tabular-nums">
+                        Created{' '}
+                        <time dateTime={workspace.createdAt}>
+                          {new Date(workspace.createdAt).toISOString().replace('.000Z', 'Z')}
+                        </time>
+                      </p>
                     </div>
-                    <p className="vw-ws-meta tabular-nums">
-                      Created{' '}
-                      <time dateTime={workspace.createdAt}>
-                        {new Date(workspace.createdAt).toISOString().replace('.000Z', 'Z')}
-                      </time>
-                    </p>
                     {editingId === workspace.id ? (
                       <form
                         className="vw-form"
@@ -279,6 +283,12 @@ export function WorkspacesPage() {
                         >
                           Manage
                         </button>
+                        <Link
+                          className="vw-button vw-button--secondary"
+                          to={`/inspector?workspaceId=${workspace.id}`}
+                        >
+                          Inspector
+                        </Link>
                         <button
                           type="button"
                           className="vw-button vw-button--secondary"
@@ -310,7 +320,6 @@ export function WorkspacesPage() {
           as="aside"
           tone="rail"
           density="standard"
-          accentEdge
           className="console-side-form"
           ariaLabel="Create a workspace"
         >

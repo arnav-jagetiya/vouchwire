@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.vouchwire.api.foundation.EndpointUrlPolicy;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -20,6 +23,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -53,6 +59,21 @@ class EndpointIntegrationIT {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Harness {
+    @Bean
+    @Primary
+    EndpointUrlPolicy testEndpointUrlPolicy() {
+      return new EndpointUrlPolicy(
+          host -> {
+            if ("example.com".equalsIgnoreCase(host)) {
+              return new InetAddress[] {InetAddress.getByName("93.184.216.34")};
+            }
+            throw new UnknownHostException(host);
+          });
+    }
   }
 
   @Autowired private MockMvc mockMvc;
@@ -127,6 +148,13 @@ class EndpointIntegrationIT {
         .andReturn();
   }
 
+  private MvcResult createEndpointCreated(String cookie, String path, String name, String url)
+      throws Exception {
+    MvcResult result = createEndpoint(cookie, path, name, url);
+    assertThat(result.getResponse().getStatus()).isEqualTo(201);
+    return result;
+  }
+
   @Test
   void creationDisclosesTheSigningSecretOnceAndNeverInLists() throws Exception {
     String cookie = register("ep_secret");
@@ -135,7 +163,8 @@ class EndpointIntegrationIT {
     String path = endpointsPath(workspaceId, applicationId);
 
     MvcResult created =
-        createEndpoint(cookie, path, "Primary receiver", "https://example.com/webhooks/vouchwire");
+        createEndpointCreated(
+            cookie, path, "Primary receiver", "https://example.com/webhooks/vouchwire");
     assertThat(created.getResponse().getStatus()).isEqualTo(201);
     JsonNode body = json(created);
     assertThat(body.path("signingSecret").asText()).startsWith("whsec_");
@@ -183,7 +212,8 @@ class EndpointIntegrationIT {
     String path = endpointsPath(workspaceId, applicationId);
 
     JsonNode created =
-        json(createEndpoint(cookie, path, "Rotating receiver", "https://example.com/rotate"));
+        json(
+            createEndpointCreated(cookie, path, "Rotating receiver", "https://example.com/rotate"));
     String endpointId = created.path("endpoint").path("id").asText();
     String firstSecret = created.path("signingSecret").asText();
 
@@ -211,7 +241,7 @@ class EndpointIntegrationIT {
     String applicationId = createApplication(cookie, workspaceId, "ep-subs-app");
     String path = endpointsPath(workspaceId, applicationId);
     String endpointId =
-        json(createEndpoint(cookie, path, "Subscribed receiver", "https://example.com/subs"))
+        json(createEndpointCreated(cookie, path, "Subscribed receiver", "https://example.com/subs"))
             .path("endpoint")
             .path("id")
             .asText();
@@ -254,7 +284,7 @@ class EndpointIntegrationIT {
     String applicationId = createApplication(cookie, workspaceId, "ep-wild-app");
     String path = endpointsPath(workspaceId, applicationId);
     String endpointId =
-        json(createEndpoint(cookie, path, "Wildcard receiver", "https://example.com/wild"))
+        json(createEndpointCreated(cookie, path, "Wildcard receiver", "https://example.com/wild"))
             .path("endpoint")
             .path("id")
             .asText();
@@ -377,7 +407,7 @@ class EndpointIntegrationIT {
     String applicationId = createApplication(cookie, workspaceId, "ep-status-app");
     String path = endpointsPath(workspaceId, applicationId);
     String endpointId =
-        json(createEndpoint(cookie, path, "Status receiver", "https://example.com/status"))
+        json(createEndpointCreated(cookie, path, "Status receiver", "https://example.com/status"))
             .path("endpoint")
             .path("id")
             .asText();
@@ -523,7 +553,7 @@ class EndpointIntegrationIT {
     String path = endpointsPath(workspaceId, applicationId);
 
     String endpointId =
-        json(createEndpoint(cookie, path, "Secret receiver", "https://93.184.216.34/hooks"))
+        json(createEndpointCreated(cookie, path, "Secret receiver", "https://93.184.216.34/hooks"))
             .path("endpoint")
             .path("id")
             .asText();
@@ -582,7 +612,7 @@ class EndpointIntegrationIT {
     String path = endpointsPath(workspaceId, applicationId);
 
     String endpointId =
-        json(createEndpoint(cookie, path, "Initially valid", "https://93.184.216.34/hooks"))
+        json(createEndpointCreated(cookie, path, "Initially valid", "https://93.184.216.34/hooks"))
             .path("endpoint")
             .path("id")
             .asText();
@@ -635,7 +665,7 @@ class EndpointIntegrationIT {
     String path = endpointsPath(workspaceId, applicationId);
 
     String endpointId =
-        json(createEndpoint(cookie, path, "Initial Hook", "https://93.184.216.34/v1"))
+        json(createEndpointCreated(cookie, path, "Initial Hook", "https://93.184.216.34/v1"))
             .path("endpoint")
             .path("id")
             .asText();
@@ -704,7 +734,7 @@ class EndpointIntegrationIT {
     String applicationId = createApplication(cookie, workspaceId, "ep-life-app");
     String path = endpointsPath(workspaceId, applicationId);
     String endpointId =
-        json(createEndpoint(cookie, path, "Lifecycle hook", "https://93.184.216.34/life"))
+        json(createEndpointCreated(cookie, path, "Lifecycle hook", "https://93.184.216.34/life"))
             .path("endpoint")
             .path("id")
             .asText();

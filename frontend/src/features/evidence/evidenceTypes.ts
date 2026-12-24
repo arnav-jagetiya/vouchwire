@@ -80,3 +80,29 @@ export interface EvidenceManifest {
   knownLimitations: Array<{ id: string; area: string; statement: string }>;
   records: EvidenceRecord[];
 }
+
+/**
+ * Selects the newest evidence record matching predicate by verifiedAt timestamp.
+ * Ignores records with missing or unparseable timestamps without assuming array order.
+ */
+export function selectLatestRecord(
+  records: ReadonlyArray<EvidenceRecord> | null | undefined,
+  predicate: (record: EvidenceRecord) => boolean,
+): EvidenceRecord | null {
+  if (!Array.isArray(records) || records.length === 0) {
+    return null;
+  }
+  let best: EvidenceRecord | null = null;
+  let bestMs = Number.NEGATIVE_INFINITY;
+  for (const record of records) {
+    if (!record || !predicate(record)) continue;
+    const parsedMs =
+      typeof record.verifiedAt === 'string' ? Date.parse(record.verifiedAt) : Number.NaN;
+    if (!Number.isFinite(parsedMs)) continue;
+    if (parsedMs >= bestMs) {
+      bestMs = parsedMs;
+      best = record;
+    }
+  }
+  return best;
+}

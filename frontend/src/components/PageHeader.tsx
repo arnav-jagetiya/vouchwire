@@ -5,35 +5,24 @@ interface PageHeaderProps {
   title: string;
   description: string;
   actions?: ReactNode;
+  /** @deprecated Retained for call-site compatibility; no longer rendered. */
   marker?: string;
 }
 
-export function PageHeader({
-  eyebrow,
-  title,
-  description,
-  actions,
-  marker = '01',
-}: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
   return (
     <header className="page-header">
       <div className="page-header-copy">
         <p className="eyebrow">
-          <span className="eyebrow-line" />
+          <span className="eyebrow-line" aria-hidden="true" />
           {eyebrow}
         </p>
         <h1 id="page-title" tabIndex={-1}>
           {title}
-          <span className="title-period" aria-hidden="true">
-            .
-          </span>
         </h1>
         <p className="page-description">{description}</p>
         {actions ? <div className="page-actions">{actions}</div> : null}
       </div>
-      <span className="page-marker" aria-hidden="true">
-        {marker}
-      </span>
     </header>
   );
 }

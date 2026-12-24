@@ -2,7 +2,7 @@
 
 - **ADR ID:** ADR-0004
 - **Date:** 2026-12-09
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0011](ADR-0011-signalline-shell-and-surveyor-tokens.md) *(2026-12-22: consolidated onto Surveyor Linen / Night Chart grounds with legacy palette cleanup)*
 - **Project Tier:** Tier 3
 - **Decision Owner(s):** Product Owner, through approved Spectral Fusion direction
 - **Reviewers:** Product Owner (design baseline); independent accessibility/design review pending

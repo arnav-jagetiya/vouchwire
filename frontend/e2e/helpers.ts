@@ -18,6 +18,12 @@ export async function registerAccount(page: Page, displayName = 'E2E Tester'): P
 }
 
 export async function signOut(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  const accountTrigger = page.getByRole('button', { name: /Signed in as/ });
+  if (await accountTrigger.isVisible()) {
+    await accountTrigger.click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Sign out' }).click();
+  }
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Vouchwire' })).toBeVisible();
 }

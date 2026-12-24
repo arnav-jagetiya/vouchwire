@@ -99,7 +99,14 @@ test('operations: console lifecycle, secret reveal/rotation, event ingestion, in
   await expect(page.getByText(`ord_${tag}`)).toBeVisible();
   await expect(page.getByText(/02 · Chronological Attempts/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Retry Now' }).click();
+  // If the worker is mid-attempt (IN_FLIGHT), temporarily enable Auto-refresh until Retry Now is available.
+  const retryBtn = page.getByRole('button', { name: 'Retry Now' });
+  if (!(await retryBtn.isVisible())) {
+    await page.getByRole('button', { name: /Auto-refresh/i }).click();
+    await expect(retryBtn).toBeVisible({ timeout: 25_000 });
+    await page.getByRole('button', { name: /Auto-refresh/i }).click();
+  }
+  await retryBtn.click();
   await expect(page.getByText(/Delivery scheduled for immediate worker claim/i)).toBeVisible();
 
   const inspectorAxe = await new AxeBuilder({ page }).analyze();

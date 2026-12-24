@@ -1,10 +1,11 @@
 /* ==========================================================================
-   Vouchwire · Aurora Instrument (Signal Loom Visual Language)
-   Strict two-layer token architecture per Playbook Module 12:
+   Vouchwire · Reset 06 / Abyssal Observatory Design System (ADR-0012)
+   Strict two-layer token architecture (Playbook Module 12):
    Layer 1 primitives (raw ramps & physical scales, never consumed directly)
    -> Layer 2 semantic roles (surfaces, borders, text, status, charts, motion).
-   Grounds are selected with data-palette (abyssal|glacier) x data-theme
-   (light|dark). Solar Ember stays deferred and intentionally absent.
+   Neutral grounds selected via data-theme (light|dark):
+   - light -> Warm Alabaster  (#F5F3EE)
+   - dark  -> Charcoal Slate  (#0D0E11)
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -13,113 +14,68 @@
 :root {
   color-scheme: dark;
 
-  /* Abyss dark ramp */
-  --abyss-950: #080a16;
-  --abyss-925: #0a0d1c;
-  --abyss-900: #0d1020;
-  --abyss-850: #11162a;
-  --abyss-800: #1a2136;
-  --abyss-700: #242c46;
-  --abyss-600: #3a4568;
+  /* Warm Alabaster light neutrals (Reset 06 M1) */
+  --porcelain-0: #fbfaf7;
+  --porcelain-50: #f5f3ee;
+  --porcelain-100: #eae7df;
+  --porcelain-200: #e0dcd2;
+  --porcelain-300: #6e717a;
+  --porcelain-400: #5a5d66;
 
-  /* Glacier dark ramp */
-  --glacier-950: #061019;
-  --glacier-925: #081521;
-  --glacier-900: #0a1a26;
-  --glacier-850: #0f2231;
-  --glacier-800: #12293a;
-  --glacier-700: #1c394e;
-  --glacier-600: #2a4e66;
-  --glacier-500: #7b95a8;
-  --glacier-200: #aecad9;
-  --glacier-50: #e9f3fa;
-  --glacier-ink-dark: #04121a;
+  /* Charcoal Slate dark neutrals (Reset 06 M1) */
+  --obsidian-950: #0d0e11;
+  --obsidian-925: #0f1116;
+  --obsidian-900: #13151b;
+  --obsidian-850: #181b22;
+  --obsidian-800: #1e222b;
+  --obsidian-700: #4c505c;
+  --obsidian-600: #686c78;
 
-  /* Abyssal light neutrals */
-  --paper-0: #ffffff;
-  --paper-25: #f9faff;
-  --paper-50: #f6f7fc;
-  --paper-150: #eef1f9;
-  --paper-175: #eef1fa;
-  --paper-250: #dce1ed;
-  --paper-350: #b6bfd3;
-  --slate-950: #151a2e;
-  --slate-700: #4a5270;
-  --slate-500: #656d8c;
+  /* Neutral ink ramps */
+  --porcelain-ink-950: #111216;
+  --porcelain-ink-700: #45474f;
+  --porcelain-ink-500: #52555e;
+  --obsidian-ink-50: #f5f3ee;
+  --obsidian-ink-200: #c2c4cc;
+  --obsidian-ink-400: #9b9ea8;
 
-  /* Glacier light neutrals */
-  --ice-paper-50: #f7fbfe;
-  --ice-paper-100: #f3f9fc;
-  --ice-paper-150: #eaf3f9;
-  --ice-paper-200: #e6f1f8;
-  --ice-paper-250: #d7e5ee;
-  --ice-paper-350: #adc7d6;
-  --slate-ice-950: #0f2430;
-  --slate-ice-700: #41596a;
-  --slate-ice-500: #5a7183;
+  /* Restrained semantic pigments */
+  --cyan-300: #22d3ee;
+  --cyan-700: #0e7490;
 
-  /* Dark ink steps */
-  --ink-0: #ffffff;
-  --ink-50: #eef0fa;
-  --ink-200: #b4bcda;
-  --ink-400: #7c86aa;
-  --ink-950: #0b0f1f;
+  --emerald-100: #e4f5ee;
+  --emerald-300: #34d399;
+  --emerald-500: #05855e;
+  --emerald-700: #046c4e;
+  --emerald-950: #082d26;
 
-  /* Aurora hue primitives */
-  --violet-950: #241d45;
-  --violet-900: #17122b;
-  --violet-700: #5b3fb8;
-  --violet-500: #8357e2;
-  --violet-400: #9274f5;
-  --violet-300: #b8a2ff;
-  --violet-100: #eee8ff;
+  --amber-100: #fdf3e6;
+  --amber-300: #f97316;
+  --amber-500: #c84624;
+  --amber-700: #b83214;
 
-  --teal-950: #0d3230;
-  --teal-900: #04231e;
-  --teal-700: #067069;
-  --teal-600: #0a9e90;
-  --teal-400: #27c7b3;
-  --teal-300: #65e5d0;
-  --teal-100: #def5ef;
+  --crimson-100: #fdeaea;
+  --crimson-300: #f87171;
+  --crimson-500: #cf2a2a;
+  --crimson-700: #b91c1c;
 
-  --ice-950: #04222b;
-  --ice-750: #0b5b7a;
-  --ice-650: #0f7ea6;
-  --ice-400: #38b7dd;
-  --ice-300: #7cd8f7;
-  --ice-100: #ddf0f8;
-
-  --periwinkle-950: #101a33;
-  --periwinkle-750: #24549b;
-  --periwinkle-700: #2f5fa8;
-  --periwinkle-400: #7d9cf5;
-  --periwinkle-300: #9eb8ff;
-  --periwinkle-100: #e3ebf9;
-
-  /* Status hue primitives */
-  --mint-400: #5fd8a0;
-  --mint-700: #0f7a55;
-  --amber-400: #f4c77b;
-  --amber-450: #f0c97e;
-  --amber-700: #8c5812;
-  --rose-400: #ff8fa0;
-  --rose-700: #b3263a;
-  --sky-400: #7fb6f2;
-  --sky-500: #6d9bd6;
-  --sky-700: #245c9e;
-  --sky-750: #33557f;
+  --cobalt-100: #e9eefb;
+  --cobalt-300: #60a5fa;
+  --cobalt-400: #3b82f6;
+  --cobalt-600: #1d4ed8;
+  --cobalt-700: #1e40af;
+  --cobalt-950: #131c36;
 
   /* Interactive boundary primitives */
-  --interactive-abyss: #5e6a96;
-  --interactive-glacier: #4a7285;
-  --interactive-light: #7d8ba8;
+  --interactive-dark: #686c78;
+  --interactive-light: #6e717a;
 
   /* Typography primitives */
-  --font-family-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-family-sans:
+    'Space Grotesk Variable', 'Space Grotesk', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-family-mono:
-    'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas,
-    'Liberation Mono', monospace;
-  --font-family-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+    'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-family-display: 'Newsreader', Georgia, 'Times New Roman', serif;
 
   /* Scale primitives */
   --space-0: 0;
@@ -139,10 +95,10 @@
   --border-width-hairline: 1px;
   --border-width-emphasis: 2px;
   --border-width-focus: 3px;
-  --radius-xs: 0.25rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.875rem;
-  --radius-lg: 1.25rem;
+  --radius-xs: 0.2rem;
+  --radius-sm: 0.35rem;
+  --radius-md: 0.55rem;
+  --radius-lg: 0.85rem;
   --radius-pill: 999px;
 
   /* Depth & z-layer primitives */
@@ -161,41 +117,65 @@
   --ms-choreo: 300ms;
 
   /* ------------------------------------------------------------------------
-     Layer 2 · semantic · Abyssal Aurora / dark (default ground)
+     Layer 2 · semantic · Charcoal Slate (dark default)
      ------------------------------------------------------------------------ */
-  --bg-canvas: var(--abyss-950);
-  --bg-surface: var(--abyss-900);
-  --bg-raised: var(--abyss-850);
-  --bg-inset: var(--abyss-925);
-  --bg-instrument: var(--abyss-925);
-  --bg-ledger: var(--abyss-900);
-  --bg-hover: var(--abyss-800);
-  --surface-plane: var(--abyss-925);
-  --surface-rail: var(--abyss-900);
-  --border-subtle: var(--abyss-700);
-  --border-strong: var(--abyss-600);
-  --border-hairline: var(--abyss-700);
+  --bg-canvas: var(--obsidian-950);
+  --bg-surface: var(--obsidian-900);
+  --bg-raised: var(--obsidian-850);
+  --bg-inset: var(--obsidian-900);
+  --bg-instrument: var(--obsidian-900);
+  --bg-ledger: var(--obsidian-900);
+  --bg-inverted: var(--obsidian-850);
+  --bg-hover: var(--obsidian-800);
+  --surface-plane: var(--obsidian-900);
+  --surface-rail: var(--obsidian-850);
+  --border-subtle: var(--obsidian-700);
+  --border-strong: var(--obsidian-600);
+  --border-hairline: var(--obsidian-700);
   --hairline-rule: var(--border-hairline);
-  --border-interactive: var(--interactive-abyss);
+  --border-interactive: var(--interactive-dark);
+  --border-inverted: var(--obsidian-700);
   --conduit-active: var(--signal);
   --conduit-muted: var(--border-interactive);
-  --text-primary: var(--ink-50);
-  --text-secondary: var(--ink-200);
-  --text-faint: var(--ink-400);
-  --text-inverse: var(--ink-950);
-  --accent: var(--violet-300);
-  --accent-strong: var(--violet-400);
-  --accent-soft: var(--violet-950);
-  --accent-ink: var(--violet-900);
-  --signal: var(--teal-300);
-  --signal-strong: var(--teal-400);
-  --signal-soft: var(--teal-950);
-  --signal-ink: var(--teal-900);
-  --status-success: var(--mint-400);
-  --status-warning: var(--amber-400);
-  --status-danger: var(--rose-400);
-  --status-info: var(--sky-400);
+  --text-primary: var(--obsidian-ink-50);
+  --text-secondary: var(--obsidian-ink-200);
+  --text-faint: var(--obsidian-ink-400);
+  --text-inverse: var(--porcelain-ink-950);
+  --text-on-inverted: var(--obsidian-ink-50);
+  --text-on-inverted-secondary: var(--obsidian-ink-200);
+  --text-on-inverted-faint: var(--obsidian-ink-400);
+  --role-cyan: var(--cyan-300);
+  --role-emerald: var(--emerald-300);
+  --role-amber: var(--amber-300);
+  --role-crimson: var(--crimson-300);
+  --role-cobalt: var(--cobalt-300);
+  --accent-on-inverted: var(--cobalt-300);
+  --signal-on-inverted: var(--emerald-300);
+  --status-success-on-inverted: var(--emerald-300);
+  --status-warning-on-inverted: var(--amber-300);
+  --status-danger-on-inverted: var(--crimson-300);
+  --status-info-on-inverted: var(--cobalt-300);
+  --bg-inverted-surface: var(--obsidian-900);
+  --bg-inverted-inset: var(--obsidian-925);
+  --bg-inverted-hover: var(--obsidian-800);
+  --border-inverted-interactive: var(--interactive-dark);
+  --accent: var(--cobalt-300);
+  --accent-strong: var(--cobalt-400);
+  --accent-soft: var(--cobalt-950);
+  --accent-ink: var(--obsidian-950);
+  --signal: var(--emerald-300);
+  --signal-strong: var(--emerald-500);
+  --signal-soft: var(--emerald-950);
+  --signal-ink: var(--obsidian-950);
+  --status-success: var(--emerald-300);
+  --status-warning: var(--amber-300);
+  --status-danger: var(--crimson-300);
+  --status-info: var(--cobalt-300);
   --status-neutral: var(--text-secondary);
+  --signal-success-stroke: var(--emerald-300);
+  --signal-fence-stroke: var(--amber-300);
+  --signal-danger-stroke: var(--crimson-300);
+  --signal-info-stroke: var(--cobalt-300);
   --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
   --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
   --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
@@ -204,16 +184,16 @@
   --focus-ring: var(--accent);
   --focus-gap: var(--bg-canvas);
 
-  /* Signal Loom visualization & chart semantics */
+  /* Visualization & chart semantics */
   --chart-1: var(--accent);
   --chart-2: var(--signal);
   --chart-3: var(--status-success);
   --chart-4: var(--status-warning);
   --chart-5: var(--status-info);
-  --chart-6: var(--text-secondary);
+  --chart-6: var(--role-cyan);
   --chart-succeeded: var(--status-success);
   --chart-failed: var(--status-danger);
-  --chart-in-flight: var(--signal);
+  --chart-in-flight: var(--status-info);
   --chart-pending: var(--status-warning);
   --chart-abandoned: var(--text-faint);
   --chart-grid: var(--border-subtle);
@@ -221,9 +201,9 @@
   --chart-highlight: var(--accent);
   --chart-series-line: var(--signal);
 
-  --shadow-panel: 0 20px 60px rgb(2 4 12 / 0.55);
-  --shadow-glow: 0 0 80px rgb(112 83 220 / 0.16);
-  --backdrop: rgb(3 5 12 / 0.72);
+  --shadow-panel: 0 18px 48px rgb(0 0 0 / 0.45);
+  --shadow-glow: none;
+  --backdrop: rgb(9 13 22 / 0.76);
   --bg-overlay: var(--backdrop);
 
   /* Semantic typography, rhythm & motion roles */
@@ -284,147 +264,75 @@
 }
 
 /* --------------------------------------------------------------------------
-   Layer 2 · Abyssal Aurora · light
+   Layer 2 · Warm Alabaster (light)
    -------------------------------------------------------------------------- */
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg-canvas: var(--paper-50);
-  --bg-surface: var(--paper-0);
-  --bg-raised: var(--paper-25);
-  --bg-inset: var(--paper-150);
-  --bg-instrument: var(--paper-150);
-  --bg-ledger: var(--paper-0);
-  --bg-hover: var(--paper-175);
-  --surface-plane: var(--paper-25);
-  --surface-rail: var(--paper-50);
-  --border-subtle: var(--paper-250);
-  --border-strong: var(--paper-350);
-  --border-hairline: var(--paper-250);
+  --bg-canvas: var(--porcelain-50);
+  --bg-surface: var(--porcelain-0);
+  --bg-raised: var(--porcelain-0);
+  --bg-inset: var(--porcelain-100);
+  --bg-instrument: var(--porcelain-0);
+  --bg-ledger: var(--porcelain-0);
+  --bg-inverted: var(--obsidian-950);
+  --bg-hover: var(--porcelain-200);
+  --surface-plane: var(--porcelain-0);
+  --surface-rail: var(--porcelain-100);
+  --border-subtle: var(--porcelain-300);
+  --border-strong: var(--porcelain-400);
+  --border-hairline: var(--porcelain-300);
   --hairline-rule: var(--border-hairline);
   --border-interactive: var(--interactive-light);
+  --border-inverted: var(--obsidian-700);
   --conduit-active: var(--signal);
   --conduit-muted: var(--border-interactive);
-  --text-primary: var(--slate-950);
-  --text-secondary: var(--slate-700);
-  --text-faint: var(--slate-500);
-  --text-inverse: var(--paper-0);
-  --accent: var(--violet-700);
-  --accent-strong: var(--violet-500);
-  --accent-soft: var(--violet-100);
-  --accent-ink: var(--paper-0);
-  --signal: var(--teal-700);
-  --signal-strong: var(--teal-600);
-  --signal-soft: var(--teal-100);
-  --signal-ink: var(--paper-0);
-  --status-success: var(--mint-700);
+  --text-primary: var(--porcelain-ink-950);
+  --text-secondary: var(--porcelain-ink-700);
+  --text-faint: var(--porcelain-ink-500);
+  --text-inverse: var(--porcelain-50);
+  --text-on-inverted: var(--obsidian-ink-50);
+  --text-on-inverted-secondary: var(--obsidian-ink-200);
+  --text-on-inverted-faint: var(--obsidian-ink-400);
+  --role-cyan: var(--cyan-700);
+  --role-emerald: var(--emerald-700);
+  --role-amber: var(--amber-700);
+  --role-crimson: var(--crimson-700);
+  --role-cobalt: var(--cobalt-600);
+  --accent-on-inverted: var(--cobalt-300);
+  --signal-on-inverted: var(--emerald-300);
+  --status-success-on-inverted: var(--emerald-300);
+  --status-warning-on-inverted: var(--amber-300);
+  --status-danger-on-inverted: var(--crimson-300);
+  --status-info-on-inverted: var(--cobalt-300);
+  --bg-inverted-surface: var(--obsidian-900);
+  --bg-inverted-inset: var(--obsidian-925);
+  --bg-inverted-hover: var(--obsidian-800);
+  --border-inverted-interactive: var(--interactive-dark);
+  --accent: var(--cobalt-600);
+  --accent-strong: var(--cobalt-700);
+  --accent-soft: var(--cobalt-100);
+  --accent-ink: var(--porcelain-0);
+  --signal: var(--emerald-700);
+  --signal-strong: var(--emerald-500);
+  --signal-soft: var(--emerald-100);
+  --signal-ink: var(--porcelain-0);
+  --status-success: var(--emerald-700);
   --status-warning: var(--amber-700);
-  --status-danger: var(--rose-700);
-  --status-info: var(--sky-700);
+  --status-danger: var(--crimson-700);
+  --status-info: var(--cobalt-600);
   --status-neutral: var(--text-secondary);
+  --signal-success-stroke: var(--emerald-500);
+  --signal-fence-stroke: var(--amber-500);
+  --signal-danger-stroke: var(--crimson-500);
+  --signal-info-stroke: var(--cobalt-600);
   --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
   --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
   --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
   --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
   --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
-  --shadow-panel: 0 20px 60px rgb(42 51 83 / 0.08);
-  --shadow-glow: 0 0 80px rgb(112 83 220 / 0.08);
-  --backdrop: rgb(26 32 55 / 0.35);
-}
-
-/* --------------------------------------------------------------------------
-   Layer 2 · Glacier · dark
-   -------------------------------------------------------------------------- */
-:root[data-palette='glacier'] {
-  color-scheme: dark;
-  --bg-canvas: var(--glacier-950);
-  --bg-surface: var(--glacier-900);
-  --bg-raised: var(--glacier-850);
-  --bg-inset: var(--glacier-925);
-  --bg-instrument: var(--glacier-925);
-  --bg-ledger: var(--glacier-900);
-  --bg-hover: var(--glacier-800);
-  --surface-plane: var(--glacier-925);
-  --surface-rail: var(--glacier-900);
-  --border-subtle: var(--glacier-700);
-  --border-strong: var(--glacier-600);
-  --border-hairline: var(--glacier-700);
-  --hairline-rule: var(--border-hairline);
-  --border-interactive: var(--interactive-glacier);
-  --conduit-active: var(--signal);
-  --conduit-muted: var(--border-interactive);
-  --text-primary: var(--glacier-50);
-  --text-secondary: var(--glacier-200);
-  --text-faint: var(--glacier-500);
-  --text-inverse: var(--glacier-ink-dark);
-  --accent: var(--ice-300);
-  --accent-strong: var(--ice-400);
-  --accent-soft: var(--ice-950);
-  --accent-ink: var(--ice-950);
-  --signal: var(--periwinkle-300);
-  --signal-strong: var(--periwinkle-400);
-  --signal-soft: var(--periwinkle-950);
-  --signal-ink: var(--periwinkle-950);
-  --status-success: var(--mint-400);
-  --status-warning: var(--amber-450);
-  --status-danger: var(--rose-400);
-  --status-info: var(--sky-500);
-  --status-neutral: var(--text-secondary);
-  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
-  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
-  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
-  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
-  --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
-  --shadow-panel: 0 20px 60px rgb(1 6 12 / 0.6);
-  --shadow-glow: 0 0 80px rgb(56 183 221 / 0.14);
-  --backdrop: rgb(2 7 13 / 0.74);
-}
-
-/* --------------------------------------------------------------------------
-   Layer 2 · Glacier · light
-   -------------------------------------------------------------------------- */
-:root[data-palette='glacier'][data-theme='light'] {
-  color-scheme: light;
-  --bg-canvas: var(--ice-paper-100);
-  --bg-surface: var(--paper-0);
-  --bg-raised: var(--ice-paper-50);
-  --bg-inset: var(--ice-paper-150);
-  --bg-instrument: var(--ice-paper-150);
-  --bg-ledger: var(--paper-0);
-  --bg-hover: var(--ice-paper-200);
-  --surface-plane: var(--ice-paper-50);
-  --surface-rail: var(--ice-paper-100);
-  --border-subtle: var(--ice-paper-250);
-  --border-strong: var(--ice-paper-350);
-  --border-hairline: var(--ice-paper-250);
-  --hairline-rule: var(--border-hairline);
-  --border-interactive: var(--interactive-light);
-  --conduit-active: var(--signal);
-  --conduit-muted: var(--border-interactive);
-  --text-primary: var(--slate-ice-950);
-  --text-secondary: var(--slate-ice-700);
-  --text-faint: var(--slate-ice-500);
-  --text-inverse: var(--paper-0);
-  --accent: var(--ice-750);
-  --accent-strong: var(--ice-650);
-  --accent-soft: var(--ice-100);
-  --accent-ink: var(--paper-0);
-  --signal: var(--periwinkle-700);
-  --signal-strong: var(--periwinkle-750);
-  --signal-soft: var(--periwinkle-100);
-  --signal-ink: var(--paper-0);
-  --status-success: var(--mint-700);
-  --status-warning: var(--amber-700);
-  --status-danger: var(--rose-700);
-  --status-info: var(--sky-750);
-  --status-neutral: var(--text-secondary);
-  --status-success-tint: color-mix(in srgb, var(--status-success) 12%, var(--bg-surface));
-  --status-warning-tint: color-mix(in srgb, var(--status-warning) 12%, var(--bg-surface));
-  --status-danger-tint: color-mix(in srgb, var(--status-danger) 12%, var(--bg-surface));
-  --status-info-tint: color-mix(in srgb, var(--status-info) 12%, var(--bg-surface));
-  --status-neutral-tint: color-mix(in srgb, var(--status-neutral) 12%, var(--bg-surface));
-  --shadow-panel: 0 20px 60px rgb(19 49 68 / 0.08);
-  --shadow-glow: 0 0 80px rgb(15 126 166 / 0.08);
-  --backdrop: rgb(10 32 44 / 0.35);
+  --shadow-panel: 0 16px 40px rgb(21 26 36 / 0.08);
+  --shadow-glow: none;
+  --backdrop: rgb(21 26 36 / 0.36);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -441,9 +349,7 @@
 
 @media (forced-colors: active) {
   :root,
-  :root[data-theme='light'],
-  :root[data-palette='glacier'],
-  :root[data-palette='glacier'][data-theme='light'] {
+  :root[data-theme='light'] {
     color-scheme: light;
     --bg-canvas: Canvas;
     --bg-surface: Canvas;
@@ -451,6 +357,7 @@
     --bg-inset: Canvas;
     --bg-instrument: Canvas;
     --bg-ledger: Canvas;
+    --bg-inverted: Canvas;
     --bg-hover: Canvas;
     --surface-plane: Canvas;
     --surface-rail: Canvas;
@@ -459,12 +366,26 @@
     --border-hairline: CanvasText;
     --hairline-rule: CanvasText;
     --border-interactive: Highlight;
+    --border-inverted: CanvasText;
     --conduit-active: Highlight;
     --conduit-muted: CanvasText;
     --text-primary: CanvasText;
     --text-secondary: CanvasText;
     --text-faint: CanvasText;
     --text-inverse: Canvas;
+    --text-on-inverted: CanvasText;
+    --text-on-inverted-secondary: CanvasText;
+    --text-on-inverted-faint: CanvasText;
+    --accent-on-inverted: Highlight;
+    --signal-on-inverted: Highlight;
+    --status-success-on-inverted: CanvasText;
+    --status-warning-on-inverted: CanvasText;
+    --status-danger-on-inverted: CanvasText;
+    --status-info-on-inverted: CanvasText;
+    --bg-inverted-surface: Canvas;
+    --bg-inverted-inset: Canvas;
+    --bg-inverted-hover: Canvas;
+    --border-inverted-interactive: Highlight;
     --accent: Highlight;
     --accent-strong: Highlight;
     --accent-soft: Canvas;
@@ -478,6 +399,10 @@
     --status-danger: CanvasText;
     --status-info: CanvasText;
     --status-neutral: CanvasText;
+    --signal-success-stroke: CanvasText;
+    --signal-fence-stroke: Highlight;
+    --signal-danger-stroke: CanvasText;
+    --signal-info-stroke: Highlight;
     --status-success-tint: Canvas;
     --status-warning-tint: Canvas;
     --status-danger-tint: Canvas;
@@ -490,9 +415,7 @@
 
 @media (forced-colors: active) and (prefers-color-scheme: dark) {
   :root,
-  :root[data-theme='light'],
-  :root[data-palette='glacier'],
-  :root[data-palette='glacier'][data-theme='light'] {
+  :root[data-theme='light'] {
     color-scheme: dark;
   }
 }

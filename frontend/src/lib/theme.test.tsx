@@ -18,21 +18,43 @@ function ThemeProbe() {
   );
 }
 
+function ensureThemeColorMeta() {
+  let meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    document.head.appendChild(meta);
+  }
+  return meta;
+}
+
 describe('ThemeProvider', () => {
-  it('defaults to System and applies the resolved light theme', () => {
+  it('defaults to System and applies the resolved Porcelain White light ground', () => {
+    const meta = ensureThemeColorMeta();
     renderWithTheme(<ThemeProbe />);
     expect(screen.getByTestId('preference')).toHaveTextContent('system');
     expect(screen.getByTestId('resolved')).toHaveTextContent('light');
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.palette).toBeUndefined();
+    expect(meta.getAttribute('content')).toBe('#F5F3EE');
   });
 
-  it('persists a validated preference and applies it to the document', async () => {
+  it('persists validated theme preferences across Charcoal Slate dark and Warm Alabaster light grounds', async () => {
+    const meta = ensureThemeColorMeta();
     const user = userEvent.setup();
     renderWithTheme(<ThemeProbe />);
+
     await user.click(screen.getByRole('button', { name: 'Dark' }));
     expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
     expect(window.localStorage.getItem('vouchwire-theme')).toBe('dark');
     expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(meta.getAttribute('content')).toBe('#0D0E11');
+
+    await user.click(screen.getByRole('button', { name: 'Light' }));
+    expect(screen.getByTestId('resolved')).toHaveTextContent('light');
+    expect(window.localStorage.getItem('vouchwire-theme')).toBe('light');
+    expect(document.documentElement.style.colorScheme).toBe('light');
+    expect(meta.getAttribute('content')).toBe('#F5F3EE');
   });
 
   it('follows system changes only while System is selected', async () => {
@@ -60,7 +82,20 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
   });
 
-  it('recovers from an invalid stored value', () => {
+  it('recovers from invalid stored theme values and cleans legacy palette storage safely without losing theme', () => {
+    window.localStorage.setItem('vouchwire-theme', 'dark');
+    window.localStorage.setItem('vouchwire-palette', 'glacier');
+    document.documentElement.dataset.palette = 'glacier';
+
+    renderWithTheme(<ThemeProbe />);
+    expect(screen.getByTestId('preference')).toHaveTextContent('dark');
+    expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
+    expect(window.localStorage.getItem('vouchwire-theme')).toBe('dark');
+    expect(window.localStorage.getItem('vouchwire-palette')).toBeNull();
+    expect(document.documentElement.dataset.palette).toBeUndefined();
+  });
+
+  it('recovers to System when stored theme is invalid', () => {
     window.localStorage.setItem('vouchwire-theme', 'unexpected');
     renderWithTheme(<ThemeProbe />);
     expect(screen.getByTestId('preference')).toHaveTextContent('system');

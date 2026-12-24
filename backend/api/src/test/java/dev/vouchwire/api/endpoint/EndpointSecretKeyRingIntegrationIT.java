@@ -269,6 +269,108 @@ class EndpointSecretKeyRingIntegrationIT {
         .isEmpty();
   }
 
+  @Test
+  void respectsIncludeRetiredFromVersionAndDisabledMode() throws Exception {
+    String cookie = register("kr_owner_flags");
+    String ws = createWorkspace(cookie, "KeyRing Flags", "kr-ws-flags");
+    String app = createApplication(cookie, ws, "kr-app-flags");
+    String path = "/api/v1/workspaces/" + ws + "/applications/" + app + "/endpoints";
+    String ep =
+        json(mockMvc
+                .perform(
+                    post(path)
+                        .with(csrf())
+                        .cookie(parse(cookie))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"name\":\"Flags Hook\",\"url\":\"https://customer.test/flags\"}"))
+                .andExpect(status().isCreated())
+                .andReturn())
+            .path("endpoint")
+            .path("id")
+            .asText();
+
+    // Rotate once so key_version=1 can be retired while key_version=2 remains active.
+    mockMvc
+        .perform(post(path + "/" + ep + "/secret/rotate").with(csrf()).cookie(parse(cookie)))
+        .andExpect(status().isCreated());
+    String secretId1 =
+        jdbc.queryForObject(
+            "SELECT id::text FROM nexora.endpoint_secret WHERE endpoint_id = ?::uuid AND key_version = 1",
+            String.class,
+            ep);
+    mockMvc
+        .perform(
+            post(path + "/" + ep + "/secrets/" + secretId1 + "/retire")
+                .with(csrf())
+                .cookie(parse(cookie)))
+        .andExpect(status().isOk());
+
+    // Seal key_version=1 (retired) with v1 key so it becomes a retired v1 candidate.
+    SecretCipher v1Only = new SecretCipher(KEY_V1);
+    String retiredPlaintext = signer.generateSecret();
+    SecretCipher.Sealed retiredSealed =
+        v1Only.seal(retiredPlaintext.getBytes(StandardCharsets.UTF_8));
+    jdbc.update(
+        """
+        UPDATE nexora.endpoint_secret
+           SET encryption_key_version = 1,
+               nonce = ?,
+               ciphertext = ?
+         WHERE endpoint_id = ?::uuid AND key_version = 1
+        """,
+        retiredSealed.nonce(),
+        retiredSealed.ciphertext(),
+        ep);
+
+    // 1. Mode.DISABLED is a strict no-op.
+    EndpointSecretReencryptionService.Report disabled =
+        reencryptionService.run(
+            new EndpointSecretReencryptionProperties(Mode.DISABLED, 10, true, 1));
+    assertThat(disabled.scannedEndpoints()).isZero();
+    assertThat(disabled.candidateSecrets()).isZero();
+    assertThat(disabled.reencryptedSecrets()).isZero();
+
+    // 2. Non-matching fromVersion excludes the v1 secret.
+    EndpointSecretReencryptionService.Report wrongFromVersion =
+        reencryptionService.run(
+            new EndpointSecretReencryptionProperties(Mode.DRY_RUN, 10, true, 99));
+    assertThat(wrongFromVersion.candidateSecrets()).isZero();
+
+    // 3. includeRetired=false skips retired secrets during both DRY_RUN and EXECUTE.
+    EndpointSecretReencryptionService.Report skipRetiredDry =
+        reencryptionService.run(
+            new EndpointSecretReencryptionProperties(Mode.DRY_RUN, 10, false, 1));
+    assertThat(skipRetiredDry.candidateSecrets()).isZero();
+
+    EndpointSecretReencryptionService.Report skipRetiredExec =
+        reencryptionService.run(
+            new EndpointSecretReencryptionProperties(Mode.EXECUTE, 10, false, 1));
+    assertThat(skipRetiredExec.reencryptedSecrets()).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT encryption_key_version FROM nexora.endpoint_secret WHERE endpoint_id = ?::uuid AND key_version = 1",
+                Integer.class,
+                ep))
+        .isEqualTo(1);
+
+    // 4. includeRetired=true with fromVersion=null re-encrypts the retired v1 secret to v2.
+    EndpointSecretReencryptionService.Report includeRetiredExec =
+        reencryptionService.run(
+            new EndpointSecretReencryptionProperties(Mode.EXECUTE, 10, true, null));
+    assertThat(includeRetiredExec.reencryptedSecrets()).isEqualTo(1);
+
+    Map<String, Object> updated =
+        jdbc.queryForMap(
+            "SELECT encryption_key_version, retired_at, nonce, ciphertext FROM nexora.endpoint_secret WHERE endpoint_id = ?::uuid AND key_version = 1",
+            ep);
+    assertThat(updated.get("encryption_key_version")).isEqualTo(2);
+    assertThat(updated.get("retired_at")).isNotNull();
+    byte[] decrypted =
+        activeCipher.open((byte[]) updated.get("nonce"), (byte[]) updated.get("ciphertext"), 2);
+    assertThat(new String(decrypted, StandardCharsets.UTF_8)).isEqualTo(retiredPlaintext);
+  }
+
   private static String encodeKey(int filler) {
     byte[] bytes = new byte[32];
     Arrays.fill(bytes, (byte) filler);

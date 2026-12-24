@@ -54,14 +54,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
         <div className="public-header-inner">
           <div className="public-header-top">
             <Link to="/" onClick={closeMenu} className="public-brand" aria-label="Vouchwire home">
-              <span className="brand-symbol" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </span>
-              <span className="brand-word">
-                vouchwire<span className="brand-dot">®</span>
-              </span>
+              <span className="brand-word">VOUCHWIRE</span>
             </Link>
 
             <button
@@ -90,16 +83,6 @@ export function PublicLayout({ children }: PropsWithChildren) {
           >
             <nav className="public-nav" aria-label="Public navigation">
               <NavLink
-                to="/"
-                end
-                onClick={closeMenu}
-                className={({ isActive }) =>
-                  `public-nav-link${isActive ? ' public-nav-link--active' : ''}`
-                }
-              >
-                Overview
-              </NavLink>
-              <NavLink
                 to="/playground"
                 onClick={closeMenu}
                 className={({ isActive }) =>
@@ -115,7 +98,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
                   `public-nav-link${isActive ? ' public-nav-link--active' : ''}`
                 }
               >
-                Docs
+                Documentation
               </NavLink>
               <NavLink
                 to="/evidence"
@@ -135,14 +118,9 @@ export function PublicLayout({ children }: PropsWithChildren) {
                   Open Console <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               ) : (
-                <div className="public-account-actions">
-                  <Link to="/login" onClick={closeMenu} className="vw-button vw-button--ghost">
-                    Sign in
-                  </Link>
-                  <Link to="/register" onClick={closeMenu} className="vw-button">
-                    Create account
-                  </Link>
-                </div>
+                <Link to="/login" onClick={closeMenu} className="vw-button vw-button--ghost">
+                  Sign in
+                </Link>
               )}
             </div>
           </div>
@@ -155,19 +133,24 @@ export function PublicLayout({ children }: PropsWithChildren) {
 
       <footer className="public-footer">
         <div className="public-footer-inner">
-          <span>Vouchwire · Webhook Delivery &amp; Event Reliability</span>
-          <span>Every event accounted for. Every delivery understood.</span>
-          <div className="public-nav">
-            <Link to="/docs/signing" className="text-link">
-              Signing spec
-            </Link>
-            <Link to="/docs/ssrf-and-egress" className="text-link">
-              SSRF model
-            </Link>
-            <Link to="/playground" className="text-link">
-              Simulator
-            </Link>
+          <div className="public-footer-meta">
+            <span className="public-footer-brand">VOUCHWIRE · OUTBOUND WEBHOOK RELIABILITY</span>
+            <span className="public-footer-copy">© 2026 Vouchwire</span>
           </div>
+          <nav className="public-footer-nav" aria-label="Footer navigation">
+            <Link to="/playground" className="text-link">
+              Playground
+            </Link>
+            <Link to="/docs" className="text-link">
+              Documentation
+            </Link>
+            <Link to="/evidence" className="text-link">
+              Evidence
+            </Link>
+            <Link to="/login" className="text-link">
+              Sign in
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

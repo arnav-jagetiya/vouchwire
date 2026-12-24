@@ -1,22 +1,19 @@
 import { expect, test } from '@playwright/test';
 
 const grounds = [
-  { palette: 'abyssal', theme: 'dark', canvas: '#080a16', rgb: 'rgb(8, 10, 22)' },
-  { palette: 'abyssal', theme: 'light', canvas: '#f6f7fc', rgb: 'rgb(246, 247, 252)' },
-  { palette: 'glacier', theme: 'dark', canvas: '#061019', rgb: 'rgb(6, 16, 25)' },
-  { palette: 'glacier', theme: 'light', canvas: '#f3f9fc', rgb: 'rgb(243, 249, 252)' },
+  { name: 'Charcoal Slate', theme: 'dark', canvas: '#0d0e11', rgb: 'rgb(13, 14, 17)' },
+  { name: 'Warm Alabaster', theme: 'light', canvas: '#f5f3ee', rgb: 'rgb(245, 243, 238)' },
 ];
 
-test.describe('aurora instrument appearance', () => {
+test.describe('Abyssal Observatory consolidated appearance', () => {
   for (const ground of grounds) {
-    test(`applies the ${ground.palette} ${ground.theme} ground`, async ({ page }) => {
-      await page.addInitScript(
-        ([palette, theme]) => {
-          window.localStorage.setItem('vouchwire-palette', palette);
-          window.localStorage.setItem('vouchwire-theme', theme);
-        },
-        [ground.palette, ground.theme],
-      );
+    test(`applies ${ground.name} (${ground.theme}) ground and migrates legacy palette cleanly`, async ({
+      page,
+    }) => {
+      await page.addInitScript((theme) => {
+        window.localStorage.setItem('vouchwire-theme', theme);
+        window.localStorage.setItem('vouchwire-palette', 'glacier');
+      }, ground.theme);
 
       await page.goto('/login');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -24,6 +21,8 @@ test.describe('aurora instrument appearance', () => {
       const applied = await page.evaluate(() => ({
         theme: document.documentElement.dataset.theme,
         palette: document.documentElement.dataset.palette,
+        storedTheme: window.localStorage.getItem('vouchwire-theme'),
+        storedPalette: window.localStorage.getItem('vouchwire-palette'),
         canvasToken: getComputedStyle(document.documentElement)
           .getPropertyValue('--bg-canvas')
           .trim(),
@@ -31,7 +30,9 @@ test.describe('aurora instrument appearance', () => {
       }));
 
       expect(applied.theme).toBe(ground.theme);
-      expect(applied.palette).toBe(ground.palette);
+      expect(applied.palette).toBeUndefined();
+      expect(applied.storedTheme).toBe(ground.theme);
+      expect(applied.storedPalette).toBeNull();
       expect(applied.canvasToken.toLowerCase()).toBe(ground.canvas);
       expect(applied.bodyBackground).toBe(ground.rgb);
     });

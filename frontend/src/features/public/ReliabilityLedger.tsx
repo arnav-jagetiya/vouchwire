@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { LensMode } from '../../components/ui/DualLensToggle';
+import { DualLensToggle } from '../../components/ui/DualLensToggle';
 import { InstrumentHeader } from '../../components/ui/InstrumentHeader';
 import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
 import { SignalStatus } from '../../components/ui/SignalStatus';
@@ -13,6 +15,8 @@ interface LedgerChapter {
   eyebrow: string;
   fixtureBadge: string;
   title: string;
+  humanSummary: string;
+  humanOutcome: string;
   problem: string;
   mechanism: string;
   failureMode: string;
@@ -28,6 +32,10 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     eyebrow: 'CHAPTER 01 / ATOMIC PERSISTENCE',
     fixtureBadge: 'Simulated Fixture · evt_invoice_9921 -> dlv_01JFM99210',
     title: 'Transactional Outbox Ingest',
+    humanSummary:
+      'Your producer sends one webhook once; PostgreSQL persists both the event and every active subscription delivery together before answering 202 Accepted.',
+    humanOutcome:
+      'Crash-safe ingestion with duplicate-payload detection (409 on payload mismatch, idempotent 202 replay when identical).',
     problem:
       'Dual-writing between application state and an asynchronous queue loses webhooks or emits phantom events when transactions roll back.',
     mechanism:
@@ -45,6 +53,10 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     eyebrow: 'CHAPTER 02 / CONCURRENCY SAFETY',
     fixtureBadge: 'Simulated Fixture · DemoSeeder Scenario 3 Offsets',
     title: 'Fenced SKIP LOCKED Leases',
+    humanSummary:
+      'If Worker A hangs past its 60-second lease, a lease reaper safely frees the job for Worker B and fences Worker A out so late errors can never overwrite Worker B’s 200 OK.',
+    humanOutcome:
+      'Complete chronological provenance: Worker A’s stale 504 stays visible on a fenced LATE_SEND siding beside Worker B’s HTTP 200.',
     problem:
       'When a delivery worker stalls past its lease deadline, a second worker can claim the delivery, letting the stalled worker corrupt newer recovery state on late completion.',
     mechanism:
@@ -62,6 +74,10 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     eyebrow: 'CHAPTER 03 / EGRESS SECURITY',
     fixtureBadge: 'Primary 93.184.216.34 vs Isolated evt_ssrf_probe_09',
     title: 'Positive IANA Allocation + TLS Pinning',
+    humanSummary:
+      'Before any outbound socket opens, DNS answers must fall inside public unicast IANA ranges—blocking cloud metadata IPs like 169.254.169.254 before a single packet leaves.',
+    humanOutcome:
+      'DNS-rebinding and redirect SSRF probes halt pre-socket in 3 ms and auto-disable only the offending endpoint.',
     problem:
       'Denylists of private CIDRs leak unallocated/reserved space, while separate DNS lookup and HTTP client calls create DNS-rebinding TOCTOU and 3xx redirect bypasses.',
     mechanism:
@@ -79,16 +95,20 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     eyebrow: 'CHAPTER 04 / DETERMINISTIC RECOVERY',
     fixtureBadge: 'Alternate Simulated Recovery Fixture · evt_payout_reconcile_9940',
     title: 'Single-Child Recovery',
+    humanSummary:
+      'Once an exhausted delivery is replayed within its immutable retention horizon, Vouchwire spawns at most one child delivery and locks out duplicate storm clicks.',
+    humanOutcome:
+      'Deterministic 1-to-1 replay chain D0 -> D1 enforcing original retry deadlines without infinite retry loops.',
     problem:
       'Concurrent manual retries or batch replay storms spawn overlapping recovery trees, trigger duplicate customer side effects, or extend beyond retention windows.',
     mechanism:
       'In this separate recovery fixture, origin D0 (dlv_01JFM99400, custom seeded max_attempts = 3) exhausts 3/3 attempts (ATTEMPTS_EXHAUSTED). While dbNow < immutable retryHorizonAt and endpoint is ACTIVE, OperationsService.replayDelivery locks D0 and mints at most one child D1 (dlv_01JFM99401).',
     failureMode:
-      'Unique partial index uq_delivery_replay_source rejects duplicate replays with 409 DELIVERY_ALREADY_REPLAYED; expired horizons fail deterministically as RETRY_HORIZON_EXHAUSTED.',
+      'Unique partial index uq_delivery_replay_child rejects duplicate replays with 409 DELIVERY_ALREADY_REPLAYED; expired horizons fail deterministically as RETRY_HORIZON_EXHAUSTED.',
     whyItMatters:
       'D1 starts at attempt_count = 0 with OperationsService.DEFAULT_MAX_ATTEMPTS = 8 and inherits parent retryHorizonAt without extending the deadline.',
     statusLabel: 'Deterministic Lineage',
-    stageSummary: 'REPLAY: D0 (3/3 FAILED) -> uq_delivery_replay_source -> D1 (0/8)',
+    stageSummary: 'REPLAY: D0 (3/3 FAILED) -> uq_delivery_replay_child -> D1 (0/8)',
   },
 ];
 
@@ -390,7 +410,7 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
           strokeDasharray="6 4"
         />
         <text x="282" y="116" fill="var(--signal)" fontSize="10">
-          uq_delivery_replay_source (max 1)
+          uq_delivery_replay_child (max 1)
         </text>
 
         <rect
@@ -417,8 +437,16 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
   );
 }
 
-export function ReliabilityLedger() {
-  const [activeId, setActiveId] = useState<LedgerChapterId>('outbox');
+export interface ReliabilityLedgerProps {
+  lens?: LensMode;
+  onLensChange?: (mode: LensMode) => void;
+}
+
+export function ReliabilityLedger({ lens, onLensChange }: ReliabilityLedgerProps = {}) {
+  const [activeId, setActiveId] = useState<LedgerChapterId>('fencing');
+  const [internalLens, setInternalLens] = useState<LensMode>('machine');
+  const effectiveLens = lens ?? internalLens;
+  const setEffectiveLens = onLensChange ?? setInternalLens;
   const articleRefs = useRef<Partial<Record<LedgerChapterId, HTMLLIElement | null>>>({});
   const headingId = useId();
   const activeChapter = CHAPTERS.find((item) => item.id === activeId) ?? CHAPTERS[0];
@@ -466,6 +494,16 @@ export function ReliabilityLedger() {
         titleId={headingId}
         editorial
         description="Four architectural boundaries that hold under concurrent worker crashes, slow receivers, DNS rebinding attacks, and operator replay storms."
+        actions={
+          lens === undefined ? (
+            <DualLensToggle
+              value={effectiveLens}
+              onChange={setEffectiveLens}
+              label="Ledger explanation lens"
+              size="sm"
+            />
+          ) : undefined
+        }
       />
 
       <div className="ledger-layout">
@@ -501,24 +539,37 @@ export function ReliabilityLedger() {
 
                 <div className="ledger-fixture-meta">{chapter.fixtureBadge}</div>
 
-                <dl className="ledger-spec-grid">
-                  <div>
-                    <dt>Failure Mode</dt>
-                    <dd>{chapter.problem}</dd>
-                  </div>
-                  <div>
-                    <dt>Mechanism</dt>
-                    <dd>{chapter.mechanism}</dd>
-                  </div>
-                  <div>
-                    <dt>Fence / Guardrail</dt>
-                    <dd>{chapter.failureMode}</dd>
-                  </div>
-                  <div>
-                    <dt>Verified Outcome</dt>
-                    <dd>{chapter.whyItMatters}</dd>
-                  </div>
-                </dl>
+                {effectiveLens === 'human' ? (
+                  <dl className="ledger-spec-grid">
+                    <div>
+                      <dt>How It Works</dt>
+                      <dd>{chapter.humanSummary}</dd>
+                    </div>
+                    <div>
+                      <dt>Guaranteed Effect</dt>
+                      <dd>{chapter.humanOutcome}</dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <dl className="ledger-spec-grid">
+                    <div>
+                      <dt>Failure Mode</dt>
+                      <dd>{chapter.problem}</dd>
+                    </div>
+                    <div>
+                      <dt>Mechanism</dt>
+                      <dd>{chapter.mechanism}</dd>
+                    </div>
+                    <div>
+                      <dt>Fence / Guardrail</dt>
+                      <dd>{chapter.failureMode}</dd>
+                    </div>
+                    <div>
+                      <dt>Verified Outcome</dt>
+                      <dd>{chapter.whyItMatters}</dd>
+                    </div>
+                  </dl>
+                )}
 
                 {/* Reduced-motion fallback: explicit inline diagram directly inside active chapter */}
                 <div className="ledger-reduced-inline">

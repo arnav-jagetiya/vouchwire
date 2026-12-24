@@ -6,7 +6,7 @@ import builtManifest from 'virtual:vouchwire-evidence';
 import { SessionContext, type SessionValue } from '../session/session-context';
 import { renderWithTheme } from '../../test/render';
 import { EvidenceCentreView } from './EvidencePage';
-import type { EvidenceManifest } from './evidenceTypes';
+import { selectLatestRecord, type EvidenceManifest, type EvidenceRecord } from './evidenceTypes';
 
 const anonymousSession: SessionValue = {
   state: { kind: 'anonymous', expired: false },
@@ -35,10 +35,13 @@ describe('EvidenceCentreView', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('NOT_DEPLOYED').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('link', { name: /View CI Run #11 \(f199d630\)/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /View CI Run #14 \(95facd9d\)/i })).toHaveAttribute(
       'href',
-      'https://github.com/arnav-jagetiya/nexora/actions/runs/49766566644',
+      'https://github.com/arnav-jagetiya/nexora/actions/runs/50047914209',
     );
+    expect(
+      screen.getByRole('heading', { name: 'Workstation & Testcontainers' }).closest('article'),
+    ).toHaveTextContent('d86e79e3');
     expect(screen.getByRole('table', { name: 'Flyway migrations' })).toBeInTheDocument();
     expect(
       screen.getByRole('table', { name: 'Architecture Decision Records' }),
@@ -133,5 +136,23 @@ describe('EvidenceCentreView', () => {
 
     expect(screen.getByText('Missing Git commit metadata in build container')).toBeInTheDocument();
     expect(screen.getByText('UNAVAILABLE')).toBeInTheDocument();
+  });
+
+  it('selects latest record chronologically and ignores missing or malformed verifiedAt timestamps', () => {
+    const base = builtManifest.records[0]!;
+    const outOfOrder: EvidenceRecord[] = [
+      { ...base, id: 'invalid-date', verifiedAt: 'not-a-timestamp', category: 'backend' },
+      { ...base, id: 'older', verifiedAt: '2026-12-16T10:00:00Z', category: 'backend' },
+      { ...base, id: 'newest', verifiedAt: '2026-12-17T12:00:00Z', category: 'backend' },
+      { ...base, id: 'middle', verifiedAt: '2026-12-16T22:00:00Z', category: 'backend' },
+    ];
+    expect(selectLatestRecord(outOfOrder, (r) => r.category === 'backend')?.id).toBe('newest');
+    expect(selectLatestRecord([], (r) => r.category === 'backend')).toBeNull();
+    expect(
+      selectLatestRecord(
+        [{ ...base, id: 'bad-only', verifiedAt: '' }],
+        (r) => r.category === 'backend',
+      ),
+    ).toBeNull();
   });
 });

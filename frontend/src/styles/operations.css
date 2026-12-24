@@ -1,6 +1,6 @@
 /* ==========================================================================
    Vouchwire B3 · Application Console, Delivery Inspector & Recovery
-   Uses Aurora Instrument semantic tokens only (WCAG 2.2 AA across all 4 grounds).
+   Uses Reset 06 semantic tokens only (WCAG 2.2 AA across both grounds).
    ========================================================================== */
 
 .tabular-nums {
@@ -104,11 +104,12 @@
 
 .overview-ws-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
 }
 
 .overview-ws-item {
@@ -117,10 +118,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-rule);
+  border-radius: var(--radius-xs);
   background: var(--bg-inset);
+  overflow-wrap: anywhere;
   transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
@@ -131,15 +135,18 @@
 .overview-ws-item > div:first-child {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 
 .overview-ws-item code {
   color: var(--text-faint);
   font-size: var(--type-caption);
+  overflow-wrap: anywhere;
 }
 
 .overview-ws-links {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -589,6 +596,15 @@
 }
 
 /* Compound selector beats base .inspector-toolbar imported later in global.css cascade. */
+.inspector-workspace {
+  border: 1px solid var(--hairline-rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .inspector-toolbar.inspector-toolbar--rich {
   display: grid;
   align-items: stretch;
@@ -596,11 +612,13 @@
   gap: var(--space-3);
   height: auto;
   padding: var(--space-4);
+  border-bottom: 1px solid var(--hairline-rule);
+  background: var(--surface-rail);
 }
 
 .inspector-selectors {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: var(--space-3);
   min-width: 0;
 }
@@ -733,6 +751,11 @@
   grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.5fr);
 }
 
+.delivery-list-panel {
+  min-width: 0;
+  border-right: 1px solid var(--hairline-rule);
+}
+
 .delivery-detail-panel .vw-data-grid th,
 .delivery-detail-panel .vw-data-grid td {
   padding: 0.45rem 0.55rem;
@@ -756,11 +779,13 @@
   display: grid;
   gap: 6px;
   width: 100%;
+  min-width: 0;
   padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-rule);
+  border-radius: var(--radius-xs);
   background: var(--bg-inset);
   text-align: left;
+  overflow-wrap: anywhere;
   transition:
     border-color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard);
@@ -817,6 +842,7 @@
 
 .inspector-detail-panel {
   min-width: 0;
+  background: var(--bg-surface);
 }
 
 .detail-story {
@@ -2393,11 +2419,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--hairline-rule);
+  border-radius: var(--radius-xs);
   background: var(--surface-plane);
   color: var(--text-primary);
   text-decoration: none;
+  overflow-wrap: anywhere;
   transition: border-color var(--duration-micro) var(--ease-instrument);
 }
 
@@ -2407,7 +2436,7 @@
 }
 
 .explorer-preset-card--primary {
-  border-left: 3px solid var(--signal);
+  border-color: var(--border-interactive);
 }
 
 .explorer-preset-head {
@@ -2422,6 +2451,8 @@
   flex-direction: column;
   gap: var(--space-4);
   margin-top: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .explorer-demo-head {
@@ -2452,9 +2483,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--hairline-rule);
+  border-radius: var(--radius-xs);
   background: var(--surface-plane);
+  overflow-wrap: anywhere;
 }
 
 .explorer-scenario-top {
@@ -2564,6 +2598,397 @@
   .explorer-preset-card,
   .explorer-scenario-card {
     border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+}
+
+/* ==========================================================================
+   Signal Ledger · M3: Operations Console, Workspaces & Applications
+   Uses Layer 2 semantic tokens only.
+   ========================================================================== */
+
+.overview-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--hairline-rule);
+  border-bottom: 1px solid var(--hairline-rule);
+  margin-bottom: var(--space-4);
+}
+
+.overview-context-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.overview-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.overview-item-lead {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.overview-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.telemetry-bar-slot {
+  cursor: pointer;
+}
+
+.telemetry-bucket-readout {
+  justify-content: space-between;
+  border-color: var(--hairline-rule);
+  background: var(--surface-rail);
+}
+
+.telemetry-bucket-stamp {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.telemetry-bucket-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Workspaces & Workspace Detail Ledgers */
+.ledger-column-head {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--hairline-rule);
+  border-bottom: 1px solid var(--hairline-rule);
+  background: var(--surface-rail);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ledger-column-head--workspaces {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.vw-ws-identity {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.workspace-posture-rail {
+  margin-bottom: var(--space-5);
+}
+
+.workspace-posture-rail .vw-metric-value {
+  font-size: clamp(1.05rem, 1.8vw, 1.45rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.page-console [role='tabpanel'],
+.send-stack,
+.send-stack > *,
+.quickstart-panel,
+.quickstart-step,
+.send-panel,
+.send-form,
+.send-row,
+.page-console .code-frame,
+.page-console .code-frame-pre {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page-console .code-frame {
+  overflow: hidden;
+}
+
+.page-console .code-frame-pre {
+  overflow-x: auto;
+}
+
+.page-workspace .vw-app-row,
+.page-workspace .vw-member-row {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--hairline-rule);
+  border-left: 2px solid transparent;
+  transition:
+    border-color var(--duration-micro) var(--ease-instrument),
+    background-color var(--duration-micro) var(--ease-instrument);
+}
+
+.page-workspace .vw-app-row:hover,
+.page-workspace .vw-member-row:hover {
+  border-left-color: var(--conduit-active);
+  background: var(--surface-rail);
+}
+
+.page-workspace .vw-app-list > :first-child,
+.page-workspace .vw-member-list > :first-child {
+  padding-top: var(--space-3);
+}
+
+.page-workspace .vw-app-list > :last-child,
+.page-workspace .vw-member-list > :last-child {
+  border-bottom: 0;
+}
+
+.vw-member-identity {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  margin-right: auto;
+}
+
+/* Application Console & Quick Audit Filters */
+.console-back-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.endpoint-ledger-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--hairline-rule);
+}
+
+.endpoint-ledger-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-console .endpoint-card {
+  border-left: 2px solid transparent;
+}
+
+.page-console .endpoint-card:hover {
+  border-left-color: var(--conduit-active);
+}
+
+.audit-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-overview .overview-ws-item > div:first-child,
+.page-overview .readiness-panel,
+.page-overview .readiness-state,
+.page-overview .overview-foundation-bar,
+.page-overview .overview-foundation-copy,
+.page-overview .endpoint-disable-alert,
+.page-overview .telemetry-bucket-readout,
+.page-overview .vw-surface,
+.page-workspaces .vw-ws-card,
+.page-workspace .vw-app-name,
+.page-console .audit-row-meta {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .filter-chip,
+  .copy-mini,
+  .stream-pagination .button,
+  .inspector-utc-actions .button,
+  .overview-ws-links .button,
+  .overview-context-actions .button,
+  .endpoint-actions .vw-button,
+  .console-tab,
+  .vw-ws-actions .vw-button,
+  .vw-app-actions .vw-button {
+    min-height: var(--target-min);
+  }
+
+  .inspector-detail-panel {
+    padding: var(--space-4);
+  }
+}
+
+/* M5.3 Reset 06 alignment: Workspaces, Workspace Detail & Application Console */
+.page-workspaces .vw-button,
+.page-workspace .vw-button,
+.page-console .vw-button {
+  border-radius: var(--radius-xs);
+  box-shadow: none;
+}
+
+.page-workspaces .vw-banner,
+.page-workspace .vw-banner,
+.page-console .vw-banner,
+.page-workspaces .vw-empty-state,
+.page-workspace .vw-empty-state,
+.page-console .console-tabs,
+.page-console .console-tab {
+  border-radius: var(--radius-xs);
+  border-color: var(--hairline-rule);
+}
+
+.page-workspaces .console-grid > *,
+.page-workspace .console-grid > *,
+.page-console .console-grid > *,
+.page-workspaces .console-main-stack,
+.page-workspace .console-main-stack,
+.page-console .console-main-stack,
+.page-workspaces .console-side-form,
+.page-workspace .console-side-form,
+.page-console .console-side-form,
+.page-workspaces .vw-panel,
+.page-workspace .vw-panel,
+.page-console .vw-panel,
+.page-workspace .vw-app-row,
+.page-workspace .vw-member-row,
+.page-console .endpoint-card,
+.page-console .audit-row,
+.page-console .send-panel,
+.page-workspaces .vw-inline-form,
+.page-workspace .vw-inline-form,
+.page-console .vw-inline-form {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.page-workspaces .vw-form input,
+.page-workspaces .vw-form select,
+.page-workspace .vw-form input,
+.page-workspace .vw-form select,
+.page-console .vw-form input,
+.page-console .vw-form select,
+.page-console .vw-form textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* M5.4 Reset 06 alignment: Settings, Architecture & Not Found */
+.settings-page .settings-section {
+  border-radius: var(--radius-xs);
+  border-color: var(--hairline-rule);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-page .vw-button {
+  border-radius: var(--radius-xs);
+  box-shadow: none;
+}
+
+.page-architecture .architecture-layer,
+.page-architecture .panel,
+.page-architecture .architecture-footer-callout {
+  border-radius: var(--radius-xs);
+  border-color: var(--hairline-rule);
+  box-shadow: none;
+  background: var(--bg-surface);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.page-architecture .code-block {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--hairline-rule);
+}
+
+.page-not-found .not-found-visual {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 820px) {
+  .ledger-column-head {
+    display: none;
+  }
+
+  .vw-ws-list.vw-ws-ledger .vw-ws-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .vw-ws-identity {
+    flex: 0 1 auto;
+    width: 100%;
+  }
+
+  .audit-filter-group {
+    width: 100%;
+  }
+
+  .audit-filter-group input:not([type='checkbox']) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .telemetry-scrub-row {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .telemetry-scrub-btn {
+    height: 18px;
+  }
+
+  .overview-context-actions,
+  .vw-ws-actions,
+  .page-workspace .vw-app-actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-workspace .vw-app-row,
+  .page-workspace .vw-member-row {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .overview-context-bar,
+  .ledger-column-head,
+  .page-workspace .vw-app-row,
+  .page-workspace .vw-member-row {
+    border-color: ButtonText;
     forced-color-adjust: auto;
   }
 }

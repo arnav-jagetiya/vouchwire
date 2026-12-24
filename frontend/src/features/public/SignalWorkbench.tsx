@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, KeyRound, Play, RotateCcw, ShieldAlert } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ChevronLeft, KeyRound, Play, RotateCcw, ShieldAlert } from 'lucide-react';
 import { CodeFrame } from '../../components/ui/CodeFrame';
+import { DualLensToggle, type LensMode } from '../../components/ui/DualLensToggle';
 import { HairlineDivider } from '../../components/ui/HairlineDivider';
 import { InstrumentHeader } from '../../components/ui/InstrumentHeader';
 import { InstrumentSurface } from '../../components/ui/InstrumentSurface';
@@ -9,7 +10,15 @@ import { SignalStatus } from '../../components/ui/SignalStatus';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TechnicalLabel } from '../../components/ui/TechnicalLabel';
 import { TimelineMarker } from '../../components/ui/TimelineMarker';
+import {
+  TrackHorizonDiagram,
+  type TrackHorizonNode,
+  type TrackLane,
+  type TrackNodeKind,
+  type TrackTone,
+} from '../../components/ui/TrackHorizonDiagram';
 import { MOTION_DURATION_MS, animateElement, runViewTransition } from '../../lib/motion';
+import { ObservatoryIsometricStage } from './ObservatoryIsometricStage';
 import {
   SANDBOX_ACTIVE_SECRET,
   SANDBOX_PREVIOUS_SECRET,
@@ -22,50 +31,109 @@ import {
 export interface SignalWorkbenchProps {
   scenarios?: WorkbenchScenario[];
   initialScenarioId?: WorkbenchScenarioId;
+  selectedScenarioId?: WorkbenchScenarioId;
   initialStepsVisible?: number;
   compactHeader?: boolean;
   showDisclaimer?: boolean;
+  enableEventTypeEditor?: boolean;
+  tactileScrubber?: boolean;
+  lens?: LensMode;
+  onLensChange?: (mode: LensMode) => void;
   onScenarioSelect?: (scenarioId: WorkbenchScenarioId) => void;
 }
 
 const DEFAULT_STAGE_STEP = 1;
 
-function stageStrokeColor(status: WorkbenchScenario['stages'][number]['status']): string {
+function mapStatusToTrackTone(status: WorkbenchScenario['stages'][number]['status']): TrackTone {
   switch (status) {
     case 'succeeded':
-      return 'var(--chart-succeeded)';
+      return 'succeeded';
     case 'failed':
-      return 'var(--chart-failed)';
+      return 'failed';
     case 'in-flight':
-      return 'var(--chart-in-flight)';
+      return 'in-flight';
     case 'pending':
     case 'late':
-      return 'var(--chart-pending)';
+      return 'warning';
     case 'abandoned':
-      return 'var(--chart-abandoned)';
+      return 'warning';
     default:
-      return 'var(--chart-series-line)';
+      return 'neutral';
   }
+}
+
+function mapStageToNodeKind(
+  scenarioId: WorkbenchScenarioId,
+  index: number,
+): { kind: TrackNodeKind; lane: TrackLane } {
+  if (index === 0) return { kind: 'origin', lane: 'main' };
+  if (index === 1) {
+    if (scenarioId === 'lease_reaper_late_send') return { kind: 'siding', lane: 'siding' };
+    return { kind: 'claim', lane: 'main' };
+  }
+  if (index === 2) {
+    if (scenarioId === 'ssrf_block') return { kind: 'bumper', lane: 'main' };
+    if (scenarioId === 'lease_reaper_late_send') return { kind: 'fence', lane: 'siding' };
+    if (scenarioId === 'http_410_disable') return { kind: 'bumper', lane: 'main' };
+    return { kind: 'claim', lane: 'main' };
+  }
+  if (scenarioId === 'ssrf_block' || scenarioId === 'http_410_disable') {
+    return { kind: 'bumper', lane: 'main' };
+  }
+  return { kind: 'terminal', lane: 'main' };
+}
+
+function replacePayloadEventType(payload: string, nextEventType: string): string {
+  const safe = nextEventType.trim() || 'invoice.payment_failed';
+  return payload.replace(/"eventType":\s*"[^"]*"/, `"eventType": ${JSON.stringify(safe)}`);
 }
 
 export function SignalWorkbench({
   scenarios = WORKBENCH_SCENARIOS,
   initialScenarioId = '200_pinned_tls',
+  selectedScenarioId,
   initialStepsVisible,
   compactHeader = false,
   showDisclaimer = true,
+  enableEventTypeEditor = false,
+  tactileScrubber = false,
+  lens,
+  onLensChange,
   onScenarioSelect,
 }: SignalWorkbenchProps) {
   const defaultScenario = scenarios.find((s) => s.id === initialScenarioId) ?? scenarios[0]!;
-  const [scenarioId, setScenarioId] = useState<WorkbenchScenarioId>(defaultScenario.id);
-  const [signingMode, setSigningMode] = useState<'single' | 'rotation'>('single');
-  const [visibleSteps, setVisibleSteps] = useState<number>(
-    initialStepsVisible ?? defaultScenario.steps.length,
+  const [internalScenarioId, setInternalScenarioId] = useState<WorkbenchScenarioId>(
+    defaultScenario.id,
   );
+  const effectiveScenarioId = selectedScenarioId ?? internalScenarioId;
+  const [signingMode, setSigningMode] = useState<'single' | 'rotation'>('single');
+  const [stepsByScenario, setStepsByScenario] = useState<
+    Partial<Record<WorkbenchScenarioId, number>>
+  >({});
+  const [customEventTypes, setCustomEventTypes] = useState<
+    Partial<Record<WorkbenchScenarioId, string>>
+  >({});
+  const [activeStageId, setActiveStageId] = useState<string>('endpoint');
+  const [internalLens, setInternalLens] = useState<LensMode>('machine');
   const [signatureHeader, setSignatureHeader] = useState<string>('Computing HMAC-SHA256…');
   const stageGridRef = useRef<HTMLDivElement | null>(null);
+  const eventTypeInputId = useId();
 
-  const scenario = scenarios.find((s) => s.id === scenarioId) ?? defaultScenario;
+  const effectiveLens = lens ?? internalLens;
+  const setEffectiveLens = onLensChange ?? setInternalLens;
+
+  const scenario = scenarios.find((s) => s.id === effectiveScenarioId) ?? defaultScenario;
+  const visibleSteps = stepsByScenario[scenario.id] ?? initialStepsVisible ?? scenario.steps.length;
+  const customEventType = customEventTypes[scenario.id] ?? scenario.eventType;
+  const activeEventType = enableEventTypeEditor ? customEventType : scenario.eventType;
+  const effectivePayload = useMemo(
+    () =>
+      enableEventTypeEditor && customEventType.trim() !== ''
+        ? replacePayloadEventType(scenario.payload, customEventType)
+        : scenario.payload,
+    [enableEventTypeEditor, customEventType, scenario.payload],
+  );
+
   const shownSteps = scenario.steps.slice(0, visibleSteps);
   const activeOutcome = shownSteps[shownSteps.length - 1] ?? scenario.steps[0]!;
 
@@ -78,7 +146,7 @@ export function SignalWorkbench({
 
     void computeSimulatedSignatureSet(
       activeSecrets,
-      scenario.payload,
+      effectivePayload,
       scenario.webhookId,
       scenario.timestamp,
     )
@@ -100,14 +168,35 @@ export function SignalWorkbench({
     return () => {
       mounted = false;
     };
-  }, [scenario.payload, scenario.webhookId, scenario.timestamp, signingMode]);
+  }, [effectivePayload, scenario.webhookId, scenario.timestamp, signingMode]);
+
+  const horizonNodes: TrackHorizonNode[] = useMemo(
+    () =>
+      scenario.stages.map((stage, index) => {
+        const { kind, lane } = mapStageToNodeKind(scenario.id, index);
+        return {
+          id: stage.stageKey,
+          label: stage.title,
+          kind,
+          lane,
+          tone: mapStatusToTrackTone(stage.status),
+          statusText: stage.statusLabel,
+          detail: `${stage.subtitle} — ${stage.detail}`,
+        };
+      }),
+    [scenario.id, scenario.stages],
+  );
 
   function handleSelectScenario(nextId: WorkbenchScenarioId) {
     const nextScenario = scenarios.find((s) => s.id === nextId) ?? defaultScenario;
     onScenarioSelect?.(nextId);
     void runViewTransition(() => {
-      setScenarioId(nextId);
-      setVisibleSteps(initialStepsVisible ?? nextScenario.steps.length);
+      setInternalScenarioId(nextId);
+      setStepsByScenario((prev) => ({
+        ...prev,
+        [nextId]: initialStepsVisible ?? nextScenario.steps.length,
+      }));
+      setActiveStageId('endpoint');
     });
     animateElement(
       stageGridRef.current,
@@ -119,12 +208,31 @@ export function SignalWorkbench({
     );
   }
 
+  function handleStepPrev() {
+    setStepsByScenario((prev) => ({
+      ...prev,
+      [scenario.id]: Math.max(1, visibleSteps - 1),
+    }));
+  }
+
   function handleStepNext() {
-    setVisibleSteps((count) => Math.min(scenario.steps.length, count + 1));
+    setStepsByScenario((prev) => ({
+      ...prev,
+      [scenario.id]: Math.min(scenario.steps.length, visibleSteps + 1),
+    }));
   }
 
   function handleResetSteps() {
-    setVisibleSteps(initialStepsVisible ?? DEFAULT_STAGE_STEP);
+    setStepsByScenario((prev) => ({
+      ...prev,
+      [scenario.id]: initialStepsVisible ?? DEFAULT_STAGE_STEP,
+    }));
+    setCustomEventTypes((prev) => {
+      const next = { ...prev };
+      delete next[scenario.id];
+      return next;
+    });
+    setActiveStageId('producer');
   }
 
   const wireTitle =
@@ -136,11 +244,34 @@ export function SignalWorkbench({
     `webhook-id: ${scenario.webhookId}`,
     `webhook-timestamp: ${scenario.timestamp}`,
     `webhook-signature: ${signatureHeader}`,
-    `X-Vouchwire-Event-Type: ${scenario.eventType}`,
+    `X-Vouchwire-Event-Type: ${activeEventType || scenario.eventType}`,
     `# Simulated Target IP Resolution: ${scenario.resolvedIp}`,
     ``,
-    scenario.payload,
+    effectivePayload,
   ].join('\n');
+
+  const scenarioButtons = (
+    <div
+      className={tactileScrubber ? 'wb-filmstrip-bar' : 'playground-presets'}
+      role="group"
+      aria-label="Workbench scenario selector"
+    >
+      {scenarios.map((item) => {
+        const active = item.id === scenario.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`playground-preset-btn${active ? ' playground-preset-btn--active' : ''}`}
+            aria-pressed={active}
+            onClick={() => handleSelectScenario(item.id)}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <InstrumentSurface
@@ -161,7 +292,7 @@ export function SignalWorkbench({
               and zero live production metrics are shown.
             </span>
           </div>
-          <StatusBadge tone="warning">Simulated Sandbox</StatusBadge>
+          <StatusBadge tone="warning">Simulated Sandbox · Zero Live Secrets</StatusBadge>
         </div>
       ) : null}
 
@@ -172,6 +303,17 @@ export function SignalWorkbench({
         description="Select a failure or recovery scenario to trace lease ownership, positive IANA DNS pinning, fenced finalisation, and synchronized Standard Webhooks headers."
         actions={
           <div className="wb-controls-right">
+            <span className="wb-step-counter tabular-nums">
+              Step {visibleSteps} / {scenario.steps.length}
+            </span>
+            <button
+              type="button"
+              className="vw-button vw-button--sm vw-button--ghost"
+              disabled={visibleSteps <= 1}
+              onClick={handleStepPrev}
+            >
+              <ChevronLeft size={14} aria-hidden="true" /> Previous step
+            </button>
             <button
               type="button"
               className="vw-button vw-button--sm"
@@ -191,87 +333,34 @@ export function SignalWorkbench({
         }
       />
 
-      <div className="playground-presets" role="group" aria-label="Workbench scenario selector">
-        {scenarios.map((item) => {
-          const active = item.id === scenario.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`playground-preset-btn${active ? ' playground-preset-btn--active' : ''}`}
-              aria-pressed={active}
-              onClick={() => handleSelectScenario(item.id)}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      {tactileScrubber ? (
+        <div className="wb-filmstrip-dock" aria-label="Scenario filmstrip scrubber">
+          <TechnicalLabel tone="faint">
+            05 Tactile Scenarios · Select to switch track
+          </TechnicalLabel>
+          {scenarioButtons}
+        </div>
+      ) : (
+        scenarioButtons
+      )}
 
-      {/* Interactive 4-stage Signal Pipeline */}
+      {/* Interactive Isometric Pipeline + TrackHorizonDiagram + Stage Summary Strip */}
       <div className="wb-pipeline-wrap" ref={stageGridRef}>
-        <svg
-          viewBox="0 0 886 76"
-          className="wb-pipeline-svg"
-          role="img"
-          aria-label={`Simulated signal trace for ${scenario.label}: Producer to Vouchwire Ingest + Fanout to Leased Worker + IANA DNS Pin to Customer Endpoint`}
-        >
-          {scenario.stages.map((stage, index) => {
-            const boxWidth = 188;
-            const gap = 42;
-            const x = index * (boxWidth + gap) + 4;
-            const stroke = stageStrokeColor(stage.status);
-            const hasConnector = index < scenario.stages.length - 1;
-            const blockedEdge = scenario.id === 'ssrf_block' && index === 2;
-
-            return (
-              <g key={stage.stageKey}>
-                <rect
-                  x={x}
-                  y="10"
-                  width={boxWidth}
-                  height="56"
-                  rx="6"
-                  fill="var(--bg-ledger)"
-                  stroke={stroke}
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={x + 12}
-                  y="30"
-                  fill="var(--text-secondary)"
-                  fontSize="10"
-                  fontFamily="var(--font-mono)"
-                  letterSpacing="0.08em"
-                >
-                  {`0${index + 1} / ${stage.stageKey.toUpperCase()}`}
-                </text>
-                <text
-                  x={x + 12}
-                  y="49"
-                  fill="var(--text-primary)"
-                  fontSize="12"
-                  fontWeight="600"
-                  fontFamily="var(--font-sans)"
-                >
-                  {stage.statusLabel}
-                </text>
-                {hasConnector ? (
-                  <line
-                    x1={x + boxWidth + 4}
-                    y1="38"
-                    x2={x + boxWidth + gap - 4}
-                    y2="38"
-                    stroke={blockedEdge ? 'var(--chart-failed)' : stroke}
-                    strokeWidth="2"
-                    strokeDasharray={blockedEdge ? '3 3' : '5 4'}
-                    className={blockedEdge ? 'wb-connector-blocked' : 'wb-connector-flow'}
-                  />
-                ) : null}
-              </g>
-            );
-          })}
-        </svg>
+        <ObservatoryIsometricStage
+          scenarioId={scenario.id}
+          visibleSteps={visibleSteps}
+          totalSteps={scenario.steps.length}
+        />
+        <TrackHorizonDiagram
+          eyebrow={`Simulated Signal Trace · ${scenario.label}`}
+          title={`Producer -> Ingest -> Worker -> ${scenario.stages[3].title}`}
+          subtitle={scenario.summary}
+          statusLabel={scenario.stages[3].statusLabel}
+          nodes={horizonNodes}
+          activeNodeId={activeStageId}
+          onSelectNode={setActiveStageId}
+          showTimelineToggle
+        />
 
         <ol className="wb-stage-grid" aria-label="Pipeline stage breakdown">
           {scenario.stages.map((stage) => (
@@ -295,18 +384,37 @@ export function SignalWorkbench({
         <div className="wb-explain-panel">
           <div className="wb-explain-head">
             <TechnicalLabel tone="signal">Scenario Analysis</TechnicalLabel>
-            <MonospaceValue as="span" tone="secondary">
-              {scenario.resolvedIp}
-            </MonospaceValue>
+            <div className="wb-explain-controls">
+              <DualLensToggle
+                value={effectiveLens}
+                onChange={setEffectiveLens}
+                label="Workbench explanation lens"
+                size="sm"
+              />
+              <MonospaceValue as="span" tone="secondary">
+                {scenario.resolvedIp}
+              </MonospaceValue>
+            </div>
           </div>
-          <p className="wb-summary">{scenario.summary}</p>
+
+          <p className="wb-summary">
+            {effectiveLens === 'human' ? scenario.summary : activeOutcome.securityDecision}
+          </p>
 
           <div className="wb-security-callout">
             <ShieldAlert size={16} color="var(--signal)" aria-hidden="true" />
             <div>
-              <TechnicalLabel tone="faint">Policy &amp; Fencing Decision</TechnicalLabel>
-              <p>{activeOutcome.securityDecision}</p>
-              <p className="wb-security-note">{scenario.securityNote}</p>
+              <TechnicalLabel tone="faint">
+                {effectiveLens === 'human'
+                  ? 'Safety Posture & Outcome'
+                  : 'Policy & Fencing Decision'}
+              </TechnicalLabel>
+              <p>{effectiveLens === 'human' ? scenario.securityNote : activeOutcome.detail}</p>
+              <p className="wb-security-note">
+                {effectiveLens === 'human'
+                  ? `Active outcome: ${activeOutcome.outcome} (${activeOutcome.endpointState})`
+                  : scenario.securityNote}
+              </p>
             </div>
           </div>
 
@@ -323,7 +431,9 @@ export function SignalWorkbench({
                   </strong>
                   <SignalStatus status={step.status} label={step.outcome} compact />
                 </div>
-                <p className="page-subtitle">{step.detail}</p>
+                <p className="page-subtitle">
+                  {effectiveLens === 'human' ? step.detail : step.securityDecision}
+                </p>
                 <div className="pill-row">
                   <TimelineMarker
                     kind={step.marker}
@@ -362,11 +472,33 @@ export function SignalWorkbench({
               </button>
             </div>
           </div>
+
+          {enableEventTypeEditor ? (
+            <div className="wb-event-editor">
+              <label htmlFor={eventTypeInputId} className="wb-event-editor-label">
+                <span>Simulated eventType</span>
+                <span className="wb-event-editor-hint">Re-signs WebCrypto HMAC live</span>
+              </label>
+              <input
+                id={eventTypeInputId}
+                type="text"
+                className="wb-event-editor-input"
+                maxLength={64}
+                value={customEventType}
+                onChange={(event) => {
+                  const nextVal = event.target.value;
+                  setCustomEventTypes((prev) => ({ ...prev, [scenario.id]: nextVal }));
+                }}
+                placeholder={scenario.eventType}
+              />
+            </div>
+          ) : null}
+
           <CodeFrame title={wireTitle} language="http" code={wireCode} />
           <p className="wb-wire-footnote">
             Simulated browser signature only (no webhook is dispatched): HMAC-SHA256 over{' '}
             <code>webhook-id.webhook-timestamp.payload</code> using Base64-decoded sandbox{' '}
-            <code>whsec_</code> secrets in browser WebCrypto.
+            <code>whsec_</code> secrets in browser WebCrypto. Zero live secrets exist on this page.
           </p>
         </aside>
       </div>

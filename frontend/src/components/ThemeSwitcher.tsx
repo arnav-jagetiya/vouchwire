@@ -1,6 +1,6 @@
-import { Monitor, Moon, Palette as PaletteIcon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../lib/theme-context';
-import type { Palette, ThemePreference } from '../lib/theme-context';
+import type { ThemePreference } from '../lib/theme-context';
 
 const themeOptions: Array<{ value: ThemePreference; label: string; icon: typeof Sun }> = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -8,15 +8,9 @@ const themeOptions: Array<{ value: ThemePreference; label: string; icon: typeof 
   { value: 'system', label: 'System', icon: Monitor },
 ];
 
-const paletteOptions: Array<{ value: Palette; label: string }> = [
-  { value: 'abyssal', label: 'Abyssal Aurora' },
-  { value: 'glacier', label: 'Glacier' },
-];
-
 export function ThemeSwitcher({ idPrefix = 'theme' }: { idPrefix?: string }) {
-  const { preference, resolvedTheme, palette, setPreference, setPalette } = useTheme();
+  const { preference, resolvedTheme, setPreference } = useTheme();
   const themeId = `${idPrefix}-preference`;
-  const paletteId = `${idPrefix}-palette`;
   const resolutionId = `${idPrefix}-resolution`;
 
   return (
@@ -34,21 +28,6 @@ export function ThemeSwitcher({ idPrefix = 'theme' }: { idPrefix?: string }) {
         aria-describedby={resolutionId}
       >
         {themeOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <label htmlFor={paletteId} className="theme-label">
-        <span className="sr-only">Color palette</span>
-        <PaletteIcon size={16} aria-hidden="true" />
-      </label>
-      <select
-        id={paletteId}
-        value={palette}
-        onChange={(event) => setPalette(event.target.value as Palette)}
-      >
-        {paletteOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>

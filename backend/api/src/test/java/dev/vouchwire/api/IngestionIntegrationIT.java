@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.vouchwire.api.foundation.EndpointUrlPolicy;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,6 +26,9 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,6 +64,21 @@ class IngestionIntegrationIT {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Harness {
+    @Bean
+    @Primary
+    EndpointUrlPolicy testEndpointUrlPolicy() {
+      return new EndpointUrlPolicy(
+          host -> {
+            if ("example.com".equalsIgnoreCase(host)) {
+              return new InetAddress[] {InetAddress.getByName("93.184.216.34")};
+            }
+            throw new UnknownHostException(host);
+          });
+    }
   }
 
   @Autowired private MockMvc mockMvc;

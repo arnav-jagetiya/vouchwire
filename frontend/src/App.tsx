@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { RequireSession, SessionBar, SessionProvider } from './features/session/SessionContext';
+import { RequireSession, SessionProvider } from './features/session/SessionContext';
 import { useSession } from './features/session/session-context';
 import './styles/auth.css';
 
@@ -9,6 +9,9 @@ const LandingPage = lazy(() => import('./features/public/LandingPage'));
 const PlaygroundPage = lazy(() => import('./features/playground/PlaygroundPage'));
 const DocsPage = lazy(() => import('./features/docs/DocsPage'));
 const EvidencePage = lazy(() => import('./features/evidence/EvidencePage'));
+const PublicLayout = lazy(() =>
+  import('./components/PublicLayout').then((module) => ({ default: module.PublicLayout })),
+);
 const AppShell = lazy(() =>
   import('./components/AppShell').then((module) => ({ default: module.AppShell })),
 );
@@ -97,7 +100,7 @@ function ProtectedRoutes() {
   return (
     <RequireSession>
       <Suspense fallback={<RouteFallback />}>
-        <AppShell sessionBar={<SessionBar />}>
+        <AppShell>
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<RouteFallback />}>
               <Routes>
@@ -122,6 +125,42 @@ function ProtectedRoutes() {
   );
 }
 
+const PROTECTED_PREFIXES = [
+  '/console',
+  '/overview',
+  '/inspector',
+  '/architecture',
+  '/workspaces',
+  '/settings',
+];
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function CatchAllRoute() {
+  const { state } = useSession();
+  const location = useLocation();
+  if (isProtectedPath(location.pathname)) {
+    return <ProtectedRoutes />;
+  }
+  if (state.kind === 'loading') {
+    return <RouteFallback />;
+  }
+  if (state.kind === 'authenticated') {
+    return <ProtectedRoutes />;
+  }
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <PublicLayout>
+        <NotFoundPage />
+      </PublicLayout>
+    </Suspense>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -135,7 +174,7 @@ export default function App() {
             <Route path="/evidence" element={<EvidencePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/*" element={<ProtectedRoutes />} />
+            <Route path="/*" element={<CatchAllRoute />} />
           </Routes>
         </Suspense>
       </SessionProvider>

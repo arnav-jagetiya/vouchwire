@@ -1,6 +1,6 @@
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
-import './styles/tokens.css';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
 import './styles/global.css';
 import './styles/shell.css';
 import { StrictMode } from 'react';

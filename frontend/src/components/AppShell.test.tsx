@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { AppShell } from './AppShell';
+import { AppShell, SignalShell } from './AppShell';
 import { renderWithTheme } from '../test/render';
 
 vi.mock('../lib/useReadiness', () => ({
@@ -109,5 +109,22 @@ describe('AppShell', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Architecture loaded'),
     );
     expect(document.title).toBe('Architecture · Vouchwire');
+  });
+
+  it('exposes SignalShell alias parity and closes the navigation drawer via its close control', async () => {
+    const user = userEvent.setup();
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/console']}>
+        <SignalShell>
+          <h1 id="page-title">SignalShell parity</h1>
+        </SignalShell>
+      </MemoryRouter>,
+    );
+    const menu = screen.getByRole('button', { name: 'Open navigation menu' });
+    await user.click(menu);
+    await user.click(screen.getByRole('button', { name: 'Close navigation drawer' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveFocus(),
+    );
   });
 });
