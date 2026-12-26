@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
-export type ThemePreference = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
+export type ResolvedTheme = 'abyssal-aurora' | 'glacier' | 'solar-ember';
+export type ThemePreference = 'system' | ResolvedTheme;
 
 export interface ThemeContextValue {
   preference: ThemePreference;

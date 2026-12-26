@@ -191,8 +191,8 @@ export function WorkspacesPage() {
           {pageState.kind === 'ready' && pageState.workspaces.length > 0 ? (
             <InstrumentSurface
               as="section"
-              tone="plane"
-              density="standard"
+              tone="instrument"
+              density="spacious"
               ariaLabel="Accessible workspaces"
               className="vw-panel"
             >

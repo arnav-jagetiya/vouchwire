@@ -7,18 +7,34 @@ const THEME_STORAGE_KEY = 'vouchwire-theme';
 const LEGACY_PALETTE_STORAGE_KEY = 'vouchwire-palette';
 
 const groundCanvas: Record<ResolvedTheme, string> = {
-  dark: '#0D0E11',
-  light: '#F5F3EE',
+  'abyssal-aurora': '#070B12',
+  glacier: '#F4F7FA',
+  'solar-ember': '#110D0B',
 };
 
-function isThemePreference(value: string | null): value is ThemePreference {
-  return value === 'light' || value === 'dark' || value === 'system';
+const colorSchemes: Record<ResolvedTheme, 'dark' | 'light'> = {
+  'abyssal-aurora': 'dark',
+  glacier: 'light',
+  'solar-ember': 'dark',
+};
+
+function normalizePreference(value: string | null): ThemePreference {
+  if (
+    value === 'abyssal-aurora' ||
+    value === 'glacier' ||
+    value === 'solar-ember' ||
+    value === 'system'
+  ) {
+    return value;
+  }
+  if (value === 'dark') return 'abyssal-aurora';
+  if (value === 'light') return 'glacier';
+  return 'solar-ember';
 }
 
 function readStoredPreference(): ThemePreference {
   try {
-    const value = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(value) ? value : 'system';
+    return normalizePreference(window.localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
     return 'system';
   }
@@ -32,14 +48,14 @@ function cleanupLegacyPaletteStorage(): void {
   }
 }
 
-function readSystemTheme(): ResolvedTheme {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+function readSystemTheme(): 'abyssal-aurora' | 'glacier' {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'abyssal-aurora' : 'glacier';
 }
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(readSystemTheme);
-  const resolvedTheme = preference === 'system' ? systemTheme : preference;
+  const [systemTheme, setSystemTheme] = useState<'abyssal-aurora' | 'glacier'>(readSystemTheme);
+  const resolvedTheme: ResolvedTheme = preference === 'system' ? systemTheme : preference;
 
   useEffect(() => {
     cleanupLegacyPaletteStorage();
@@ -48,7 +64,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = (event: MediaQueryListEvent) =>
-      setSystemTheme(event.matches ? 'dark' : 'light');
+      setSystemTheme(event.matches ? 'abyssal-aurora' : 'glacier');
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
   }, []);
@@ -57,7 +73,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
     delete root.dataset.palette;
-    root.style.colorScheme = resolvedTheme;
+    root.style.colorScheme = colorSchemes[resolvedTheme];
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', groundCanvas[resolvedTheme]);

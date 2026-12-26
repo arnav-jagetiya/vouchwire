@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "Vouchwire",
+  "defaultTheme": "solar-ember",
+  "themesSupported": ["solar-ember", "abyssal-aurora", "glacier"],
+  "pages": [
+    {
+      "route": "/",
+      "page": "LandingPage",
+      "order": 0,
+      "status": "Approved (Pre-existing)",
+      "assets": [
+        {
+          "theme": "abyssal-aurora",
+          "viewport": "1440x900",
+          "revision": "R3",
+          "file": "docs/design/references/landing/landing_abyssal_aurora_desktop_r3.jpg",
+          "artifact": "vouchwire_landing_abyssal_aurora_r3_1798195308783.jpg",
+          "status": "Approved"
+        },
+        {
+          "theme": "glacier",
+          "viewport": "1440x900",
+          "revision": "R2",
+          "file": "docs/design/references/landing/landing_glacier_desktop_r2.jpg",
+          "artifact": "vouchwire_landing_glacier_r2_1798196073232.jpg",
+          "status": "Approved"
+        },
+        {
+          "theme": "solar-ember",
+          "viewport": "1440x900",
+          "revision": "R1",
+          "file": "docs/design/references/landing/landing_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_landing_solar_ember_r1_1798196387040.jpg",
+          "status": "Approved"
+        },
+        {
+          "theme": "solar-ember",
+          "viewport": "375x812",
+          "revision": "R1",
+          "file": "docs/design/references/landing/landing_solar_ember_mobile_r1.jpg",
+          "artifact": "vouchwire_landing_mobile_solar_ember_r1_1798197212471.jpg",
+          "status": "Approved"
+        }
+      ],
+      "notes": "Canonical Landing Page references. Prototype Iteration 9 runs isolated at /proto/conduit-3d."
+    },
+    {
+      "route": "/login, /register",
+      "page": "AuthPage",
+      "order": 0,
+      "status": "Accepted candidate (R2)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "1440x900",
+          "revision": "R2",
+          "file": "docs/design/references/auth/auth_solar_ember_desktop_r2.jpg",
+          "artifact": "auth_solar_ember_desktop_r2_1798263806855.jpg",
+          "status": "Accepted candidate"
+        },
+        {
+          "theme": "solar-ember",
+          "viewport": "1440x900",
+          "revision": "R1",
+          "file": "docs/design/references/auth/auth_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_auth_solar_ember_r1_1798197267147.jpg",
+          "status": "Superseded by R2"
+        }
+      ],
+      "notes": "R2 accepted: softened background conduits into volcanic bronze atmosphere and added copper-bronze hairline + specular top edge to smoked-glass sign-in card."
+    },
+    {
+      "route": "/console (alias /overview)",
+      "page": "OverviewPage",
+      "order": 1,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/console/console_solar_ember_desktop_r1.jpg",
+          "artifact": "console_solar_ember_desktop_r1_1798217960567.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "AppShell rail, workspace selector, 24h Hourly Delivery Buckets, Deliveries Requiring Attention, Reliability Explorer, and onboarding strip."
+    },
+    {
+      "route": "/workspaces",
+      "page": "WorkspacesPage",
+      "order": 2,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/workspaces/workspaces_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_workspaces_solar_ember_1798218038097.jpg",
+          "status": "Needs refinement (R2 blocked by HTTP 503)"
+        }
+      ],
+      "notes": "R2 generation hit HTTP 503 UNAVAILABLE (gemini-nano-banana-3 capacity). R1 layout and RBAC-scoped cards + Create Workspace form remain usable; omit 'pzoduction' brand subtext and extra top-right toolbar in implementation."
+    },
+    {
+      "route": "/workspaces/:workspaceId",
+      "page": "WorkspacePage",
+      "order": 3,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/workspace-detail/workspace_detail_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_workspace_detail_solar_ember_1798218111029.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "Includes Applications list, Create Application form, Workspace Members & RBAC, and Grant Member Access."
+    },
+    {
+      "route": "/workspaces/:workspaceId/applications/:applicationId",
+      "page": "ApplicationPage",
+      "order": 4,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R2",
+          "file": "docs/design/references/application-console/application_console_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_application_console_solar_ember_v2_1798218201828.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "Includes Endpoints & Secrets, SSRF-verified TLS badge, dual-active Secret Overlap Timeline, and LAST_ACTIVE_SECRET lock notice."
+    },
+    {
+      "route": "/inspector",
+      "page": "InspectorPage",
+      "order": 5,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R2",
+          "file": "docs/design/references/inspector/inspector_solar_ember_desktop_r2.jpg",
+          "artifact": "inspector_solar_ember_desktop_r2_1798263730195.jpg",
+          "status": "Accepted candidate (with minor micro-glyph notes)"
+        },
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/inspector/inspector_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_inspector_solar_ember_1798218272627.jpg",
+          "status": "Superseded by R2"
+        }
+      ],
+      "notes": "R2 removed extra 'Export Logs' button, fixed LATE_SEND badge, and shortened Worker B bar to ~60s. Micro-glyphs ('JPM', 'osd', 'customez') to be rendered accurately from real DTOs in code."
+    },
+    {
+      "route": "/settings",
+      "page": "SettingsPage",
+      "order": 6,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/settings/settings_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_settings_solar_ember_1798218345434.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "4-card Appearance & Theme selector (Solar Ember default, Abyssal Aurora, Glacier, System) + Session & Account panel."
+    },
+    {
+      "route": "/playground",
+      "page": "PlaygroundPage",
+      "order": 7,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/playground/playground_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_playground_solar_ember_png_1798218416250.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "Client-side simulation disclosure, 5 scenarios, stepwise controls, and live WebCrypto HMAC-SHA256 signer."
+    },
+    {
+      "route": "/docs, /docs/:slug",
+      "page": "DocsPage",
+      "order": 8,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/docs/docs_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_docs_solar_ember_1798218640970.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "Guide filter input, left guide index, and editorial HMAC-SHA256 verification pane with CodeFrame."
+    },
+    {
+      "route": "/evidence",
+      "page": "EvidencePage",
+      "order": 9,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/evidence/evidence_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_evidence_solar_ember_16x9_1798218520946.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "Commit-pinned provenance header, category filters, 3 KPIs, and PASS evidence cards."
+    },
+    {
+      "route": "/architecture",
+      "page": "ArchitecturePage",
+      "order": 10,
+      "tool": "image-generator (Nano Banana)",
+      "assets": [
+        {
+          "theme": "solar-ember",
+          "viewport": "16:9 desktop",
+          "revision": "R1",
+          "file": "docs/design/references/architecture/architecture_solar_ember_desktop_r1.jpg",
+          "artifact": "vouchwire_architecture_solar_ember_1798218577711.jpg",
+          "status": "Accepted candidate"
+        }
+      ],
+      "notes": "System Topology & Execution Conduit diagram + 3 core invariant cards."
+    },
+    {
+      "route": "*",
+      "page": "NotFoundPage",
+      "order": 11,
+      "status": "Deferred (Low priority)",
+      "assets": [],
+      "notes": "Uses standard PublicLayout/AppShell error surface; no separate Nano Banana reference required."
+    }
+  ]
+}

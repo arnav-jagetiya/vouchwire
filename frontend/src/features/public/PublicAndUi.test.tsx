@@ -173,11 +173,11 @@ describe('UI primitives and public routes', () => {
       screen.getAllByRole('link', { name: /Open Live Playground/i }).length,
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/WebCrypto Standard Webhooks signatures/i)).toBeInTheDocument();
-    expect(screen.getByText('POSTURE · NOT_DEPLOYED')).toBeInTheDocument();
-    expect(screen.getByText('VERIFICATION · COMMIT-PINNED')).toBeInTheDocument();
-    expect(screen.getByText('GUARANTEE · AT-LEAST-ONCE')).toBeInTheDocument();
+    expect(screen.getByText('SIGNING · STANDARD WEBHOOKS')).toBeInTheDocument();
+    expect(screen.getByText('EGRESS · PRE-SOCKET GUARDRAILS')).toBeInTheDocument();
+    expect(screen.getByText('LINEAGE · AT-LEAST-ONCE & REPLAY')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Deliver with proof, not guesswork.' }),
+      screen.getByRole('heading', { level: 2, name: 'Built for accountable event delivery.' }),
     ).toBeInTheDocument();
 
     expect(fetchSpy).not.toHaveBeenCalled();

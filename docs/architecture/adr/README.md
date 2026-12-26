@@ -17,5 +17,6 @@ ADRs follow Engineering Playbook v1.1.0 module 07 and its canonical Architecture
 | [ADR-0011](ADR-0011-signalline-shell-and-surveyor-tokens.md) | Superseded by [ADR-0012](ADR-0012-abyssal-observatory-tokens-and-shell.md) | SignalLine unified horizontal `SignalShell`, consolidated Surveyor Linen / Night Chart tokens with legacy `vouchwire-palette` migration, and responsive `ContextualActionDrawer`. |
 | [ADR-0012](ADR-0012-abyssal-observatory-tokens-and-shell.md) | Accepted | Abyssal Observatory visual identity, neutral Obsidian Dark / Porcelain White two-layer tokens, and refined shared operational/public chrome. |
 | [ADR-0013](ADR-0013-payload-retention-and-dual-artifact-recovery.md) | Accepted | Opt-in 90-day bounded payload retention purge (`V14`) and dual-artifact PostgreSQL + `EncryptionKeyRing` recovery (`RPO <= 24h`, `RTO < 1h`). |
+| [ADR-0014](ADR-0014-three-theme-abyssal-glacier-ember.md) | Accepted | Three-theme design system (`Abyssal Aurora`, `Glacier`, `Solar Ember`) on canonical `data-theme`, superseding only `ADR-0012` two-ground color tokens. |
 
 Each ADR records its tier, owner/reviewer status, context, decision, at least two realistic alternatives, positive and negative consequences, evidence/provenance, and concrete revisit triggers. Independent implementation/design review remains explicitly pending where it has not occurred.

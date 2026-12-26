@@ -2672,26 +2672,17 @@
 
 /* Section 4: Purposeful Polarity Inversion */
 .r06-polarity-band {
-  --pol-bg: var(--porcelain-50);
-  --pol-fg: var(--porcelain-ink-950);
-  --pol-muted: var(--porcelain-ink-700);
-  --pol-rule: rgb(17 18 22 / 0.18);
-  --pol-success: var(--emerald-700);
-  --pol-danger: var(--crimson-700);
+  --pol-bg: var(--bg-inverted);
+  --pol-fg: var(--text-on-inverted);
+  --pol-muted: var(--text-on-inverted-secondary);
+  --pol-rule: var(--border-inverted);
+  --pol-success: var(--status-success-on-inverted);
+  --pol-danger: var(--status-danger-on-inverted);
   background: var(--pol-bg);
   color: var(--pol-fg);
   padding: clamp(3rem, 6vw, 5rem) 1rem;
   border-top: 1px solid var(--hairline-rule);
   border-bottom: 1px solid var(--hairline-rule);
-}
-
-:root[data-theme='light'] .r06-polarity-band {
-  --pol-bg: var(--bg-inverted);
-  --pol-fg: var(--text-on-inverted);
-  --pol-muted: var(--text-on-inverted-secondary);
-  --pol-rule: rgb(245 243 238 / 0.18);
-  --pol-success: var(--status-success-on-inverted);
-  --pol-danger: var(--status-danger-on-inverted);
 }
 
 .r06-polarity-inner {
@@ -3060,4 +3051,707 @@
 .evidence-section .vw-viz-table-wrap,
 .evidence-split-grid .vw-viz-table-wrap {
   overflow-x: auto;
+}
+
+/* ==========================================================================
+   Vouchwire · Flagship Hero Stage, Optical Backdrop & Attested Conduit Banner
+   ========================================================================== */
+
+.vw-hero-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.vw-hero-stage > .r06-hero-space {
+  position: relative;
+  z-index: 1;
+}
+
+.vw-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.vw-hero-backdrop-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 28%;
+  opacity: 0.34;
+  transform: scale(1.02);
+}
+
+:root[data-theme='glacier'] .vw-hero-backdrop-img {
+  opacity: 0.24;
+}
+
+.vw-hero-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 18%, transparent 0%, var(--bg-canvas) 92%),
+    linear-gradient(180deg, transparent 0%, var(--bg-canvas) 94%);
+}
+
+.r06-hero-aside-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.r06-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.r06-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target-min);
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
+  font-size: var(--type-dense);
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--border-subtle);
+  transition:
+    background-color 140ms var(--ease-instrument),
+    border-color 140ms var(--ease-instrument),
+    transform 140ms var(--ease-instrument);
+}
+
+.r06-hero-cta--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.r06-hero-cta--primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.r06-hero-cta--secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.r06-hero-cta--secondary:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 820px) {
+  .r06-hero-aside-col {
+    align-items: flex-start;
+  }
+
+  .r06-hero-aside {
+    text-align: left;
+  }
+
+  .r06-hero-actions {
+    justify-content: flex-start;
+  }
+}
+
+.vw-conduit-banner {
+  border: 1px solid var(--hairline-rule);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 12px 16px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.vw-conduit--succeeded {
+  border-color: color-mix(in srgb, var(--status-success) 42%, var(--hairline-rule));
+}
+
+.vw-conduit--danger {
+  border-color: color-mix(in srgb, var(--status-danger) 42%, var(--hairline-rule));
+}
+
+.vw-conduit--warning {
+  border-color: color-mix(in srgb, var(--status-warning) 42%, var(--hairline-rule));
+}
+
+.vw-conduit-svg {
+  width: 100%;
+  height: 36px;
+  display: block;
+}
+
+@keyframes vwConduitTravel {
+  from {
+    stroke-dashoffset: 64;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.vw-conduit-pulse {
+  stroke-dasharray: 18 14;
+  animation: vwConduitTravel 2.4s linear infinite;
+}
+
+.vw-conduit-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vw-conduit-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vw-conduit-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+
+.vw-conduit-detail {
+  font-size: var(--type-dense);
+  color: var(--text-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .vw-conduit-svg {
+    display: none;
+  }
+
+  .vw-conduit-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .vw-conduit-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-conduit-pulse {
+    animation: none;
+    stroke-dasharray: none;
+  }
+
+  .r06-hero-cta {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Vouchwire · Approved Attested Observatory Landing Stage (3-Theme)
+   ========================================================================== */
+
+:root[data-theme='solar-ember'] .vw-hero-stage {
+  background:
+    radial-gradient(ellipse 68% 58% at 72% 32%, rgb(180 72 34 / 0.22), transparent 70%),
+    radial-gradient(ellipse 52% 48% at 24% 72%, rgb(120 34 40 / 0.16), transparent 72%),
+    var(--bg-canvas);
+}
+
+:root[data-theme='abyssal-aurora'] .vw-hero-stage {
+  background:
+    radial-gradient(ellipse 68% 58% at 72% 32%, rgb(56 189 248 / 0.16), transparent 68%),
+    radial-gradient(ellipse 54% 48% at 32% 48%, rgb(79 70 229 / 0.18), transparent 72%),
+    var(--bg-canvas);
+}
+
+:root[data-theme='glacier'] .vw-hero-stage {
+  background:
+    radial-gradient(ellipse 70% 56% at 72% 30%, rgb(14 116 144 / 0.12), transparent 68%),
+    radial-gradient(ellipse 52% 46% at 48% 62%, rgb(99 102 241 / 0.08), transparent 72%),
+    var(--bg-canvas);
+}
+
+.vw-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
+  gap: clamp(1.75rem, 3.5vw, 3rem);
+  align-items: start;
+  min-width: 0;
+}
+
+.vw-hero-editorial {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(1rem, 2vw, 1.35rem);
+  padding-top: clamp(0.75rem, 2.8vh, 2.25rem);
+  min-width: 0;
+}
+
+.vw-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.vw-hero-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.vw-hero-editorial .r06-h1-lead {
+  max-width: 14ch;
+  font-size: clamp(2.1rem, 4.1vw, 3.55rem);
+  margin: 0;
+}
+
+.vw-hero-editorial .r06-hero-aside {
+  text-align: left;
+  max-width: 44ch;
+  margin: 0;
+}
+
+.vw-hero-editorial .r06-hero-actions {
+  justify-content: flex-start;
+}
+
+.vw-hero-rail-wrap {
+  width: 100%;
+  min-width: 0;
+  margin-top: var(--space-2);
+}
+
+.vw-hero-observatory {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+}
+
+.vw-conduit-sculpture {
+  position: relative;
+  width: min(350px, 84vw);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  margin-bottom: -26px;
+  z-index: 1;
+  perspective: 920px;
+}
+
+.vw-conduit-aura {
+  position: absolute;
+  inset: 14%;
+  border-radius: 999px;
+  filter: blur(38px);
+  opacity: 0.56;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--brand-conduit-start), transparent 72%);
+  animation: vwAuraBreathe 9s ease-in-out infinite;
+}
+
+.vw-conduit-aura--secondary {
+  inset: 22% 10% 10% 22%;
+  opacity: 0.34;
+  background: radial-gradient(circle, var(--brand-conduit-end), transparent 70%);
+  animation-delay: -4.5s;
+}
+
+.vw-conduit-3d-wrap {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--vw-py, 0) * -8deg)) rotateY(calc(var(--vw-px, 0) * 10deg));
+  transition: transform 220ms var(--ease-instrument);
+}
+
+.vw-conduit-sculpture-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.vw-conduit-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vw-proto-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vw-proto-conduit-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+}
+
+.vw-proto-3d-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.vw-proto-crystal-spacer {
+  height: 360px;
+  pointer-events: none;
+}
+
+.vw-proto-panels {
+  position: relative;
+  z-index: 2;
+}
+
+.vw-proto-event-card,
+.vw-proto-lineage-card {
+  position: relative;
+  overflow: visible;
+}
+
+.vw-proto-port-socket {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 0 10px var(--accent);
+  pointer-events: none;
+}
+
+.vw-proto-port-socket--succeeded {
+  background: var(--status-succeeded, #34d399);
+  box-shadow: 0 0 10px var(--status-succeeded, #34d399);
+}
+
+.vw-proto-port-socket--warning {
+  background: var(--status-warning, #fbbf24);
+  box-shadow: 0 0 10px var(--status-warning, #fbbf24);
+}
+
+.vw-proto-port-socket--danger {
+  background: var(--status-danger, #f87171);
+  box-shadow: 0 0 10px var(--status-danger, #f87171);
+}
+
+.vw-proto-port-socket--replay {
+  background: var(--accent, #38bdf8);
+  box-shadow: 0 0 10px var(--accent, #38bdf8);
+}
+
+.vw-lineage-track {
+  stroke: var(--border-subtle);
+  stroke-width: 1.5;
+}
+
+.vw-lineage-dot {
+  fill: var(--bg-surface);
+  stroke: var(--border-interactive);
+  stroke-width: 1.5;
+  transition:
+    fill 220ms var(--ease-instrument),
+    stroke 220ms var(--ease-instrument);
+}
+
+.vw-lineage-dot--active {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.vw-lineage-dot--succeeded {
+  fill: var(--status-succeeded, #34d399);
+  stroke: var(--status-succeeded, #34d399);
+}
+
+.vw-lineage-dot--warning {
+  fill: var(--status-warning, #fbbf24);
+  stroke: var(--status-warning, #fbbf24);
+}
+
+.vw-lineage-dot--danger {
+  fill: var(--status-danger, #f87171);
+  stroke: var(--status-danger, #f87171);
+}
+
+.vw-lineage-dot--replay {
+  fill: var(--accent, #38bdf8);
+  stroke: var(--accent, #38bdf8);
+}
+
+.vw-lineage-wrap {
+  min-width: 0;
+  position: relative;
+  margin-top: 16px;
+}
+
+@media (max-width: 1024px) {
+  .vw-lineage-wrap {
+    margin-top: 0;
+  }
+}
+
+.vw-proto-event-card {
+  display: block;
+  padding: 14px 16px;
+}
+
+.vw-hero-stage .vw-proto-grid {
+  align-items: start;
+}
+
+@media (max-width: 680px) {
+  .vw-proto-crystal-spacer {
+    height: 300px;
+  }
+
+  .vw-proto-port-socket--lineage {
+    left: 85%;
+  }
+
+  .vw-proto-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .vw-proto-controls .r06-ala-btn {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+    justify-content: flex-start;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.vw-sculpture-paths {
+  pointer-events: none;
+}
+
+.vw-octahedron-rear {
+  transform-origin: 210px 164px;
+  animation: vwCrystalFloat 10s ease-in-out infinite;
+}
+
+.vw-octahedron-body {
+  transform-origin: 210px 164px;
+  filter: drop-shadow(0 20px 30px rgb(0 0 0 / 0.32));
+  animation: vwCrystalFloat 10s ease-in-out infinite;
+}
+
+.vw-optical-motes {
+  pointer-events: none;
+}
+
+.vw-optical-mote {
+  opacity: 0.45;
+  animation: vwMoteDrift 7.5s ease-in-out infinite;
+}
+
+.vw-conduit-pulse--delayed {
+  animation-delay: -1.2s;
+}
+
+@keyframes vwCrystalFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes vwAuraBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.52;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.68;
+  }
+}
+
+@keyframes vwMoteDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+    opacity: 0.72;
+  }
+}
+
+.vw-floating-panels {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.92fr);
+  gap: 14px;
+  align-items: start;
+  transform: translate3d(calc(var(--vw-px, 0) * -6px), calc(var(--vw-py, 0) * -4px), 0);
+  transition: transform 240ms var(--ease-instrument);
+}
+
+.vw-floating-primary {
+  min-width: 0;
+  position: relative;
+}
+
+.vw-floating-panels .r06-folio-band {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.vw-floating-panels .r06-folio-frame,
+.vw-lineage-panel {
+  border: 1px solid
+    color-mix(in srgb, var(--border-interactive) 68%, var(--brand-conduit-start) 32%);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    var(--shadow-panel),
+    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 12%, transparent);
+  transition:
+    border-color 220ms var(--ease-instrument),
+    box-shadow 220ms var(--ease-instrument);
+}
+
+:root[data-theme='glacier'] .vw-floating-panels .r06-folio-frame,
+:root[data-theme='glacier'] .vw-lineage-panel {
+  background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  border-color: color-mix(in srgb, var(--border-subtle) 60%, var(--accent) 40%);
+  box-shadow:
+    var(--shadow-panel),
+    inset 0 1px 0 rgb(255 255 255 / 0.85);
+}
+
+.vw-lineage-panel {
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vw-lineage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vw-lineage-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-dense);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vw-lineage-badge {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.vw-lineage-summary {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.vw-lineage-graph {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.vw-lineage-foot {
+  font-size: 0.7rem;
+  color: var(--text-faint);
+}
+
+@media (max-width: 1024px) {
+  .vw-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .vw-conduit-sculpture {
+    width: min(280px, 72vw);
+    margin-bottom: -18px;
+  }
+}
+
+@media (max-width: 680px) {
+  .vw-floating-panels {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-conduit-aura,
+  .vw-octahedron-rear,
+  .vw-octahedron-body,
+  .vw-optical-mote,
+  .vw-conduit-pulse {
+    animation: none;
+  }
+
+  .vw-conduit-aura {
+    filter: blur(28px);
+  }
+
+  .vw-conduit-3d-wrap,
+  .vw-floating-panels,
+  .vw-floating-panels .r06-folio-frame,
+  .vw-lineage-panel {
+    transform: none;
+    transition: none;
+  }
 }

@@ -9,14 +9,23 @@
     storedTheme = null;
   }
   const preference =
-    storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
+    storedTheme === 'abyssal-aurora' ||
+    storedTheme === 'glacier' ||
+    storedTheme === 'solar-ember' ||
+    storedTheme === 'system'
       ? storedTheme
-      : 'system';
+      : storedTheme === 'dark'
+        ? 'abyssal-aurora'
+        : storedTheme === 'light'
+          ? 'glacier'
+          : 'solar-ember';
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const resolved = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
-  const canvas = resolved === 'dark' ? '#0D0E11' : '#F5F3EE';
+  const resolved =
+    preference === 'system' ? (systemDark ? 'abyssal-aurora' : 'glacier') : preference;
+  const canvas =
+    resolved === 'glacier' ? '#F4F7FA' : resolved === 'solar-ember' ? '#110D0B' : '#070B12';
   root.dataset.theme = resolved;
   delete root.dataset.palette;
-  root.style.colorScheme = resolved;
+  root.style.colorScheme = resolved === 'glacier' ? 'light' : 'dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
 })();

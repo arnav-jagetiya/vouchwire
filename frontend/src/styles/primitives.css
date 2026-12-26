@@ -147,11 +147,329 @@
 }
 
 .vw-surface--instrument {
-  background: var(--bg-instrument);
+  background: color-mix(in srgb, var(--bg-instrument) 86%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    var(--shadow-panel, 0 12px 32px rgb(0 0 0 / 0.24)),
+    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+
+:root[data-theme='glacier'] .vw-surface--instrument {
+  background: color-mix(in srgb, var(--bg-instrument) 92%, transparent);
+  box-shadow:
+    var(--shadow-panel, 0 12px 28px rgb(15 23 42 / 0.06)),
+    inset 0 1px 0 rgb(255 255 255 / 0.85);
 }
 
 .vw-surface--ledger {
-  background: var(--bg-ledger);
+  background: color-mix(in srgb, var(--bg-ledger) 90%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.panel {
+  backdrop-filter: blur(12px);
+  box-shadow:
+    var(--shadow-panel, 0 12px 32px rgb(0 0 0 / 0.2)),
+    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+:root[data-theme='glacier'] .panel {
+  box-shadow:
+    var(--shadow-panel, 0 12px 28px rgb(15 23 42 / 0.05)),
+    inset 0 1px 0 rgb(255 255 255 / 0.82);
+}
+
+.vw-settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.vw-settings-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .vw-settings-theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .vw-settings-theme-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vw-settings-theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-settings-theme-card:hover,
+.vw-settings-theme-card--active {
+  border-color: var(--accent);
+}
+
+.vw-settings-theme-swatch {
+  width: 100%;
+  height: 44px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+}
+
+.vw-settings-theme-swatch--solar-ember {
+  background: linear-gradient(135deg, #110d0b 0%, #2c1914 60%, #e59852 100%);
+}
+
+.vw-settings-theme-swatch--abyssal-aurora {
+  background: linear-gradient(135deg, #070b12 0%, #192448 58%, #34d399 100%);
+}
+
+.vw-settings-theme-swatch--glacier {
+  background: linear-gradient(135deg, #f4f7fa 0%, #dcebf7 62%, #38bdf8 100%);
+}
+
+.vw-settings-theme-swatch--system {
+  background: linear-gradient(135deg, #110d0b 0%, #110d0b 49%, #f4f7fa 51%, #f4f7fa 100%);
+}
+
+.vw-settings-theme-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-dense);
+}
+
+.vw-settings-theme-desc {
+  font-size: var(--type-small);
+  color: var(--text-secondary);
+}
+
+.vw-settings-account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.vw-settings-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.vw-settings-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border-interactive);
+  background: var(--bg-inset);
+  color: var(--accent);
+  font-size: var(--type-dense);
+  font-weight: 700;
+}
+
+.vw-settings-name {
+  margin: 0 0 4px;
+}
+
+/* Live Event Constellation (/console) */
+.vw-constellation-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.vw-constellation-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vw-constellation-updated {
+  font-size: var(--type-small);
+}
+
+.vw-constellation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .vw-constellation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vw-constellation-visual {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.vw-constellation-stage {
+  position: relative;
+  height: 240px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.vw-constellation-stage .vw-conduit-sculpture {
+  width: 210px;
+  height: 210px;
+  margin-bottom: 0;
+}
+
+.vw-constellation-selected {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.vw-constellation-selected-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.vw-constellation-event {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.vw-constellation-stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.vw-constellation-stage-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--type-small);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vw-constellation-stage-row:last-child {
+  border-bottom: 0;
+}
+
+.vw-constellation-stage-row--unavailable {
+  color: var(--text-faint);
+}
+
+.vw-constellation-stage-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vw-constellation-stage-row--unavailable .vw-constellation-stage-label {
+  color: var(--text-secondary);
+}
+
+.vw-constellation-stage-detail {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.vw-constellation-stage-meta {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .vw-constellation-stage-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.vw-constellation-feed {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.vw-constellation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.vw-constellation-item {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-micro) var(--ease-instrument);
+}
+
+.vw-constellation-item:hover,
+.vw-constellation-item--active {
+  border-color: var(--accent);
+}
+
+.vw-constellation-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.vw-constellation-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 
 .vw-surface--inset {

@@ -11,8 +11,9 @@ function ThemeProbe() {
     <>
       <output data-testid="preference">{preference}</output>
       <output data-testid="resolved">{resolvedTheme}</output>
-      <button onClick={() => setPreference('light')}>Light</button>
-      <button onClick={() => setPreference('dark')}>Dark</button>
+      <button onClick={() => setPreference('glacier')}>Glacier</button>
+      <button onClick={() => setPreference('abyssal-aurora')}>Abyssal</button>
+      <button onClick={() => setPreference('solar-ember')}>Ember</button>
       <button onClick={() => setPreference('system')}>System</button>
     </>
   );
@@ -29,32 +30,38 @@ function ensureThemeColorMeta() {
 }
 
 describe('ThemeProvider', () => {
-  it('defaults to System and applies the resolved Porcelain White light ground', () => {
+  it('defaults to Solar Ember regardless of OS color scheme when no preference is stored', () => {
     const meta = ensureThemeColorMeta();
     renderWithTheme(<ThemeProbe />);
-    expect(screen.getByTestId('preference')).toHaveTextContent('system');
-    expect(screen.getByTestId('resolved')).toHaveTextContent('light');
-    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.getByTestId('preference')).toHaveTextContent('solar-ember');
+    expect(screen.getByTestId('resolved')).toHaveTextContent('solar-ember');
+    expect(document.documentElement.dataset.theme).toBe('solar-ember');
     expect(document.documentElement.dataset.palette).toBeUndefined();
-    expect(meta.getAttribute('content')).toBe('#F5F3EE');
+    expect(meta.getAttribute('content')).toBe('#110D0B');
   });
 
-  it('persists validated theme preferences across Charcoal Slate dark and Warm Alabaster light grounds', async () => {
+  it('persists validated theme preferences across Abyssal Aurora, Glacier, and Solar Ember', async () => {
     const meta = ensureThemeColorMeta();
     const user = userEvent.setup();
     renderWithTheme(<ThemeProbe />);
 
-    await user.click(screen.getByRole('button', { name: 'Dark' }));
-    expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
-    expect(window.localStorage.getItem('vouchwire-theme')).toBe('dark');
+    await user.click(screen.getByRole('button', { name: 'Abyssal' }));
+    expect(screen.getByTestId('resolved')).toHaveTextContent('abyssal-aurora');
+    expect(window.localStorage.getItem('vouchwire-theme')).toBe('abyssal-aurora');
     expect(document.documentElement.style.colorScheme).toBe('dark');
-    expect(meta.getAttribute('content')).toBe('#0D0E11');
+    expect(meta.getAttribute('content')).toBe('#070B12');
 
-    await user.click(screen.getByRole('button', { name: 'Light' }));
-    expect(screen.getByTestId('resolved')).toHaveTextContent('light');
-    expect(window.localStorage.getItem('vouchwire-theme')).toBe('light');
+    await user.click(screen.getByRole('button', { name: 'Glacier' }));
+    expect(screen.getByTestId('resolved')).toHaveTextContent('glacier');
+    expect(window.localStorage.getItem('vouchwire-theme')).toBe('glacier');
     expect(document.documentElement.style.colorScheme).toBe('light');
-    expect(meta.getAttribute('content')).toBe('#F5F3EE');
+    expect(meta.getAttribute('content')).toBe('#F4F7FA');
+
+    await user.click(screen.getByRole('button', { name: 'Ember' }));
+    expect(screen.getByTestId('resolved')).toHaveTextContent('solar-ember');
+    expect(window.localStorage.getItem('vouchwire-theme')).toBe('solar-ember');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(meta.getAttribute('content')).toBe('#110D0B');
   });
 
   it('follows system changes only while System is selected', async () => {
@@ -74,31 +81,32 @@ describe('ThemeProvider', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue(media as unknown as MediaQueryList);
     const user = userEvent.setup();
     renderWithTheme(<ThemeProbe />);
-    expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
+    await user.click(screen.getByRole('button', { name: 'System' }));
+    expect(screen.getByTestId('resolved')).toHaveTextContent('abyssal-aurora');
     act(() => listener?.({ matches: false } as MediaQueryListEvent));
-    expect(screen.getByTestId('resolved')).toHaveTextContent('light');
-    await user.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(screen.getByTestId('resolved')).toHaveTextContent('glacier');
+    await user.click(screen.getByRole('button', { name: 'Abyssal' }));
     act(() => listener?.({ matches: true } as MediaQueryListEvent));
-    expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
+    expect(screen.getByTestId('resolved')).toHaveTextContent('abyssal-aurora');
   });
 
-  it('recovers from invalid stored theme values and cleans legacy palette storage safely without losing theme', () => {
+  it('migrates legacy dark/light and cleans legacy palette storage safely without losing theme', () => {
     window.localStorage.setItem('vouchwire-theme', 'dark');
     window.localStorage.setItem('vouchwire-palette', 'glacier');
     document.documentElement.dataset.palette = 'glacier';
 
     renderWithTheme(<ThemeProbe />);
-    expect(screen.getByTestId('preference')).toHaveTextContent('dark');
-    expect(screen.getByTestId('resolved')).toHaveTextContent('dark');
+    expect(screen.getByTestId('preference')).toHaveTextContent('abyssal-aurora');
+    expect(screen.getByTestId('resolved')).toHaveTextContent('abyssal-aurora');
     expect(window.localStorage.getItem('vouchwire-theme')).toBe('dark');
     expect(window.localStorage.getItem('vouchwire-palette')).toBeNull();
     expect(document.documentElement.dataset.palette).toBeUndefined();
   });
 
-  it('recovers to System when stored theme is invalid', () => {
+  it('recovers to Solar Ember when stored theme is invalid', () => {
     window.localStorage.setItem('vouchwire-theme', 'unexpected');
     renderWithTheme(<ThemeProbe />);
-    expect(screen.getByTestId('preference')).toHaveTextContent('system');
+    expect(screen.getByTestId('preference')).toHaveTextContent('solar-ember');
   });
 });
 

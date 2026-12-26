@@ -6,6 +6,7 @@ import { useSession } from './features/session/session-context';
 import './styles/auth.css';
 
 const LandingPage = lazy(() => import('./features/public/LandingPage'));
+const Conduit3DPrototypePage = lazy(() => import('./features/public/Conduit3DPrototypePage'));
 const PlaygroundPage = lazy(() => import('./features/playground/PlaygroundPage'));
 const DocsPage = lazy(() => import('./features/docs/DocsPage'));
 const EvidencePage = lazy(() => import('./features/evidence/EvidencePage'));
@@ -64,13 +65,6 @@ function RouteFallback() {
 }
 
 function RootEntry() {
-  const { state } = useSession();
-  if (state.kind === 'loading') {
-    return <RouteFallback />;
-  }
-  if (state.kind === 'authenticated') {
-    return <Navigate to="/console" replace />;
-  }
   return <LandingPage />;
 }
 
@@ -168,6 +162,7 @@ export default function App() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<RootEntry />} />
+            <Route path="/proto/conduit-3d" element={<Conduit3DPrototypePage />} />
             <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/docs" element={<DocsPage />} />
             <Route path="/docs/:slug" element={<DocsPage />} />

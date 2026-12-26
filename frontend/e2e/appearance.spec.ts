@@ -1,11 +1,17 @@
 import { expect, test } from '@playwright/test';
 
 const grounds = [
-  { name: 'Charcoal Slate', theme: 'dark', canvas: '#0d0e11', rgb: 'rgb(13, 14, 17)' },
-  { name: 'Warm Alabaster', theme: 'light', canvas: '#f5f3ee', rgb: 'rgb(245, 243, 238)' },
+  {
+    name: 'Abyssal Aurora',
+    theme: 'abyssal-aurora',
+    canvas: '#070b12',
+    rgb: 'rgb(7, 11, 18)',
+  },
+  { name: 'Glacier', theme: 'glacier', canvas: '#f4f7fa', rgb: 'rgb(244, 247, 250)' },
+  { name: 'Solar Ember', theme: 'solar-ember', canvas: '#110d0b', rgb: 'rgb(17, 13, 11)' },
 ];
 
-test.describe('Abyssal Observatory consolidated appearance', () => {
+test.describe('Flagship three-theme appearance (ADR-0014)', () => {
   for (const ground of grounds) {
     test(`applies ${ground.name} (${ground.theme}) ground and migrates legacy palette cleanly`, async ({
       page,
