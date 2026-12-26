@@ -274,7 +274,7 @@ export default function DocsPage() {
             <p className="page-subtitle">{activeGuide.summary}</p>
           </header>
 
-          <OrthographicEgressChamber />
+          {activeGuide.slug === 'ssrf-egress' ? <OrthographicEgressChamber /> : null}
 
           {activeGuide.sections.map((section) => (
             <section key={section.id} id={section.id} aria-labelledby={`heading-${section.id}`}>

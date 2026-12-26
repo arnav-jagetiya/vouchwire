@@ -501,3 +501,26 @@ _(Batch C closed the code implementation portion of `NX-DEF-003` session activit
 | Frontend check, contrast & class audits | `npm.cmd --prefix frontend run check && node scripts/contrast-audit.mjs && node scripts/class-audit.mjs` | Windows 11; Node.js 24.16.0; npm 11.13.0 | Prettier, ESLint (`--max-warnings=0`), `tsc -b`, `21` Vitest files (`104` tests), `vite build`, `174` WCAG 2.2 AA contrast checks (all 3 themes), `757` CSS classes used (`1072` defined) | **PASS (`104/104` Vitest, `174/174` contrast, `0` missing classes; exit `0`)** | Current after final edit. |
 | Full Compose Playwright E2E & visual suite | `npx.cmd --prefix frontend playwright test --config frontend/playwright.config.ts --workers=1` + `node scripts/capture-visual-suite.mjs` | Windows 11; Docker Compose `compose.yaml` (`Nginx` + `api` + `delivery-worker` + `postgres`); Desktop Chrome + Mobile iPhone 13 WebKit | `6` specs (`accessibility`, `appearance`, `conduit-3d-proto`, `core-flow`, `operations-flow` incl. Constellation live event, `public-docs-playground`), `126` visual captures (`1440×900`, tablet, `375×812`) across all 3 themes | **PASS (`37 passed, 1 skipped`, `126` shots `0` overflow; exit `0`)** | Full 38-test suite ran cleanly prior to final 2-file copy edit (`HTTP_410_SCENARIO` & `Manage workspaces` CTA); targeted post-edit E2E (`accessibility`, `operations-flow`, `public-docs-playground`) passed (`19 passed, 1 intentional desktop skip`, exit `0`). |
 | Evidence manifest check | `node scripts/generate-evidence-manifest.mjs --check` | Windows 11; Node.js 24.16.0 | Schema v1, `V1`–`V14` migrations, `14` ADRs, provenance & `verification.md` reconciliation | **PASS (exit `0`)** | Local pre-commit dirty working tree. |
+
+---
+
+## M10–M14 Finalization Program Verification (2026-12-26)
+
+- **Status:** Executed locally against the uncommitted working tree atop `main` (`6237d0dc5eb350fa319cfc89f0a7e6d5e3e02865`). **Local verification only — hosted CI has NOT executed on uncommitted changes, and NO production go-live claim is made.**
+- **Scope:** `VW-AUD-001` (`compose.local-dispatch.yaml` + `compose.yaml` key-ring passthrough), `VW-AUD-002` (`AuthPage.tsx` accessible validation summary + focus lifecycle + `AuthPage.test.tsx`), `ObservatoryIsometricStage.tsx` deterministic cancellable state-machine animation, `DocsPage.tsx` scoped SSRF chamber, and real `Webhook.site` delivery verification (`f2f83cf2-47f8-44c5-b7e7-2c0aac162c08`, `SUCCEEDED`, `HTTP 200`, `1435 ms`).
+- **Second-Pass Acceptance Audit (disposable accounts only — NOT the Product Owner's personal account):**
+  - **Authenticated run (`my4locgk`, `27/27 PASS`, `0` page errors):** Used disposable accounts `sp_owner_my4locgk`, `sp_maint_my4locgk`, and `sp_viewer_my4locgk` against `http://127.0.0.1:5173`.
+    - **Browser UI interactions:** Registration, login, workspace create/rename, member add/role change/remove, app create/edit/disable/re-enable, API key issue/one-time reveal/revoke, endpoint create/one-time reveal/edit/Test Ping, Delivery Inspector lineage, Audit Log, Events tab, and Console Live Event Constellation.
+    - **Direct API requests:** Revoked/invalid API key rejection (`401`), secret rotate (`201`) & retire (`200`), subscription add/remove (`204`), Pause/Resume, wildcard `*`, `EP Delete` (`200`), event ingestion (`202`), idempotency (`200`, `duplicate=true`), payload conflict (`409`), `D0 -> D1` replay (`201`) & duplicate replay guard (`409`), cross-tenant `404`, and `VIEWER` `403`.
+    - **PostgreSQL assertions (`nexora.delivery`):** Verified `SUCCEEDED` (`200`) fan-out rows, `PENDING` (`attempt_count=6`, `503`), `FAILED` (`410`, `ENDPOINT_DISABLED_HTTP_410`), and `D0 -> D1` `replay_of_delivery_id` lineage.
+    - **External HTTP receiver confirmation:** Disposable `Webhook.site` `200`, `503`, and `410` receivers (`14` external `200` receipts confirmed).
+  - **Public Experience & Playground run (`21/21 PASS`, `0` page errors, `0` failed asset requests):** Browser UI verification across `/`, `/playground` (all 5 scenarios stepped to `data-terminal="true"`, reset, `prefers-reduced-motion: reduce`), all 5 `/docs/*` guides, browser back/forward, and `375px` mobile layout (`0` overflow).
+
+### Defect Register
+
+| ID | Issue | Status | Notes |
+| --- | --- | --- | --- |
+| `VW-AUD-001` | Compose worker dispatch and key-ring parity | **Resolved** | `compose.local-dispatch.yaml` + `compose.yaml` key-ring passthrough (`DELIVERY_WORKER_ENABLED=false` safe default preserved). |
+| `VW-AUD-002` | Authentication validation accessibility | **Automated fix resolved; manual acceptance pending** | `AuthPage.tsx` `role="alert"` summary + first-invalid-field focus + `AuthPage.test.tsx` (`4/4` passing); interactive screen-reader sign-off tracked under `VW-AUD-004`. |
+| `VW-AUD-003` | Exposed disposable demo signing secret | **Open** | Open until the disposable demo endpoint signing secret is rotated or the endpoint is recreated. |
+| `VW-AUD-004` | Manual screen-reader accessibility acceptance | **Open** | Interactive Windows Narrator/NVDA walkthrough (`GATE-MANUAL-AT`) remains open until Product Owner acceptance. |

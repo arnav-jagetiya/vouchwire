@@ -22,6 +22,9 @@ export function ObservatoryIsometricStage({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { resolvedTheme } = useTheme();
 
+  const ssrf = scenarioId === 'ssrf_block';
+  const isTerminal = visibleSteps >= Math.max(1, totalSteps);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -30,20 +33,23 @@ export function ObservatoryIsometricStage({
 
     const reduced = prefersReducedMotion();
     let rafId = 0;
-    let tick = 0;
+    let cancelled = false;
+    const startTime = performance.now();
+    const ANIM_DURATION_MS = 650;
+    const stepRatio = Math.min(1, Math.max(0.25, visibleSteps / Math.max(1, totalSteps)));
 
-    const draw = () => {
+    const draw = (animFrac: number) => {
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth || 760;
-      const h = canvas.clientHeight || 280;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      const ch = canvas.clientHeight || 280;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(ch * dpr)) {
         canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
+        canvas.height = Math.round(ch * dpr);
       }
 
       ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, ch);
 
       const cs = getComputedStyle(document.documentElement);
       const cyan = cs.getPropertyValue('--role-cyan').trim() || '#22D3EE';
@@ -54,14 +60,13 @@ export function ObservatoryIsometricStage({
       const elev = cs.getPropertyValue('--bg-surface').trim() || '#111722';
       const sec = cs.getPropertyValue('--bg-inset').trim() || '#171E29';
 
-      const ssrf = scenarioId === 'ssrf_block';
       const fenced = scenarioId === 'lease_reaper_late_send';
       const backoff = scenarioId === '429_503_backoff';
       const gone = scenarioId === 'http_410_disable';
 
       const pts = [0, 1, 2, 3, 4].map((i) => ({
         x: w * 0.12 + i * (w * 0.19),
-        y: h * 0.66 - i * (h * 0.09),
+        y: ch * 0.66 - i * (ch * 0.09),
       }));
       const end = ssrf ? 2 : 4;
 
@@ -180,44 +185,86 @@ export function ObservatoryIsometricStage({
         ctx.restore();
       });
 
-      const progressFrac = reduced
-        ? Math.min(1, visibleSteps / Math.max(1, totalSteps))
-        : (tick * 0.008) % 1;
-      const pr = progressFrac * end;
-      const seg = Math.min(end - 1, Math.floor(pr));
-      const frac = pr - seg;
-      const px = pts[seg]!.x + (pts[seg + 1]!.x - pts[seg]!.x) * frac;
-      const py = pts[seg]!.y + (pts[seg + 1]!.y - pts[seg]!.y) * frac;
-      ctx.fillStyle = ssrf ? crimson : backoff ? amber : emerald;
+      // Deterministic, scenario-synchronized signal marker (stops cleanly at target/terminal state)
+      const progressFrac = stepRatio * animFrac;
+      let px: number;
+      let py: number;
+      if (ssrf && progressFrac >= 0.95) {
+        px = pts[2]!.x + 38;
+        py = pts[2]!.y - 3;
+      } else {
+        const pr = progressFrac * end;
+        const seg = Math.min(end - 1, Math.floor(pr));
+        const frac = pr - seg;
+        px = pts[seg]!.x + (pts[seg + 1]!.x - pts[seg]!.x) * frac;
+        py =
+          backoff && seg === 2
+            ? pts[seg]!.y +
+              (pts[seg + 1]!.y - pts[seg]!.y) * frac +
+              Math.sin(frac * Math.PI * 6) * 18
+            : pts[seg]!.y + (pts[seg + 1]!.y - pts[seg]!.y) * frac;
+      }
+
+      const markerColor = ssrf || gone ? crimson : backoff ? amber : emerald;
+      ctx.fillStyle = markerColor;
       ctx.beginPath();
-      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
       ctx.fill();
+
+      // Terminal / settled state halo
+      if (animFrac >= 1) {
+        ctx.strokeStyle = markerColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px, py, 9.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       ctx.restore();
     };
 
-    const loop = () => {
-      if (!reduced) tick += 1;
-      draw();
-      if (!reduced) rafId = requestAnimationFrame(loop);
+    const tick = (now: number) => {
+      if (cancelled) return;
+      if (reduced || document.visibilityState === 'hidden') {
+        draw(1);
+        return;
+      }
+      const elapsed = Math.max(0, now - startTime);
+      const t = Math.min(1, elapsed / ANIM_DURATION_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+      draw(eased);
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
     };
 
-    draw();
-    if (!reduced) rafId = requestAnimationFrame(loop);
-    window.addEventListener('resize', draw);
+    if (reduced) {
+      draw(1);
+    } else {
+      draw(0.05);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const onResize = () => draw(1);
+    window.addEventListener('resize', onResize);
     return () => {
+      cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', draw);
+      window.removeEventListener('resize', onResize);
     };
-  }, [scenarioId, visibleSteps, totalSteps, resolvedTheme]);
+  }, [scenarioId, visibleSteps, totalSteps, resolvedTheme, ssrf]);
 
   return (
     <div className="wb-isometric-stage">
       <canvas
         ref={canvasRef}
         className="wb-isometric-canvas"
+        data-scenario={scenarioId}
+        data-terminal={isTerminal ? 'true' : 'false'}
         role="img"
-        aria-label={`Isometric 5-stage delivery visualization for ${scenarioId}`}
+        aria-label={`Isometric 5-stage delivery visualization for ${scenarioId} (${visibleSteps} of ${totalSteps} steps)`}
       />
     </div>
   );

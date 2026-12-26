@@ -17,9 +17,9 @@ Delivery is explicitly at-least-once. Vouchwire has never been deployed to produ
 - **Core (`backend/core`):** framework-independent security, Standard Webhooks signing, IANA SSRF IP/URL validation, and `BoundedNettyDnsResolver` shared cleanly across both JVM processes.
 - **API (`backend/api`):** Java 21, Spring Boot, Maven; modular monolith serving versioned `/api/v1` REST contracts, cursor-paginated operational views, and recovery operations.
 - **Delivery worker (`backend/delivery-worker`):** independently executable Java 21 Spring Boot process (`web-application-type: none`); `vouchwire.delivery.worker.enabled=false` by default and fails fast without `B0_SECRET_ENCRYPTION_KEY`.
-- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V13`) owns forward-only schema evolution (preserving the internal `nexora` PostgreSQL schema namespace and applied `V1`–`V9` checksums under `ADR-0008` Option A).
-- **Web (`frontend/`):** React, strict TypeScript, Vite, Reset 06 Charcoal Slate & Warm Alabaster semantic tokens (extending `ADR-0012`), WCAG 2.2 AA checked, unprivileged nginx container with CSP headers and `/api/v1` reverse proxying.
-- **Local environment:** Docker Compose (`compose.yaml`) orchestrates PostgreSQL, API, delivery worker, and frontend; an isolated local showcase (`compose.demo.yaml`, `demo/`) provisions a synthetic _Meridian Commerce Sandbox_ and isolated TLS mock receiver.
+- **Data:** PostgreSQL is the system of record and work coordinator; Flyway (`V1`–`V14`) owns forward-only schema evolution (preserving the internal `nexora` PostgreSQL schema namespace and applied `V1`–`V9` checksums under `ADR-0008` Option A).
+- **Web (`frontend/`):** React, strict TypeScript, Vite, three-theme design system (`Solar Ember` default, `Abyssal Aurora`, `Glacier`, `System` per `ADR-0014`), WCAG 2.2 AA checked, unprivileged nginx container with CSP headers and `/api/v1` reverse proxying.
+- **Local environment:** Docker Compose (`compose.yaml`) orchestrates PostgreSQL, API, delivery worker (disabled by default), and frontend; `compose.local-dispatch.yaml` opts in to live outbound webhook dispatch; an isolated local showcase (`compose.demo.yaml`, `demo/`) provisions a synthetic _Meridian Commerce Sandbox_ and isolated TLS mock receiver.
 
 Read the [architecture overview](docs/architecture/overview.md) and [accepted decisions](docs/architecture/adr/README.md) before changing boundaries.
 
@@ -31,6 +31,12 @@ Prerequisites: Docker with Compose v2. For host-based development, use Java 21, 
 cp .env.example .env
 # Set POSTGRES_PASSWORD in .env to a local-only value.
 docker compose --env-file .env up --build -d
+```
+
+To enable real outbound webhook delivery in local Compose (explicit opt-in; safe default keeps `DELIVERY_WORKER_ENABLED=false`), set `B0_SECRET_ENCRYPTION_KEY` in `.env` (32-byte base64 key) and add `compose.local-dispatch.yaml`:
+
+```bash
+docker compose --env-file .env -f compose.yaml -f compose.local-dispatch.yaml up --build -d
 ```
 
 The production frontend container serves the built SPA on <http://localhost:5173> with security headers and `/api/v1` proxying; the API also publishes directly on `${API_PORT}`. For the hot-reloading Vite dev server instead, add the `dev` profile: `docker compose --profile dev up --build -d` (dev server on port 5174).

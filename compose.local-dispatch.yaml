@@ -1,0 +1,13 @@
+# Explicit opt-in Compose override for live outbound webhook dispatch in local development.
+# Safe default in compose.yaml keeps DELIVERY_WORKER_ENABLED=false.
+# Usage:
+#   docker compose --env-file .env -f compose.yaml -f compose.local-dispatch.yaml up -d
+services:
+  api:
+    environment:
+      B0_SECRET_ENCRYPTION_KEY: ${B0_SECRET_ENCRYPTION_KEY:?Set B0_SECRET_ENCRYPTION_KEY in .env for local dispatch}
+
+  delivery-worker:
+    environment:
+      DELIVERY_WORKER_ENABLED: "true"
+      B0_SECRET_ENCRYPTION_KEY: ${B0_SECRET_ENCRYPTION_KEY:?Set B0_SECRET_ENCRYPTION_KEY in .env for local dispatch}

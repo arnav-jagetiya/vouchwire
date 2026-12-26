@@ -518,6 +518,26 @@
         { "label": "Visual Suite", "value": "126 captures / 0 overflow" }
       ],
       "qualifications": "Executed locally on uncommitted working tree atop 17bd3d03; manual Narrator/NVDA, external IPv6 egress, and off-site DR remain open/blocked."
+    },
+    {
+      "id": "m10-m14-finalization-verification",
+      "milestone": "M10–M14",
+      "title": "M10–M14 Defect Remediation, Playground Animation Fix & Real Webhook.site Delivery",
+      "category": "e2e",
+      "environment": "local",
+      "executionBaseCommit": "6237d0dc5eb350fa319cfc89f0a7e6d5e3e02865",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-26T15:10:00Z",
+      "executionEnvironment": "Windows 11; Docker Compose compose.yaml + compose.local-dispatch.yaml; Java 21; Node.js 24.16.0",
+      "command": "docker compose --env-file .env -f compose.yaml -f compose.local-dispatch.yaml up -d --no-deps delivery-worker && npm.cmd --prefix frontend run check",
+      "result": "PASS",
+      "sourceDocHeading": "M10–M14 Finalization Program Verification (2026-12-26)",
+      "metrics": [
+        { "label": "Real Webhook.site Delivery", "value": "SUCCEEDED (HTTP 200, 1435 ms, v1 sig)" },
+        { "label": "AuthPage A11y Tests", "value": "4 / 4 passed" },
+        { "label": "Second-Pass Acceptance (Disposable)", "value": "27/27 Auth + 21/21 Public PASS" }
+      ],
+      "qualifications": "Local verification on uncommitted working tree atop 6237d0d using disposable accounts (not PO personal account); VW-AUD-001 resolved, VW-AUD-002 automated fix resolved (manual pending), VW-AUD-003 (disposable demo secret rotation) & VW-AUD-004 (GATE-MANUAL-AT), plus GATE-EGRESS-FW and GATE-BACKUP-DRILL remain open/blocked."
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { ThemeSwitcher } from '../../components/ThemeSwitcher';
@@ -25,6 +25,33 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  const [errorTick, setErrorTick] = useState(0);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const displayNameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (errorTick === 0) return;
+    if (fieldErrors.username && usernameRef.current) {
+      usernameRef.current.focus();
+    } else if (fieldErrors.displayName && displayNameRef.current) {
+      displayNameRef.current.focus();
+    } else if (fieldErrors.password && passwordRef.current) {
+      passwordRef.current.focus();
+    } else if (banner && alertRef.current) {
+      alertRef.current.focus();
+    }
+  }, [errorTick, fieldErrors, banner]);
 
   if (state.kind === 'authenticated') {
     return <Navigate to="/console" replace />;
@@ -38,6 +65,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     if (mode === 'register' && !USERNAME_PATTERN.test(username)) {
       setBanner(null);
       setFieldErrors({ username: USERNAME_MESSAGE });
+      setErrorTick((t) => t + 1);
       return;
     }
     setBusy(true);
@@ -68,8 +96,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         } else if (Object.keys(mapped).length === 0) {
           setBanner(error.message || 'The request could not be completed.');
         }
+        setErrorTick((t) => t + 1);
       } else {
         setBanner('Vouchwire could not be reached. Please try again.');
+        setErrorTick((t) => t + 1);
       }
     } finally {
       setBusy(false);
@@ -110,9 +140,18 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               <p>Your session expired. Please sign in again.</p>
             </div>
           ) : null}
-          {banner ? (
-            <div className="vw-banner vw-banner--error" role="alert">
-              <p>{banner}</p>
+          {banner || Object.keys(fieldErrors).length > 0 ? (
+            <div
+              ref={alertRef}
+              tabIndex={-1}
+              className="vw-banner vw-banner--error"
+              role="alert"
+              aria-atomic="true"
+            >
+              <p>
+                {banner ??
+                  `Please fix ${Object.keys(fieldErrors).length} ${Object.keys(fieldErrors).length === 1 ? 'error' : 'errors'} below before continuing.`}
+              </p>
             </div>
           ) : null}
 
@@ -120,12 +159,16 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             <div className="vw-field">
               <label htmlFor="auth-username">Username</label>
               <input
+                ref={usernameRef}
                 id="auth-username"
                 name="username"
                 type="text"
                 autoComplete={isRegister ? 'username' : 'username'}
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  clearFieldError('username');
+                }}
                 pattern={isRegister ? '^[a-z0-9_]{3,32}$' : undefined}
                 aria-invalid={fieldErrors.username ? true : undefined}
                 aria-describedby={
@@ -154,12 +197,16 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               <div className="vw-field">
                 <label htmlFor="auth-display-name">Display name</label>
                 <input
+                  ref={displayNameRef}
                   id="auth-display-name"
                   name="displayName"
                   type="text"
                   autoComplete="nickname"
                   value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
+                  onChange={(event) => {
+                    setDisplayName(event.target.value);
+                    clearFieldError('displayName');
+                  }}
                   aria-invalid={fieldErrors.displayName ? true : undefined}
                   aria-describedby={fieldErrors.displayName ? 'auth-display-name-error' : undefined}
                 />
@@ -175,12 +222,16 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               <label htmlFor="auth-password">Password</label>
               <div className="vw-password-wrap">
                 <input
+                  ref={passwordRef}
                   id="auth-password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    clearFieldError('password');
+                  }}
                   aria-invalid={fieldErrors.password ? true : undefined}
                   aria-describedby={
                     [
