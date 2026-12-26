@@ -293,20 +293,24 @@ class PayloadRetentionIntegrationIT {
         insertEvent(workspaceId, appId, expiredAt.minusSeconds(10), expiredHorizon);
     insertDelivery(workspaceId, appId, terminalEvent, endpointId, "SUCCEEDED");
 
-    CountDownLatch startGate = new CountDownLatch(1);
+    CountDownLatch claimedInFlightGate = new CountDownLatch(1);
+    CountDownLatch retentionCompletedGate = new CountDownLatch(1);
     ExecutorService pool = Executors.newFixedThreadPool(2);
     try {
       Future<PayloadRetentionService.RetentionRunResult> retentionFuture =
           pool.submit(
               () -> {
-                startGate.await(5, TimeUnit.SECONDS);
-                return retentionService.purgeExpiredPayloads(90, 10);
+                assertThat(claimedInFlightGate.await(10, TimeUnit.SECONDS)).isTrue();
+                try {
+                  return retentionService.purgeExpiredPayloads(90, 10);
+                } finally {
+                  retentionCompletedGate.countDown();
+                }
               });
 
       Future<byte[]> workerFuture =
           pool.submit(
               () -> {
-                startGate.await(5, TimeUnit.SECONDS);
                 byte[] claimedPayload =
                     new TransactionTemplate(transactionManager)
                         .execute(
@@ -335,6 +339,10 @@ class PayloadRetentionIntegrationIT {
                                   activeEvent);
                             });
 
+                // Hold in-flight state until retention has executed its bounded pass
+                claimedInFlightGate.countDown();
+                assertThat(retentionCompletedGate.await(10, TimeUnit.SECONDS)).isTrue();
+
                 // Simulate outbound HTTP execution and finalization
                 new TransactionTemplate(transactionManager)
                     .executeWithoutResult(
@@ -354,19 +362,18 @@ class PayloadRetentionIntegrationIT {
                 return claimedPayload;
               });
 
-      startGate.countDown();
       PayloadRetentionService.RetentionRunResult retentionRes =
-          retentionFuture.get(10, TimeUnit.SECONDS);
-      byte[] workerPayload = workerFuture.get(10, TimeUnit.SECONDS);
+          retentionFuture.get(15, TimeUnit.SECONDS);
+      byte[] workerPayload = workerFuture.get(15, TimeUnit.SECONDS);
 
       assertThat(workerPayload).isNotNull();
       assertThat(workerPayload.length).isGreaterThan(0);
-      assertThat(retentionRes.purgedEvents()).isGreaterThanOrEqualTo(1);
+      assertThat(retentionRes.purgedEvents()).isEqualTo(1);
 
       // Once finalized SUCCEEDED, a subsequent retention run purges the now-terminal event
       PayloadRetentionService.RetentionRunResult followUp =
           retentionService.purgeExpiredPayloads(90, 10);
-      assertThat(followUp.purgedEvents()).isGreaterThanOrEqualTo(1);
+      assertThat(followUp.purgedEvents()).isEqualTo(1);
 
       Integer activeNowPurged =
           jdbc.queryForObject(
