@@ -65,7 +65,7 @@ export function ExecutionWaterfall({ delivery, attempts }: ExecutionWaterfallPro
       ? 'Event retry horizon elapsed before a worker claimed this delivery (terminalised without incrementing attempt_count).'
       : delivery.status === 'FAILED' && delivery.terminalReason
         ? `Delivery reached terminal state (${delivery.terminalReason}) before recording attempt history.`
-        : 'No worker claim records persisted yet. Waiting for an active delivery worker to acquire a SKIP LOCKED lease.';
+        : 'No worker claim recorded yet. Waiting for an available delivery worker to claim this delivery.';
 
   return (
     <VisualizationFrame

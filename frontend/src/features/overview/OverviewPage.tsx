@@ -24,6 +24,7 @@ import {
 } from '../../lib/api';
 import { SessionContext } from '../session/session-context';
 import { useReadiness } from '../../lib/useReadiness';
+import { LiveEventConstellation } from './LiveEventConstellation';
 import { ReliabilityExplorer } from './ReliabilityExplorer';
 
 export default function OverviewPage() {
@@ -132,14 +133,14 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow="WEBHOOK RELIABILITY / EVENT OPERATIONS"
         title="Clarity for every delivery"
-        description="Operational command view across workspace delivery outcomes, endpoint posture, and PostgreSQL-backed readiness."
+        description="Operational overview of workspace delivery outcomes, endpoint health, and API readiness."
         actions={
           <>
             <Link className="button button-primary" to="/inspector">
               Open the inspector <ArrowRight size={16} aria-hidden="true" />
             </Link>
-            <Link className="button button-quiet" to="/architecture">
-              View architecture <ArrowRight size={16} aria-hidden="true" />
+            <Link className="button button-quiet" to="/workspaces">
+              Manage workspaces <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </>
         }
@@ -189,7 +190,7 @@ export default function OverviewPage() {
             eyebrow="LIVE WORKSPACE TELEMETRY"
             title="Delivery Outcomes & Endpoint Posture"
             titleAs="h2"
-            description="Tenant-scoped delivery lifecycle counts and 24-hour UTC creation buckets backed by transactional PostgreSQL snapshots."
+            description="Workspace delivery lifecycle counts and 24-hour UTC activity buckets."
             actions={
               workspaces && workspaces.length > 1 ? (
                 <div className="audit-filter-group">
@@ -240,6 +241,48 @@ export default function OverviewPage() {
             </div>
           ) : (
             <div className="overview-metrics-stack">
+              {activeWorkspace &&
+              (activeWsApps.length === 0 ||
+                (summary && (summary.totalEndpoints === 0 || summary.eventsLast24h === 0))) ? (
+                <div className="overview-ws-empty" aria-label="Onboarding next step">
+                  <div>
+                    <strong>
+                      {activeWsApps.length === 0
+                        ? 'Next: Register your first application'
+                        : summary && summary.totalEndpoints === 0
+                          ? 'Next: Configure an HTTPS endpoint & API key'
+                          : 'Next: Send your first webhook & inspect delivery'}
+                    </strong>
+                    <p className="vw-note" style={{ marginTop: 4 }}>
+                      {activeWsApps.length === 0
+                        ? `Workspace ${activeWorkspace.name} is ready. Create an application to hold your endpoints and API keys.`
+                        : summary && summary.totalEndpoints === 0
+                          ? `Application ${activeWsApps[0]?.name ?? ''} is ready. Add an HTTPS endpoint, reveal its signing secret, and mint an API key.`
+                          : 'Use Test Ping or send an event with your API key, then trace attempts in Delivery Inspector.'}
+                    </p>
+                  </div>
+                  {activeWsRole !== 'VIEWER' ? (
+                    <Link
+                      className="button button-small button-outline"
+                      to={
+                        activeWsApps.length === 0
+                          ? `/workspaces/${activeWorkspace.id}`
+                          : summary && summary.totalEndpoints === 0
+                            ? `/workspaces/${activeWorkspace.id}/applications/${activeWsApps[0]?.id ?? ''}`
+                            : `/inspector?workspaceId=${activeWorkspace.id}`
+                      }
+                    >
+                      {activeWsApps.length === 0
+                        ? 'Create application'
+                        : summary && summary.totalEndpoints === 0
+                          ? 'Configure endpoint & key'
+                          : 'Open Delivery Inspector'}{' '}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
+
               {summary &&
               (summary.disabledSecurityEndpoints > 0 || summary.disabledHttp410Endpoints > 0) ? (
                 <div className="endpoint-disable-alert" role="status">
@@ -318,21 +361,20 @@ export default function OverviewPage() {
         >
           <div className="panel-heading">
             <div>
-              <TechnicalLabel tone="faint">PLATFORM HEALTH PROBE</TechnicalLabel>
+              <TechnicalLabel tone="faint">SERVICE READINESS</TechnicalLabel>
               <h2>API &amp; Database Readiness</h2>
             </div>
             <Database size={20} aria-hidden="true" />
           </div>
           <p className="panel-muted">
-            Direct response from <code>/actuator/health/readiness</code> covering the API process
-            and PostgreSQL connection only—independent of webhook endpoint reachability or worker
-            delivery throughput.
+            Live API and database readiness check—independent of customer webhook endpoint
+            reachability or delivery throughput.
           </p>
           {state.kind === 'loading' ? (
             <div className="readiness-state" role="status">
               <RefreshCw className="spin" size={20} aria-hidden="true" />
-              <strong>Checking the API boundary</strong>
-              <span>Waiting for a response from /actuator/health/readiness.</span>
+              <strong>Checking service readiness</strong>
+              <span>Waiting for API and database readiness response.</span>
             </div>
           ) : null}
           {state.kind === 'error' ? (
@@ -473,6 +515,14 @@ export default function OverviewPage() {
         </InstrumentSurface>
       ) : null}
 
+      {activeWorkspace ? (
+        <LiveEventConstellation
+          workspaceId={activeWorkspace.id}
+          workspaceName={activeWorkspace.name}
+          applications={activeWsApps}
+        />
+      ) : null}
+
       <InstrumentSurface
         as="section"
         tone="plane"
@@ -481,23 +531,23 @@ export default function OverviewPage() {
         className="overview-foundation-bar"
       >
         <div className="overview-foundation-copy">
-          <TechnicalLabel tone="faint">PLATFORM INVARIANTS</TechnicalLabel>
-          <h2 id="foundation-title">Every invariant stays inspectable.</h2>
+          <TechnicalLabel tone="faint">DELIVERY GUARANTEES</TechnicalLabel>
+          <h2 id="foundation-title">Built for accountable webhook delivery.</h2>
           <p className="panel-muted">
-            PostgreSQL outbox ingestion, fenced SKIP LOCKED worker leases, positive IANA DNS
-            pinning, and AES-GCM secret rotation overlap.
+            Transactional event ingestion, fenced worker leases, public-network SSRF protection, and
+            zero-downtime secret rotation.
           </p>
         </div>
         <div className="overview-foundation-actions">
           <Link className="button button-small button-outline" to="/evidence">
-            Evidence centre <ArrowRight size={14} aria-hidden="true" />
+            Engineering evidence <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <Link
             className="button button-small button-outline"
             to="/architecture"
-            aria-label="Read the architecture foundation"
+            aria-label="Read the system architecture"
           >
-            Architecture foundation <ArrowRight size={14} aria-hidden="true" />
+            System architecture <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
       </InstrumentSurface>

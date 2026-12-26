@@ -324,6 +324,21 @@ export default function DocsPage() {
           <Link to="/playground" className="text-link">
             Open Delivery Playground
           </Link>
+          <p className="page-eyebrow" style={{ marginTop: 18 }}>
+            Developer Resources
+          </p>
+          <ul className="docs-nav-list">
+            <li>
+              <Link to="/architecture" className="docs-toc-link">
+                System Architecture
+              </Link>
+            </li>
+            <li>
+              <Link to="/evidence" className="docs-toc-link">
+                Engineering Evidence
+              </Link>
+            </li>
+          </ul>
         </aside>
       </div>
     </PublicLayout>

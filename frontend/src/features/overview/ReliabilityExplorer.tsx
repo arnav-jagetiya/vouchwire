@@ -225,7 +225,7 @@ export function ReliabilityExplorer({ workspace, applications, role }: Reliabili
             </strong>
             <span className="vw-field-help">
               {role === 'OWNER'
-                ? 'Mint a one-time API key and dispatch a real webhook into PostgreSQL + worker.'
+                ? 'Mint a one-time API key and dispatch a live test webhook.'
                 : role === 'MAINTAINER'
                   ? 'Run Test Ping or send a webhook using an owner-issued bearer key.'
                   : 'Read-only access: inspect endpoints, events, and deliveries.'}
@@ -304,9 +304,9 @@ export function ReliabilityExplorer({ workspace, applications, role }: Reliabili
               <TechnicalLabel tone="faint">ISOLATED DEMO WORKSPACE BOUNDARY</TechnicalLabel>
               <h3>Forensic Scenarios &amp; Live Sandbox Triggers</h3>
               <p className="vw-field-help">
-                Discovered from live PostgreSQL records in <code>meridian-commerce-sandbox</code>{' '}
-                (zero fabricated outcomes). Historical seeded fixtures stay clearly separated from
-                newly ingested live events.
+                Loaded from recorded deliveries in <code>meridian-commerce-sandbox</code> (zero
+                fabricated outcomes). Historical seeded fixtures stay clearly separated from newly
+                ingested live events.
               </p>
             </div>
             <div className="explorer-badge-strip">

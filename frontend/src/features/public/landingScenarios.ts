@@ -48,10 +48,10 @@ export const LANDING_SCENARIOS: readonly LandingScenario[] = [
     outcomeLabel: '200 OK · 51 ms',
     tone: 'succeeded',
     summary:
-      'Accepted atomically in PostgreSQL, verified against positive IANA unicast rules, signed with Standard Webhooks HMAC-SHA256 headers, and delivered on the first attempt.',
+      'Accepted atomically, verified against public-network SSRF rules, signed with Standard Webhooks HMAC-SHA256 headers, and delivered on the first attempt.',
     meta: 'msg_01JFM99210 · 93.184.216.34 · Pinned TLS',
     workerOwnership:
-      'Claim #1 (claim_version=1) completed cleanly with 51 ms endpoint latency and zero response-body persistence (ADR-0006).',
+      'Claim #1 completed cleanly with 51 ms endpoint latency and zero response-body retention.',
     wireContractLines: [
       'webhook-id: msg_01JFM99210',
       'webhook-signature: v1,k9X2pQ...',
@@ -87,10 +87,10 @@ export const LANDING_SCENARIOS: readonly LandingScenario[] = [
       'Destination resolved to 169.254.169.254 (link-local). Connection was halted before any TCP socket opened and the endpoint was auto-disabled pending revalidation.',
     meta: 'msg_01JFMSSRF09 · 169.254.169.254 · Pre-socket halt',
     workerOwnership:
-      'Rejected during positive IANA IPv4/IPv6 check before connect(). Zero bytes sent; endpoint transitioned to REVALIDATION_REQUIRED.',
+      'Blocked by public-network SSRF check before opening a socket. Zero bytes sent; endpoint transitioned to REVALIDATION_REQUIRED.',
     wireContractLines: [
       'NO WIRE DISPATCH · 0 B TRANSMITTED',
-      'gate: IpAddressPolicy (169.254.169.254 rejected pre-socket)',
+      'gate: SSRF Policy (169.254.169.254 rejected pre-socket)',
     ],
   },
   {

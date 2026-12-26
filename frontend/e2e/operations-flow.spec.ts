@@ -119,6 +119,24 @@ test('operations: console lifecycle, secret reveal/rotation, event ingestion, in
   await expect(page.locator('.audit-list')).toContainText('endpoint.secret.rotated');
   await expect(page.locator('.audit-list')).toContainText('endpoint.secret.retired');
   await expect(page.locator('.audit-list')).toContainText('api_key.created');
+
+  // 6. Live Event Constellation on /console displays the real ingested delivery and links to Inspector
+  await page.goto('/console');
+  const constellation = page.getByRole('region', {
+    name: new RegExp(`Recent activity in Ops Workspace ${tag}`),
+  });
+  await expect(constellation).toBeVisible();
+  const deliveryButton = constellation
+    .getByRole('list', { name: 'Recent workspace deliveries' })
+    .getByRole('button', { name: /order\.created/i })
+    .first();
+  await expect(deliveryButton).toBeVisible({ timeout: 15_000 });
+  await deliveryButton.click();
+  await expect(constellation.getByText('DERIVED')).toBeVisible();
+  await expect(constellation).not.toContainText(`ord_${tag}`);
+  await constellation.getByRole('link', { name: /Open in Delivery Inspector/i }).click();
+  await expect(page).toHaveURL(/\/inspector\?workspaceId=.*&applicationId=.*&deliveryId=/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Delivery Inspector' })).toBeVisible();
 });
 
 test('operations: VIEWER sees read-only console & inspector while outsider gets non-disclosure', async ({

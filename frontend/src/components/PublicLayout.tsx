@@ -4,6 +4,7 @@ import { ArrowRight, Menu, X } from 'lucide-react';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { RouteAnnouncer } from './RouteAnnouncer';
 import { SkipLink } from './SkipLink';
+import { VouchwireMark } from './VouchwireMark';
 import { useSession } from '../features/session/session-context';
 import '../styles/public.css';
 
@@ -54,6 +55,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
         <div className="public-header-inner">
           <div className="public-header-top">
             <Link to="/" onClick={closeMenu} className="public-brand" aria-label="Vouchwire home">
+              <VouchwireMark size={22} className="vw-brand-mark" />
               <span className="brand-word">VOUCHWIRE</span>
             </Link>
 
@@ -100,15 +102,6 @@ export function PublicLayout({ children }: PropsWithChildren) {
               >
                 Documentation
               </NavLink>
-              <NavLink
-                to="/evidence"
-                onClick={closeMenu}
-                className={({ isActive }) =>
-                  `public-nav-link${isActive ? ' public-nav-link--active' : ''}`
-                }
-              >
-                Evidence
-              </NavLink>
             </nav>
 
             <div className="public-header-actions">
@@ -145,7 +138,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
               Documentation
             </Link>
             <Link to="/evidence" className="text-link">
-              Evidence
+              Engineering Evidence
             </Link>
             <Link to="/login" className="text-link">
               Sign in

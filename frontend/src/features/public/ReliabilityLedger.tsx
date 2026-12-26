@@ -33,26 +33,26 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     fixtureBadge: 'Simulated Fixture · evt_invoice_9921 -> dlv_01JFM99210',
     title: 'Transactional Outbox Ingest',
     humanSummary:
-      'Your producer sends one webhook once; PostgreSQL persists both the event and every active subscription delivery together before answering 202 Accepted.',
+      'Your producer sends one webhook once; durable storage persists both the event and every active subscription delivery together before answering 202 Accepted.',
     humanOutcome:
       'Crash-safe ingestion with duplicate-payload detection (409 on payload mismatch, idempotent 202 replay when identical).',
     problem:
       'Dual-writing between application state and an asynchronous queue loses webhooks or emits phantom events when transactions roll back.',
     mechanism:
-      'POST /api/v1/events commits nexora.event (received_at = now(), retry_horizon_at = now() + make_interval(secs => 86400)), event_idempotency, and PENDING deliveries (max_attempts = 8) inside one PostgreSQL transaction.',
+      'POST /api/v1/events commits the event, its 24-hour retry horizon, idempotency record, and initial PENDING deliveries (max 8 attempts) inside one atomic transaction.',
     failureMode:
       'Reusing an idempotency key with altered payload bytes triggers HTTP 409 IDEMPOTENCY_KEY_REUSED; identical replays return HTTP 202 with the original event ID cleanly.',
     whyItMatters:
       'Every accepted webhook has durable delivery rows committed before any producer sees 202 Accepted.',
     statusLabel: '1-Tx Commit Guarantee',
-    stageSummary: 'PG TX (now()): event + retry_horizon (+86,400s) + dlv_01JFM99210 (0/8) -> 202',
+    stageSummary: 'ATOMIC TX: event + retry horizon (24h) + dlv_01JFM99210 (0/8) -> 202',
   },
   {
     id: 'fencing',
     numeral: '02',
     eyebrow: 'CHAPTER 02 / CONCURRENCY SAFETY',
-    fixtureBadge: 'Simulated Fixture · DemoSeeder Scenario 3 Offsets',
-    title: 'Fenced SKIP LOCKED Leases',
+    fixtureBadge: 'Simulated Fixture · Stalled Worker Recovery',
+    title: 'Fenced Worker Leases',
     humanSummary:
       'If Worker A hangs past its 60-second lease, a lease reaper safely frees the job for Worker B and fences Worker A out so late errors can never overwrite Worker B’s 200 OK.',
     humanOutcome:
@@ -60,34 +60,34 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     problem:
       'When a delivery worker stalls past its lease deadline, a second worker can claim the delivery, letting the stalled worker corrupt newer recovery state on late completion.',
     mechanism:
-      'Workers claim due rows via FOR UPDATE SKIP LOCKED while incrementing claim_version. After the 60s default lease (DELIVERY_LEASE:60s) expires, Lease Reaper appends (1, 1, ABANDONED, LEASE_EXPIRED) at 14:01:00Z (+60s) and resets the delivery to PENDING.',
+      'Workers claim due deliveries atomically while advancing a monotonic claim version. After the 60s default lease expires, the Lease Reaper records ABANDONED (LEASE_EXPIRED) at 14:01:00Z (+60s) and resets the delivery to PENDING.',
     failureMode:
-      'At 14:01:50Z (+110s), Worker A records LATE_SEND HTTP 504 (seeded LATE_SEND latency 65,000 ms, distinct from wall-clock elapsed offset). DeliveryFinaliser fencing (status=IN_FLIGHT AND claim_version=? AND lease_expires_at > clock_timestamp()) matches 0 rows and records immutable LATE_SEND (LATE_RESULT_IGNORED).',
+      'At 14:01:50Z (+110s), Worker A records LATE_SEND HTTP 504 (simulated latency 65,000 ms). Claim fencing checks both IN_FLIGHT status and current claim version, mutating 0 rows and recording immutable LATE_SEND (LATE_RESULT_IGNORED).',
     whyItMatters:
-      'Worker B records CLAIM_RESULT (2, 2) at 14:02:00.000Z and completes SUCCEEDED (HTTP 200 at 14:02:00.051Z; seeded attempt latency 51 ms) with complete append-only provenance.',
+      'Worker B records Claim 2 at 14:02:00.000Z and completes SUCCEEDED (HTTP 200 at 14:02:00.051Z; simulated attempt latency 51 ms) with complete append-only provenance.',
     statusLabel: 'Optimistic Epoch Guard',
-    stageSummary: 'FENCE: status=IN_FLIGHT AND claim_version=? -> 0 rows mutated on stale v1',
+    stageSummary: 'FENCE: IN_FLIGHT + claim_version guard -> 0 rows mutated on stale v1',
   },
   {
     id: 'iana_tls',
     numeral: '03',
     eyebrow: 'CHAPTER 03 / EGRESS SECURITY',
     fixtureBadge: 'Primary 93.184.216.34 vs Isolated evt_ssrf_probe_09',
-    title: 'Positive IANA Allocation + TLS Pinning',
+    title: 'Public-Network Policy + TLS Pinning',
     humanSummary:
-      'Before any outbound socket opens, DNS answers must fall inside public unicast IANA ranges—blocking cloud metadata IPs like 169.254.169.254 before a single packet leaves.',
+      'Before any outbound socket opens, DNS answers must resolve to eligible public unicast ranges—blocking cloud metadata IPs like 169.254.169.254 before a single packet leaves.',
     humanOutcome:
       'DNS-rebinding and redirect SSRF probes halt pre-socket in 3 ms and auto-disable only the offending endpoint.',
     problem:
       'Denylists of private CIDRs leak unallocated/reserved space, while separate DNS lookup and HTTP client calls create DNS-rebinding TOCTOU and 3xx redirect bypasses.',
     mechanism:
-      'Bounded Netty DNS resolves A and AAAA records with hard deadlines, verifies every IP against positive IANA IPv4/IPv6 allocation CSV snapshots and special-purpose exclusions, pins the exact IP onto the TCP socket with TLS SNI preserved, and forbids redirects.',
+      'Bounded DNS resolution checks A and AAAA records against eligible public unicast allocations and special-purpose exclusions, pins the exact IP onto the TCP socket with TLS SNI preserved, and forbids redirects.',
     failureMode:
       'Separate security fixture evt_ssrf_probe_09 (https://rebind-probe.example/hook -> 169.254.169.254) aborts pre-socket (3 ms, FAILED SSRF_BLOCKED), transitions ep_ssrf_probe to DISABLED (SECURITY), and appends a SYSTEM audit event.',
     whyItMatters:
-      'Primary dlv_01JFM99210 validates 93.184.216.34, sends oldest-first v1 co-signatures, and stores 0B response bodies (ADR-0006).',
+      'Primary dlv_01JFM99210 validates 93.184.216.34, sends oldest-first v1 co-signatures, and stores 0B response bodies.',
     statusLabel: 'Default-Deny Egress',
-    stageSummary: 'NETTY + IANA CSV: 93.184.216.34 PIN OK · 169.254.169.254 BLOCKED PRE-SOCKET',
+    stageSummary: 'DNS + SSRF GATE: 93.184.216.34 PIN OK · 169.254.169.254 BLOCKED PRE-SOCKET',
   },
   {
     id: 'single_child',
@@ -102,11 +102,11 @@ const CHAPTERS: readonly [LedgerChapter, ...LedgerChapter[]] = [
     problem:
       'Concurrent manual retries or batch replay storms spawn overlapping recovery trees, trigger duplicate customer side effects, or extend beyond retention windows.',
     mechanism:
-      'In this separate recovery fixture, origin D0 (dlv_01JFM99400, custom seeded max_attempts = 3) exhausts 3/3 attempts (ATTEMPTS_EXHAUSTED). While dbNow < immutable retryHorizonAt and endpoint is ACTIVE, OperationsService.replayDelivery locks D0 and mints at most one child D1 (dlv_01JFM99401).',
+      'In this separate recovery fixture, origin D0 (dlv_01JFM99400, max 3 attempts) exhausts 3/3 attempts (ATTEMPTS_EXHAUSTED). While within its retry horizon and while the endpoint is ACTIVE, replay locks D0 and mints at most one child D1 (dlv_01JFM99401).',
     failureMode:
-      'Unique partial index uq_delivery_replay_child rejects duplicate replays with 409 DELIVERY_ALREADY_REPLAYED; expired horizons fail deterministically as RETRY_HORIZON_EXHAUSTED.',
+      'Replay uniqueness constraints reject duplicate replays with 409 DELIVERY_ALREADY_REPLAYED; expired horizons fail deterministically as RETRY_HORIZON_EXHAUSTED.',
     whyItMatters:
-      'D1 starts at attempt_count = 0 with OperationsService.DEFAULT_MAX_ATTEMPTS = 8 and inherits parent retryHorizonAt without extending the deadline.',
+      'D1 starts at 0/8 attempts and inherits the parent retry horizon without extending the deadline.',
     statusLabel: 'Deterministic Lineage',
     stageSummary: 'REPLAY: D0 (3/3 FAILED) -> uq_delivery_replay_child -> D1 (0/8)',
   },
@@ -119,7 +119,7 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
         viewBox="0 0 640 310"
         className="ledger-diagram-svg"
         role="img"
-        aria-label="Transactional Outbox Ingest diagram showing HTTP 202 committing both event and delivery rows inside a single PostgreSQL transaction"
+        aria-label="Transactional Outbox Ingest diagram showing HTTP 202 committing both event and delivery rows inside a single atomic transaction"
       >
         <line x1="20" y1="64" x2="620" y2="64" stroke="var(--hairline-rule)" strokeWidth="1" />
         <line x1="20" y1="264" x2="620" y2="264" stroke="var(--hairline-rule)" strokeWidth="1" />
@@ -160,7 +160,7 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
             strokeWidth="2"
           />
           <text x="226" y="120" fill="var(--signal)" fontWeight="600">
-            SINGLE POSTGRESQL TX (now())
+            SINGLE ATOMIC TX (now())
           </text>
           <text x="226" y="148" fill="var(--text-primary)" fontSize="11">
             1. event + horizon (+86,400s)
@@ -206,7 +206,7 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
         viewBox="0 0 640 310"
         className="ledger-diagram-svg"
         role="img"
-        aria-label="Fenced SKIP LOCKED Leases diagram showing Reaper reclaiming an expired 60s claim_version=1 lease while Worker B completes claim_version=2 and stale Worker A LATE_SEND is fenced"
+        aria-label="Fenced Worker Leases diagram showing Reaper reclaiming an expired 60s claim_version=1 lease while Worker B completes claim_version=2 and stale Worker A LATE_SEND is fenced"
       >
         <line x1="20" y1="64" x2="620" y2="64" stroke="var(--hairline-rule)" strokeWidth="1" />
         <line x1="20" y1="184" x2="620" y2="184" stroke="var(--hairline-rule)" strokeWidth="1" />
@@ -294,7 +294,7 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
         viewBox="0 0 640 310"
         className="ledger-diagram-svg"
         role="img"
-        aria-label="Positive IANA Allocation and TLS Pinning diagram showing Netty A/AAAA checks before socket pin and SNI preservation"
+        aria-label="Public-Network Policy and TLS Pinning diagram showing A/AAAA DNS checks before socket pin and SNI preservation"
       >
         <line x1="20" y1="54" x2="620" y2="54" stroke="var(--hairline-rule)" strokeWidth="1" />
         <line x1="20" y1="276" x2="620" y2="276" stroke="var(--hairline-rule)" strokeWidth="1" />
@@ -311,7 +311,7 @@ function ChapterDiagram({ activeId }: { activeId: LedgerChapterId }) {
             strokeWidth="1.5"
           />
           <text x="40" y="128" fill="var(--signal)" fontWeight="600">
-            Netty DNS + IANA CSV
+            DNS + SSRF Policy
           </text>
           <text x="40" y="150" fill="var(--text-secondary)">
             Wait A + AAAA families

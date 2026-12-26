@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
-  BookOpen,
   Boxes,
   ChevronRight,
   Compass,
@@ -18,7 +17,6 @@ import {
   Layers,
   Menu,
   Search,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -27,6 +25,7 @@ import { RouteAnnouncer } from './RouteAnnouncer';
 import { SkipLink } from './SkipLink';
 import { AccountMenu } from './AccountMenu';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { VouchwireMark } from './VouchwireMark';
 import { routeBreadcrumb } from '../lib/routes';
 
 const CommandPalette = lazy(() =>
@@ -39,8 +38,6 @@ const navigation = [
   { to: '/workspaces', label: 'Workspaces', icon: Layers, end: false },
   { to: '/playground', label: 'Playground', icon: FlaskConical, end: false },
   { to: '/docs', label: 'Docs', icon: FileText, end: false },
-  { to: '/evidence', label: 'Evidence', icon: ShieldCheck, end: false },
-  { to: '/architecture', label: 'Architecture', icon: BookOpen, end: false },
 ];
 
 /**
@@ -92,6 +89,7 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
             </button>
 
             <Link to="/console" className="brand" aria-label="Vouchwire overview">
+              <VouchwireMark size={22} className="vw-brand-mark" />
               <span className="brand-word">VOUCHWIRE</span>
             </Link>
 
@@ -183,7 +181,15 @@ export function AppShell({ children, sessionBar }: PropsWithChildren<{ sessionBa
             Know what happened. Understand what went wrong.{' '}
             <strong>Recover with confidence.</strong>
           </span>
-          <span className="footer-index">VOUCHWIRE · EVENT OPERATIONS</span>
+          <span className="footer-index">
+            <Link to="/architecture" className="text-link">
+              Architecture
+            </Link>
+            {' · '}
+            <Link to="/evidence" className="text-link">
+              Engineering Evidence
+            </Link>
+          </span>
         </footer>
       </div>
 

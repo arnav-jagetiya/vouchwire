@@ -139,8 +139,8 @@ export default function ArchitecturePage() {
           <div className="security-note">
             <Palette size={15} aria-hidden="true" />
             <span>
-              Reset 06 design tokens make the same operational rigor legible across Charcoal Slate
-              (Dark) and Warm Alabaster (Light) themes.
+              Vouchwire’s design system makes the same operational rigor legible across Solar Ember
+              (default), Abyssal Aurora, and Glacier themes.
             </span>
           </div>
         </div>

@@ -300,7 +300,7 @@ export function SignalWorkbench({
         eyebrow="LIVE SIGNAL WORKBENCH"
         title="Producer to Customer Endpoint Pipeline"
         titleAs="h2"
-        description="Select a failure or recovery scenario to trace lease ownership, positive IANA DNS pinning, fenced finalisation, and synchronized Standard Webhooks headers."
+        description="Select a failure or recovery scenario to trace lease ownership, public-network DNS pinning, fenced finalisation, and synchronized Standard Webhooks headers."
         actions={
           <div className="wb-controls-right">
             <span className="wb-step-counter tabular-nums">

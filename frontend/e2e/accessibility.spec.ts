@@ -26,15 +26,20 @@ test.describe('foundation accessibility', () => {
       await expect(page.locator('#main-content')).toBeFocused();
 
       const theme = page.getByLabel('Color theme');
-      await theme.selectOption('dark');
-      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-      const darkResults = await new AxeBuilder({ page }).analyze();
-      expect(darkResults.violations).toEqual([]);
+      await theme.selectOption('abyssal-aurora');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'abyssal-aurora');
+      const abyssalResults = await new AxeBuilder({ page }).analyze();
+      expect(abyssalResults.violations).toEqual([]);
 
-      await theme.selectOption('light');
-      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-      const lightResults = await new AxeBuilder({ page }).analyze();
-      expect(lightResults.violations).toEqual([]);
+      await theme.selectOption('glacier');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'glacier');
+      const glacierResults = await new AxeBuilder({ page }).analyze();
+      expect(glacierResults.violations).toEqual([]);
+
+      await theme.selectOption('solar-ember');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'solar-ember');
+      const emberResults = await new AxeBuilder({ page }).analyze();
+      expect(emberResults.violations).toEqual([]);
 
       await theme.selectOption('system');
     }
@@ -46,7 +51,7 @@ test.describe('foundation accessibility', () => {
     await registerAccount(page);
 
     const routeHeadings: Record<string, string> = {
-      '/': 'Clarity for every delivery',
+      '/console': 'Clarity for every delivery',
       '/workspaces': 'Workspaces',
       '/inspector': 'Delivery Inspector',
       '/architecture': 'Designed for trust',
@@ -82,12 +87,14 @@ test.describe('foundation accessibility', () => {
     }
 
     const theme = page.getByLabel('Color theme');
-    await theme.selectOption('light');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await theme.selectOption('glacier');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'glacier');
     await page.reload();
-    await expect(page.getByLabel('Color theme')).toHaveValue('light');
-    await theme.selectOption('dark');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByLabel('Color theme')).toHaveValue('glacier');
+    await theme.selectOption('abyssal-aurora');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'abyssal-aurora');
+    await theme.selectOption('solar-ember');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'solar-ember');
     await theme.selectOption('system');
     await expect(theme).toHaveValue('system');
   });

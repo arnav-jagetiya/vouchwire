@@ -397,6 +397,127 @@
         "runId": "50047914209",
         "url": "https://github.com/arnav-jagetiya/nexora/actions/runs/50047914209"
       }
+    },
+    {
+      "id": "m9-ab-backend-and-retention",
+      "milestone": "M9-B",
+      "title": "Backend Reactor, V14 Payload Retention & Concurrency ITs",
+      "category": "backend",
+      "environment": "local",
+      "executionBaseCommit": "17bd3d039d75e5acf6068830c82d93f15021b8b3",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-24T16:15:00Z",
+      "executionEnvironment": "Windows 11; Java 21.0.11; Maven 3.9.16; Testcontainers PostgreSQL 17",
+      "command": "mvn -B -ntp -f backend/pom.xml \"-Dmaven.clean.failOnError=false\" clean verify",
+      "result": "PASS",
+      "sourceDocHeading": "M8-B & M9-A / M9-B — Production Foundation, Operational Reconciliation, Payload Retention & Dual-Artifact Recovery (2026-12-24)",
+      "metrics": [
+        { "label": "Total Reactor Tests", "value": "373 / 373 passed (0 failures, 0 skipped)" },
+        { "label": "Core / API / Worker", "value": "127 / 137 / 109" },
+        { "label": "Schema", "value": "V1–V14 verified" }
+      ],
+      "qualifications": "Executed locally on uncommitted M9-A/M9-B working tree atop 17bd3d03. DeliveryEngineIntegrationIT re-verified after updating expected Flyway version assertion from 13 to 14."
+    },
+    {
+      "id": "m9-b-backup-restore-drill",
+      "milestone": "M9-B",
+      "title": "Dual-Artifact PostgreSQL 17 Backup & Encrypted Key-Ring Restore Drill",
+      "category": "backend",
+      "environment": "local",
+      "executionBaseCommit": "17bd3d039d75e5acf6068830c82d93f15021b8b3",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-24T16:01:55Z",
+      "executionEnvironment": "WSL 2 Ubuntu; Docker postgres:17-alpine; vouchwire-api-0.1.0-SNAPSHOT.jar",
+      "command": "vouchwire-backup.sh -> off-host sync -> vouchwire-restore-verify.sh -> vouchwire-api DRY_RUN from-version=1 active-key-version=2",
+      "result": "PASS",
+      "sourceDocHeading": "M8-B & M9-A / M9-B — Production Foundation, Operational Reconciliation, Payload Retention & Dual-Artifact Recovery (2026-12-24)",
+      "metrics": [
+        { "label": "Local Drill Restore", "value": "2s (1-row fixture; prod RTO < 1h target)" },
+        { "label": "Schema / Secrets", "value": "V14 / 1 endpoint_secret decrypted" },
+        { "label": "Integrity", "value": "SHA256SUMS OK (dump + env.enc)" }
+      ],
+      "qualifications": "Executed locally against ephemeral 1-row Docker PostgreSQL 17 containers with local staging copy. Does not establish production 24h RPO, <1h RTO, or remote off-host independence (M9-C systemd timer + OFFHOST_REMOTE_TARGET + representative-scale drill required)."
+    },
+    {
+      "id": "m9-ab-frontend-and-manifest",
+      "milestone": "M9-A / M9-B",
+      "title": "Frontend Checks, Evidence Manifest, Contrast & Class Audits",
+      "category": "frontend",
+      "environment": "local",
+      "executionBaseCommit": "17bd3d039d75e5acf6068830c82d93f15021b8b3",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-24T16:03:49Z",
+      "executionEnvironment": "Windows 11; Node.js 24.16.0; npm 11.13.0",
+      "command": "npm.cmd --prefix frontend run check && node --test scripts/generate-evidence-manifest.test.mjs && node scripts/generate-evidence-manifest.mjs && node scripts/contrast-audit.mjs && node scripts/class-audit.mjs",
+      "result": "PASS",
+      "sourceDocHeading": "M8-B & M9-A / M9-B — Production Foundation, Operational Reconciliation, Payload Retention & Dual-Artifact Recovery (2026-12-24)",
+      "metrics": [
+        { "label": "Manifest Tests", "value": "5 / 5 passed (V1–V14, 13 ADRs)" },
+        { "label": "Vitest", "value": "18 files / 86 tests passed" },
+        { "label": "Entry Bundle (gzip)", "value": "88.93 kB (<= 150 kB)" },
+        { "label": "Contrast / Classes", "value": "117/117 pass / 0 missing" }
+      ],
+      "qualifications": "Executed locally on uncommitted M9-A–M9-D working tree atop 17bd3d03."
+    },
+    {
+      "id": "m9-cd-compose-e2e",
+      "milestone": "M9-D",
+      "title": "Rebuilt Compose Nginx Playwright E2E & Axe Suite",
+      "category": "e2e",
+      "environment": "local",
+      "executionBaseCommit": "17bd3d039d75e5acf6068830c82d93f15021b8b3",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-25T08:46:47Z",
+      "executionEnvironment": "Windows 11; Docker Compose compose.yaml (Nginx + API + Worker + Postgres); Desktop Chrome + Mobile iPhone 13 WebKit",
+      "command": "docker compose --env-file .env up -d --build --wait && E2E_BASE_URL=http://127.0.0.1:5173 npx.cmd playwright test --workers=2 --reporter=list",
+      "result": "PASS",
+      "sourceDocHeading": "M8-B & M9-A / M9-B — Production Foundation, Operational Reconciliation, Payload Retention & Dual-Artifact Recovery (2026-12-24)",
+      "metrics": [
+        { "label": "Playwright Suite (5 specs)", "value": "31 passed, 1 intentional skip, 0 failed" },
+        { "label": "Axe Violations", "value": "0" }
+      ],
+      "qualifications": "Executed against rebuilt compose.yaml production containers; single intentional desktop skip for mobile-only drawer test."
+    },
+    {
+      "id": "flagship-constellation-hygiene-backend",
+      "milestone": "Flagship / Content Hygiene",
+      "title": "Full Backend Maven Reactor Verification (V1–V14)",
+      "category": "backend",
+      "environment": "local",
+      "executionBaseCommit": "17bd3d039d75e5acf6068830c82d93f15021b8b3",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-26T16:40:25+05:30",
+      "executionEnvironment": "Windows 11; Java 21.0.11; Maven 3.9.16; Testcontainers postgres:17-alpine",
+      "command": "mvn -B -ntp -f backend/pom.xml \"-Dmaven.clean.failOnError=false\" clean verify",
+      "result": "PASS",
+      "sourceDocHeading": "Flagship Three-Theme (`ADR-0014`), Live Event Constellation & Content Hygiene (2026-12-26)",
+      "metrics": [
+        { "label": "Total Backend Tests", "value": "375 / 375 passed" },
+        { "label": "Module Breakdown", "value": "Core 127 + API 139 + Worker 109" },
+        { "label": "Spotless & Enforcer", "value": "PASS" }
+      ],
+      "qualifications": "Executed locally on uncommitted working tree atop 17bd3d03; hosted CI pending Git publication."
+    },
+    {
+      "id": "flagship-constellation-hygiene-frontend",
+      "milestone": "Flagship / Content Hygiene",
+      "title": "Three-Theme Frontend, Constellation, Contrast & E2E Verification",
+      "category": "frontend",
+      "environment": "local",
+      "executionBaseCommit": "17bd3d039d75e5acf6068830c82d93f15021b8b3",
+      "treeStateAtExecution": "DIRTY_UNCOMMITTED_DELTA",
+      "verifiedAt": "2026-12-26T15:38:23+05:30",
+      "executionEnvironment": "Windows 11; Node.js 24.16.0; Docker Compose compose.yaml; Desktop Chrome + Mobile iPhone 13 WebKit",
+      "command": "npm.cmd --prefix frontend run check && node scripts/contrast-audit.mjs && node scripts/class-audit.mjs && npx.cmd --prefix frontend playwright test --config frontend/playwright.config.ts --workers=1",
+      "result": "PASS",
+      "sourceDocHeading": "Flagship Three-Theme (`ADR-0014`), Live Event Constellation & Content Hygiene (2026-12-26)",
+      "metrics": [
+        { "label": "Vitest Suite", "value": "21 files / 104 tests passed" },
+        { "label": "Contrast / Classes", "value": "174/174 pass / 757 used (0 missing)" },
+        { "label": "Playwright E2E", "value": "37 passed, 1 intentional skip (19/1 skip post-copy-edit)" },
+        { "label": "Visual Suite", "value": "126 captures / 0 overflow" }
+      ],
+      "qualifications": "Executed locally on uncommitted working tree atop 17bd3d03; manual Narrator/NVDA, external IPv6 egress, and off-site DR remain open/blocked."
     }
   ]
 }

@@ -15,6 +15,7 @@ frontend/dist/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+test-results/
 frontend/.vite/
 
 # Logs and local databases
@@ -30,3 +31,6 @@ Thumbs.db
 
 # Playwright browser cache when installed locally
 .playwright/
+
+# Repeatable visual audit screenshots & contact sheets
+visual-artifacts/

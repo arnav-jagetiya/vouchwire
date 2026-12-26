@@ -537,7 +537,7 @@ describe('UI primitives and public routes', () => {
     expect(within(nav).queryByRole('link', { name: 'Architecture' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Playground' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Documentation' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Evidence' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Evidence' })).not.toBeInTheDocument();
     expect(within(collapse).getByLabelText('Color theme')).toBeInTheDocument();
     expect(within(collapse).queryByLabelText('Color palette')).not.toBeInTheDocument();
     expect(within(collapse).getByRole('link', { name: 'Sign in' })).toBeInTheDocument();

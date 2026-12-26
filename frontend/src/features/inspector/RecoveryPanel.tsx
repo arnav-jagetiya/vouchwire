@@ -292,7 +292,7 @@ export function RecoveryPanel({
         }
         description={
           delivery.endpointDisabledReason === 'SECURITY'
-            ? `Vouchwire will synchronously run URL syntax and positive IANA DNS/SSRF validation for "${delivery.endpointName}" (${delivery.endpointUrl}). If valid, future ingested events and queued replays will dispatch to this endpoint again.`
+            ? `Vouchwire will synchronously run URL syntax, DNS resolution, and public-network SSRF validation for "${delivery.endpointName}" (${delivery.endpointUrl}). If valid, future ingested events and queued replays will dispatch to this endpoint again.`
             : `Vouchwire will validate and restore "${delivery.endpointName}" (${delivery.endpointUrl}) to ACTIVE so future deliveries and replays can be claimed by workers.`
         }
         confirmLabel={

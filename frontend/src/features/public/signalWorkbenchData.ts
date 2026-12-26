@@ -51,14 +51,14 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
     label: '200 Pinned TLS',
     shortLabel: '200 Pinned TLS',
     targetUrl: 'https://hooks.acme-billing.example/v1/webhooks',
-    resolvedIp: '93.184.216.34 (IANA Public Unicast)',
+    resolvedIp: '93.184.216.34 (Public Unicast)',
     eventType: 'invoice.payment_failed',
     webhookId: 'msg_01JFM99210',
     timestamp: '1765807200',
     payload:
       '{\n  "eventType": "invoice.payment_failed",\n  "invoiceId": "inv_9921",\n  "amountMinor": 12900,\n  "currency": "USD"\n}',
     summary:
-      'PostgreSQL 202 fanout creates dlv_01JFM99210 (max_attempts=8); Worker B claims (attempt 2, claim_version=2) at 14:02:00.000Z, pins 93.184.216.34 onto TLS 1.3, and completes HTTP 200 at 14:02:00.051Z (51 ms seeded latency).',
+      'Atomic 202 fanout creates dlv_01JFM99210 (max_attempts=8); Worker B claims (attempt 2, claim_version=2) at 14:02:00.000Z, pins 93.184.216.34 onto TLS 1.3, and completes HTTP 200 at 14:02:00.051Z (51 ms seeded latency).',
     securityNote:
       'DNS resolves strictly before TCP connect, socket connects directly to pinned IP with hostname preserved for TLS SNI, and HTTP 3xx redirects remain disabled.',
     stages: [
@@ -73,14 +73,14 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
       {
         stageKey: 'ingest',
         title: 'Vouchwire Ingest + Fanout',
-        subtitle: 'PostgreSQL Tx',
+        subtitle: 'Atomic Tx',
         status: 'succeeded',
         statusLabel: '202 Committed',
         detail: 'now() event + retry_horizon (+86,400s) + dlv_01JFM99210 committed atomically',
       },
       {
         stageKey: 'worker',
-        title: 'Leased Worker + IANA DNS Pin',
+        title: 'Leased Worker + DNS Pin',
         subtitle: 'claim_version=2',
         status: 'succeeded',
         statusLabel: 'Pinned TLS 1.3',
@@ -93,20 +93,19 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
         status: 'succeeded',
         statusLabel: 'Delivered',
         detail:
-          'Worker B claim 14:02:00.000Z -> HTTP 200 at 14:02:00.051Z (51 ms seeded); 0B body (ADR-0006)',
+          'Worker B claim 14:02:00.000Z -> HTTP 200 at 14:02:00.051Z (51 ms seeded); 0 B response body stored',
       },
     ],
     steps: [
       {
         claimVersion: 1,
-        title: 'Transactional ingest + atomic SKIP LOCKED claim',
+        title: 'Transactional ingest + atomic worker claim',
         outcome: 'LEASE_ACQUIRED',
         status: 'in-flight',
         marker: 'claim',
         deliveryState: 'IN_FLIGHT',
         endpointState: 'ACTIVE',
-        securityDecision:
-          'Netty DNS resolves 93.184.216.34; IpAddressPolicy passes positive IANA check.',
+        securityDecision: 'DNS resolves 93.184.216.34; public-network SSRF policy passes.',
         detail: 'attempt_count=1, claim_version=1, default worker lease=60s (DELIVERY_LEASE:60s).',
       },
       {
@@ -119,7 +118,7 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
         endpointState: 'ACTIVE',
         securityDecision: 'Connected socket peer matches pinned IP; TLS SNI & SAN verified.',
         detail:
-          'Worker B claim_version=2 records CLAIM_RESULT at 14:02:00.000Z and completes HTTP 200 at 14:02:00.051Z (51 ms seeded latency) without persisting response bodies (ADR-0006).',
+          'Worker B claim_version=2 records CLAIM_RESULT at 14:02:00.000Z and completes HTTP 200 at 14:02:00.051Z (51 ms seeded latency) without persisting response bodies.',
       },
     ],
   },
@@ -150,14 +149,14 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
       {
         stageKey: 'ingest',
         title: 'Vouchwire Ingest + Fanout',
-        subtitle: 'PostgreSQL Tx',
+        subtitle: 'Atomic Tx',
         status: 'pending',
         statusLabel: 'Backoff Armed',
         detail: 'next_attempt_at scheduled by RetryPolicy',
       },
       {
         stageKey: 'worker',
-        title: 'Leased Worker + IANA DNS Pin',
+        title: 'Leased Worker + DNS Pin',
         subtitle: 'claim_version=1..3',
         status: 'in-flight',
         statusLabel: 'Bounded Retry',
@@ -221,7 +220,7 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
     timestamp: '1765803000',
     payload: '{\n  "eventType": "audit.ssrf_probe",\n  "target": "cloud-metadata-blocked"\n}',
     summary:
-      'Isolated security fixture evt_ssrf_probe_09 (dlv_01JFMS009): DNS resolves 169.254.169.254 at dispatch time. Positive IANA policy aborts pre-socket (3 ms), terminalises the delivery, and sets ep_ssrf_probe DISABLED (SECURITY).',
+      'Isolated security fixture evt_ssrf_probe_09 (dlv_01JFMS009): DNS resolves 169.254.169.254 at dispatch time. Public-network SSRF policy aborts pre-socket (3 ms), terminalises the delivery, and sets ep_ssrf_probe DISABLED (SECURITY).',
     securityNote:
       'Separate endpoint isolation: blocked endpoints never retry or transition to SUCCEEDED until revalidated.',
     stages: [
@@ -236,14 +235,14 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
       {
         stageKey: 'ingest',
         title: 'Vouchwire Ingest + Fanout',
-        subtitle: 'PostgreSQL Tx',
+        subtitle: 'Atomic Tx',
         status: 'neutral',
         statusLabel: 'Dispatched',
         detail: 'Isolated endpoint ep_ssrf_probe queued for dispatch',
       },
       {
         stageKey: 'worker',
-        title: 'Leased Worker + IANA DNS Pin',
+        title: 'Leased Worker + DNS Pin',
         subtitle: 'Policy Enforced',
         status: 'failed',
         statusLabel: 'SSRF Blocked',
@@ -292,7 +291,7 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
     label: 'Lease Reaper -> LATE_SEND',
     shortLabel: 'Reaper -> LATE_SEND',
     targetUrl: 'https://hooks.acme-billing.example/v1/webhooks',
-    resolvedIp: '93.184.216.34 (IANA Public Unicast)',
+    resolvedIp: '93.184.216.34 (Public Unicast)',
     eventType: 'invoice.payment_failed',
     webhookId: 'msg_01JFM99210',
     timestamp: '1765807200',
@@ -301,7 +300,7 @@ export const WORKBENCH_SCENARIOS: WorkbenchScenario[] = [
     summary:
       'Worker A claims dlv_01JFM99210 (v1) at 14:00:00Z and stalls past the 60s lease. Reaper writes ABANDONED at +60s (14:01:00Z). Stale HTTP 504 arrives at 14:01:50Z (+110s, seeded LATE_SEND latency 65,000 ms) and matches 0 delivery rows. Worker B claims v2 at 14:02:00.000Z and completes HTTP 200 at 14:02:00.051Z (51 ms seeded latency).',
     securityNote:
-      'DeliveryFinaliser fencing (status=IN_FLIGHT AND claim_version=? AND lease_expires_at > clock_timestamp()) prevents stale v1 from mutating PENDING or claim v2 rows.',
+      'Claim fencing (IN_FLIGHT status + claim_version + active lease guard) prevents stale v1 from mutating PENDING or claim v2 rows.',
     stages: [
       {
         stageKey: 'producer',
@@ -373,7 +372,7 @@ export const HTTP_410_SCENARIO: WorkbenchScenario = {
   label: 'HTTP 410 auto-disable',
   shortLabel: 'HTTP 410 Gone',
   targetUrl: 'https://deprecated-sink.example/hooks',
-  resolvedIp: '93.184.216.34 (IANA Public Unicast)',
+  resolvedIp: '93.184.216.34 (Public Unicast)',
   eventType: 'order.created',
   webhookId: 'msg_0196f8a2g410',
   timestamp: '1771072260',
@@ -382,7 +381,7 @@ export const HTTP_410_SCENARIO: WorkbenchScenario = {
   summary:
     'HTTP 410 Gone terminalises the delivery and disables the endpoint under ENDPOINT_DISABLED_HTTP_410 while recording a SYSTEM audit event.',
   securityNote:
-    'DeliveryFinaliser acquires endpoint lock before updating delivery status and skips disablement on stale claim_version.',
+    'Finalizer acquires endpoint lock before updating delivery status and skips disablement on stale claim_version.',
   stages: [
     {
       stageKey: 'producer',
@@ -395,14 +394,14 @@ export const HTTP_410_SCENARIO: WorkbenchScenario = {
     {
       stageKey: 'ingest',
       title: 'Vouchwire Ingest + Fanout',
-      subtitle: 'PostgreSQL Tx',
+      subtitle: 'Atomic Tx',
       status: 'neutral',
       statusLabel: 'Dispatched',
       detail: 'Claimed for outbound POST',
     },
     {
       stageKey: 'worker',
-      title: 'Leased Worker + IANA DNS Pin',
+      title: 'Leased Worker + DNS Pin',
       subtitle: 'claim_version=1',
       status: 'failed',
       statusLabel: 'Terminal 410',

@@ -114,7 +114,7 @@ export function ObservatoryIsometricStage({
         ctx.fillText('0 B PRE-SOCKET WALL', pts[2]!.x + 58, pts[2]!.y + 4);
       }
 
-      const titles = ['01 OUTBOX', '02 LEASE', '03 IANA GATE', '04 DISPATCH', '05 OUTCOME'];
+      const titles = ['01 INGEST', '02 LEASE', '03 SSRF GATE', '04 DISPATCH', '05 OUTCOME'];
       const subs = [
         'Accepted',
         fenced ? 'v1 -> v2' : 'Claim v1',

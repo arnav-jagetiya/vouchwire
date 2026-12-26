@@ -237,7 +237,7 @@ describe('ReplayLineageGraph & InspectorPage', () => {
       screen.getByText(/PAYLOAD PREVIEW \(MAX 64 KiB · JSON · TRUNCATED\)/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/response bodies & response headers \(ADR-0006 closes sockets/i),
+      screen.getByText(/response bodies & response headers \(Vouchwire closes sockets/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Current Endpoint Config \(Live\)/i)).toBeInTheDocument();
     expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
@@ -473,7 +473,7 @@ describe('ReplayLineageGraph & InspectorPage', () => {
     });
     await user.click(reactivateBtn);
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent(/positive IANA DNS\/SSRF validation/i);
+    expect(dialog).toHaveTextContent(/public-network SSRF validation/i);
     await user.click(screen.getByRole('button', { name: 'Revalidate & Reactivate' }));
     await waitFor(() =>
       expect(reactivateSpy).toHaveBeenCalledWith('ws-1', 'app-1', 'ep-1', 'ACTIVE'),

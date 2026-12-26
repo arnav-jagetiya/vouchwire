@@ -27,7 +27,7 @@ export const DOC_GUIDES: DocGuide[] = [
         id: 'modular-monolith',
         heading: 'API + Independent Delivery Worker',
         paragraphs: [
-          'Vouchwire runs as a Java 21 Spring Boot modular monolith paired with an independently executable delivery-worker process over a shared PostgreSQL 17 transactional boundary governed by forward-only Flyway migrations (V1–V13).',
+          'Vouchwire pairs its event ingestion API with an independent delivery-worker runtime over a shared transactional database boundary.',
           'Events accepted by the API are persisted alongside their initial delivery records inside one database transaction before returning 202 Accepted. Delivery is explicitly at-least-once—never exactly-once.',
         ],
       },

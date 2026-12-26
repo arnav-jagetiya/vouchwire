@@ -63,12 +63,9 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     const docsAxe = await new AxeBuilder({ page }).analyze();
     expect(docsAxe.violations).toEqual([]);
 
-    if (testInfo.project.name === 'mobile') {
-      await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    }
     await page
-      .getByRole('navigation', { name: 'Public navigation' })
-      .getByRole('link', { name: 'Evidence', exact: true })
+      .getByRole('contentinfo')
+      .getByRole('link', { name: 'Engineering Evidence', exact: true })
       .click();
     await expect(page).toHaveURL(/\/evidence$/);
     await expect(
@@ -94,7 +91,7 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
     );
   });
 
-  test('authenticated root redirects cleanly to /console and narrow 375px + 640px have zero horizontal overflow', async ({
+  test('authenticated root remains accessible at / with Operations Console CTA and narrow 375px + 640px have zero horizontal overflow', async ({
     page,
   }) => {
     for (const width of [375, 640]) {
@@ -111,6 +108,14 @@ test.describe('public website, docs hub, simulator & smart routing', () => {
 
     await registerAccount(page);
     await page.goto('/');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole('link', { name: /Open Operations Console/i }).first(),
+    ).toBeVisible();
+    await page
+      .getByRole('link', { name: /Open Operations Console/i })
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/console$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Clarity for every delivery' }),

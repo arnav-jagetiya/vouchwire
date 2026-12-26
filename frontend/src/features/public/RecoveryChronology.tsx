@@ -4,7 +4,7 @@ const RECOVERY_STEPS = [
     tone: 'succeeded' as const,
     title: 'Admitted atomically',
     detail:
-      'Event evt_invoice_9921 and matching subscriber delivery dlv_01JFM99210 commit together in PostgreSQL before your producer receives 202 Accepted.',
+      'Event evt_invoice_9921 and matching subscriber delivery dlv_01JFM99210 commit together in durable storage before your producer receives 202 Accepted.',
   },
   {
     timestamp: '14:01:00.000Z',

@@ -41,7 +41,7 @@ describe('EvidenceCentreView', () => {
     );
     expect(
       screen.getByRole('heading', { name: 'Workstation & Testcontainers' }).closest('article'),
-    ).toHaveTextContent('d86e79e3');
+    ).toHaveTextContent('17bd3d03');
     expect(screen.getByRole('table', { name: 'Flyway migrations' })).toBeInTheDocument();
     expect(
       screen.getByRole('table', { name: 'Architecture Decision Records' }),

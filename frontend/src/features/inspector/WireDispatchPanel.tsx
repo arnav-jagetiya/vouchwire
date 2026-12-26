@@ -176,7 +176,7 @@ export function WireDispatchPanel({
             <TechnicalLabel tone="faint">
               Deterministic Dispatch &amp; Non-Persisted Data
             </TechnicalLabel>
-            <StatusBadge tone="neutral">ADR-0006</StatusBadge>
+            <StatusBadge tone="neutral">0 B BODY POLICY</StatusBadge>
           </div>
           <div className="wire-kv-list tabular-nums">
             <div className="wire-kv-row">
@@ -206,7 +206,7 @@ export function WireDispatchPanel({
             <Info size={14} aria-hidden="true" />
             <span>
               <strong>Intentionally not stored:</strong> response bodies &amp; response headers
-              (ADR-0006 closes sockets after HTTP status capture), per-attempt ephemeral{' '}
+              (Vouchwire closes sockets after HTTP status capture), per-attempt ephemeral{' '}
               <code>webhook-timestamp</code> / <code>webhook-signature</code> strings, DNS IPs, and
               inbound producer headers.
             </span>
