@@ -14,6 +14,10 @@ Project documents implement Engineering Playbook v1.1.0 requirements without dup
 | [GitHub repository rename checklist](development/github-repository-rename-checklist.md) | Completed record of renaming `arnav-jagetiya/nexora` to `arnav-jagetiya/vouchwire`. |
 | [Performance budgets](quality/performance-budget.md) | Contextual targets and mandatory measurement context; not fabricated results. |
 | [Verification record](quality/verification.md) | Exact commands, results, failures, skipped checks, and unverified areas. |
+| [Production deployment runbook](operations/production-deployment-runbook.md) | Single-host hardened Linux Compose deployment (`compose.prod.yaml`). |
+| [Egress firewall & DNS contract](operations/egress-firewall.md) | `DOCKER-USER` IPv4/IPv6 worker egress filtering and explicit Netty DNS contract. |
+| [Incident & rollback runbook](operations/incident-and-rollback-runbook.md) | Alert triage, egress troubleshooting, application rollback, and key-ring rotation. |
+| [Backup & recovery runbook](operations/backup-and-recovery-runbook.md) | Dual-artifact PostgreSQL + `EncryptionKeyRing` backup, off-host sync, and restore drill. |
 
 Project living registers:
 

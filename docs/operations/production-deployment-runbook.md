@@ -13,14 +13,13 @@ This runbook covers single-host hardened Linux VM/VPS deployment using `compose.
 
 1. Copy `.env.prod.example` to `/opt/vouchwire/.env.prod` with `chmod 600`.
 2. Populate all required secrets and config values (never reuse dev defaults):
-   - `POSTGRES_PASSWORD`
-   - `JWT_SECRET` (minimum 32 random bytes, base64/hex)
-   - `ENDPOINT_SECRET_ENCRYPTION_KEY` (`v1:<base64-32-byte-aes256-key>`)
-   - `APP_PUBLIC_BASE_URL` (e.g., `https://vouchwire.example.com`)
-   - `CORS_ALLOWED_ORIGINS` (matching `APP_PUBLIC_BASE_URL`)
+   - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
+   - `B0_SECRET_ENCRYPTION_KEY` (Base64 32-byte AES-256 key for version 1) and/or `B0_SECRET_ENCRYPTION_KEYS` (`1:<base64>,2:<base64>`), `B0_SECRET_ACTIVE_KEY_VERSION`, `B0_SECRET_FAIL_ON_MISSING_RETIRED_KEYS=true`
+   - `AUTH_COOKIE_SECURE=true`
+   - `PROXY_TRUSTED_CIDRS` and `PROXY_ALLOWED_HOSTS` (matching your external TLS reverse proxy and canonical hostname)
    - `VOUCHWIRE_PUBLIC_DNS_SERVERS` (e.g., `1.1.1.1,9.9.9.9`)
    - Optional `VOUCHWIRE_PRIVATE_DNS_SERVERS` (leave empty unless an internal resolver is explicitly authorized)
-   - `VOUCHWIRE_INVITE_ONLY=true` (recommended for controlled v1 onboarding)
+   - Optional `PAYLOAD_RETENTION_ENABLED=false` (explicit opt-in required; set `true` with `PAYLOAD_RETENTION_DAYS=90` only when retention scheduling is authorized)
 
 ## 3. Build, Migrate, and Start
 
@@ -41,7 +40,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod ps postgres
 docker compose -f compose.prod.yaml --env-file .env.prod up -d
 ```
 
-Flyway migrations (`V1`–`V13`) execute automatically on `api` startup before `api` becomes ready.
+Flyway migrations (`V1`–`V14`) execute automatically on `api` startup before `api` becomes ready.
 
 ## 4. Install Worker Egress Firewall
 
@@ -59,8 +58,9 @@ sudo systemctl enable --now vouchwire-egress-fw.service
 
 1. **Container health:** `docker compose -f compose.prod.yaml --env-file .env.prod ps` — all 5 services (`postgres`, `api`, `delivery-worker`, `frontend`, `prometheus`) must report `healthy` / `running`.
 2. **Public Nginx lockdown check:**
-   - `curl -fsS https://<domain>/actuator/health/readiness` returns `200` (`{"status":"UP"}`).
-   - `curl -i https://<domain>/actuator/prometheus` returns `404` or `403` (never `200`).
+   - `curl -fsS https://<domain>/healthz` returns `200` (`ok`).
+   - `curl -fsS https://<domain>/api/v1/auth/csrf` returns `200` JSON with `Secure` `XSRF-TOKEN` cookie.
+   - `curl -fsS https://<domain>/actuator/prometheus` never returns Prometheus metrics (returns SPA HTML or `404`/`403`; Actuator is isolated on `:8081` `api-ops-net`).
 3. **Internal ops & Prometheus check:**
    - `docker compose -f compose.prod.yaml exec prometheus wget -qO- http://api:8081/actuator/prometheus | head -n 5`
    - `docker compose -f compose.prod.yaml exec prometheus wget -qO- http://delivery-worker:8081/healthz/ready`

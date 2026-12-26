@@ -1,6 +1,10 @@
 vouchwire:
   auth:
     cookie-secure: ${AUTH_COOKIE_SECURE:true}
+  retention:
+    enabled: ${PAYLOAD_RETENTION_ENABLED:false}
+    payload-days: ${PAYLOAD_RETENTION_DAYS:90}
+    batch-size: ${PAYLOAD_RETENTION_BATCH_SIZE:500}
 
 management:
   server:

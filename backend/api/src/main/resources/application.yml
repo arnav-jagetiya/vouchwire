@@ -65,6 +65,14 @@ vouchwire:
       keys-encoded: ${B0_SECRET_ENCRYPTION_KEYS:}
       active-key-version: ${B0_SECRET_ACTIVE_KEY_VERSION:1}
       fail-on-missing-retired-keys: ${B0_SECRET_FAIL_ON_MISSING_RETIRED_KEYS:false}
+  retention:
+    # Opt-in scheduled payload retention (M9-B / GATE-PAYLOAD-RETENTION).
+    # Must remain disabled by default until explicitly enabled by operators.
+    enabled: ${PAYLOAD_RETENTION_ENABLED:false}
+    payload-days: ${PAYLOAD_RETENTION_DAYS:90}
+    batch-size: ${PAYLOAD_RETENTION_BATCH_SIZE:500}
+    poll-interval: ${PAYLOAD_RETENTION_POLL_INTERVAL:1h}
+    initial-delay: ${PAYLOAD_RETENTION_INITIAL_DELAY:1m}
 
 server:
   port: ${SERVER_PORT:8080}

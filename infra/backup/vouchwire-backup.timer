@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily Vouchwire Dual-Artifact Backup Timer (24h RPO Target)
+Documentation=file:///opt/vouchwire/docs/operations/backup-and-recovery-runbook.md
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+RandomizedDelaySec=300
+Persistent=true
+Unit=vouchwire-backup.service
+
+[Install]
+WantedBy=timers.target

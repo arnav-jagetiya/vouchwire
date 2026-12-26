@@ -893,6 +893,10 @@ public class OperationsService {
       throw ApiException.conflict(
           "ATTEMPTS_EXHAUSTED", "Maximum delivery attempts have already been exhausted.");
     }
+    if (gate.payloadPurged()) {
+      throw ApiException.conflict(
+          "PAYLOAD_PURGED", "Cannot retry an event whose payload has already been purged.");
+    }
     if (!gate.retryHorizonAt().isAfter(gate.dbNow())) {
       throw ApiException.conflict(
           "RETRY_HORIZON_EXHAUSTED",

@@ -6,10 +6,14 @@
 | --- | --- | --- |
 | `VouchwireApiDown` | `api` container crash, OOM, DB unreachable, or failed Flyway migration | Inspect `docker compose -f compose.prod.yaml logs --tail=200 api`; check `postgres` health. |
 | `VouchwireWorkerDown` | `delivery-worker` process stopped or `:8081` ops server unreachable | Inspect `docker compose -f compose.prod.yaml logs --tail=200 delivery-worker`. |
-| `VouchwireWorkerStalled` | Worker running, but dispatcher loop (`lastPollEpochMillis`) stalled > 60s | Check DB lock contention (`pg_stat_activity`), thread dump, or restart `delivery-worker`. |
-| `VouchwirePendingQueueBacklog` | Pending deliveries > 500 for 5m; slow/down downstream endpoints or worker capacity | Check `vouchwire_worker_deliveries_total{outcome!="SUCCESS"}` and oldest pending age. |
-| `VouchwireOldestPendingHigh` | Oldest pending delivery > 300s; stalled worker or head-of-line retry backlog | Verify `delivery-worker` `/healthz/ready` and active leases in PostgreSQL. |
-| `VouchwireHigh5xxRate` | API returning > 2% HTTP 5xx over 5m | Inspect `api` logs for unhandled exceptions or DB pool exhaustion. |
+| `WorkerHeartbeatStale` | Worker running, but dispatcher loop (`vouchwire_worker_heartbeat_timestamp_seconds`) stale > 60s | Check DB lock contention (`pg_stat_activity`), thread dump, or restart `delivery-worker`. |
+| `OldestPendingLagHigh` | Oldest overdue `PENDING` delivery (`vouchwire_oldest_pending_age_seconds`) > 120s for 5m | Verify `delivery-worker` `/healthz/ready`, active leases in PostgreSQL, and downstream endpoint health. |
+| `ApiErrorRateHigh` | API returning > 1% HTTP 5xx over 5m | Inspect `api` logs for unhandled exceptions or DB pool exhaustion. |
+| `SsrfBlockedSpike` | > 10 outbound delivery attempts blocked by SSRF policy in 5m (`vouchwire_worker_ssrf_blocked_total`) | Inspect worker logs and `audit_event` for `SECURITY` endpoint disables; verify `VOUCHWIRE_PUBLIC_DNS_SERVERS` and egress rules. |
+| `PayloadRetentionRunFailed` | Enabled retention job failed (`vouchwire_retention_enabled == 1`) | Inspect `api` logs for PostgreSQL lock/timeout errors; verify `V14` index and DB health. |
+| `PayloadRetentionStale` | Enabled retention job has not completed in > 2h | Verify `PAYLOAD_RETENTION_ENABLED=true`, `api` container health, and scheduler thread logs. |
+| `VouchwireBackupFailed` | Scheduled `vouchwire-backup.service` exited non-zero | Inspect `journalctl -u vouchwire-backup.service`; verify disk space, DB readiness, `VOUCHWIRE_BACKUP_PASSPHRASE`, and remote off-host connectivity. |
+| `VouchwireBackupStale` | > 26h since last successful backup (24h RPO + 2h grace) | Check `systemctl status vouchwire-backup.timer` and run manual backup verification immediately. |
 
 ## 2. Egress Firewall / DNS Troubleshooting
 
@@ -43,7 +47,7 @@
    ```
 3. **Re-verify** `/actuator/health/readiness`, `delivery-worker` `/healthz/ready`, and `vouchwire-egress.sh apply`.
 
-## 4. Key Rotation Emergency
+## 4. Session Invalidation & Key Rotation Emergency
 
-- **JWT Signing Secret (`JWT_SECRET`):** Update `.env.prod` and recreate `api` (`up -d --no-deps api`). Existing sessions are invalidated cleanly.
-- **Endpoint Secret Encryption Key (`ENDPOINT_SECRET_ENCRYPTION_KEY`):** Add the new key version (`v2:...`) while keeping the prior key in `ENDPOINT_SECRET_KEY_RING` so existing encrypted endpoint secrets remain decryptable during rotation.
+- **Browser Sessions (`ADR-0005`):** Vouchwire uses PostgreSQL-backed `HttpOnly` cookie sessions (`nexora.user_session`), not JWTs. To revoke all active sessions in an emergency, truncate/delete from `nexora.user_session` inside PostgreSQL.
+- **Endpoint Secret Encryption Key Ring (`B0_SECRET_ENCRYPTION_KEY` / `B0_SECRET_ENCRYPTION_KEYS`):** Add the new key version (`2:<base64-32-byte-aes256-key>`) to `B0_SECRET_ENCRYPTION_KEYS`, set `B0_SECRET_ACTIVE_KEY_VERSION=2`, and keep `1:<prior-key>` in `B0_SECRET_ENCRYPTION_KEYS` with `B0_SECRET_FAIL_ON_MISSING_RETIRED_KEYS=true` so existing encrypted `nexora.endpoint_secret` rows remain decryptable during rotation (see [key-rotation-runbook.md](../development/key-rotation-runbook.md)).

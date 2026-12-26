@@ -17,10 +17,10 @@
 
 ## 2. In-Repository Links & References Updated
 
-1. [x] [`frontend/src/features/architecture/ArchitecturePage.tsx`](file:///c:/Users/arnav/Dev/Projects/Project%206/nexora/frontend/src/features/architecture/ArchitecturePage.tsx#L59): updated to `https://github.com/arnav-jagetiya/vouchwire`.
-2. [x] [`docs/foundation/requirements.md`](file:///c:/Users/arnav/Dev/Projects/Project%206/nexora/docs/foundation/requirements.md#L6): updated to `https://github.com/arnav-jagetiya/vouchwire.git`.
-3. [x] [`docs/quality/evidence-manifest.source.json`](file:///c:/Users/arnav/Dev/Projects/Project%206/nexora/docs/quality/evidence-manifest.source.json#L3): `"repository": "arnav-jagetiya/vouchwire"` (historical CI run URLs preserved).
-4. [x] [`docs/README.md`](file:///c:/Users/arnav/Dev/Projects/Project%206/nexora/docs/README.md#L14): updated checklist index entry.
+1. [x] [`frontend/src/features/architecture/ArchitecturePage.tsx`](file:///c:/Users/arnav/Dev/Projects/Project%206/vouchwire/frontend/src/features/architecture/ArchitecturePage.tsx#L59): updated to `https://github.com/arnav-jagetiya/vouchwire`.
+2. [x] [`docs/foundation/requirements.md`](file:///c:/Users/arnav/Dev/Projects/Project%206/vouchwire/docs/foundation/requirements.md#L6): updated to `https://github.com/arnav-jagetiya/vouchwire.git`.
+3. [x] [`docs/quality/evidence-manifest.source.json`](file:///c:/Users/arnav/Dev/Projects/Project%206/vouchwire/docs/quality/evidence-manifest.source.json#L3): `"repository": "arnav-jagetiya/vouchwire"` (historical CI run URLs preserved).
+4. [x] [`docs/README.md`](file:///c:/Users/arnav/Dev/Projects/Project%206/vouchwire/docs/README.md#L14): updated checklist index entry.
 
 ## 3. Items Explicitly Preserved Across Rename
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=Vouchwire Dual-Artifact Backup (PostgreSQL + Encrypted EncryptionKeyRing)
+Documentation=file:///opt/vouchwire/docs/operations/backup-and-recovery-runbook.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/opt/vouchwire/.env.prod
+EnvironmentFile=/opt/vouchwire/.env.backup
+ExecStart=/opt/vouchwire/infra/backup/vouchwire-backup.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vouchwire-backup
