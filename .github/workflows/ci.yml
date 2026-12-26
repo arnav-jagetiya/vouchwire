@@ -83,6 +83,7 @@ jobs:
     needs: [backend, frontend]
     env:
       POSTGRES_PASSWORD: ci-e2e-only
+      B0_SECRET_ENCRYPTION_KEY: Y2ktZTJlLW9ubHktdGVzdC1rZXktMzJieXRlcy0wMDE=
     steps:
       - name: Check out source
         uses: actions/checkout@v4
